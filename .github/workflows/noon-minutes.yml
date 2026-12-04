@@ -32,7 +32,7 @@ jobs:
 
   next:
     needs: collect
-    if: always() && github.event.inputs.minutes != '10'
+    if: ${{ !cancelled() && github.event.inputs.minutes != '10' }}
     runs-on: ubuntu-latest
     permissions:
       actions: write

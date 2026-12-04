@@ -47,7 +47,7 @@ jobs:
   next:
     # أول ما التشغيلة تخلص، بتشغّل اللي بعدها فوراً (من غير ما نستنى جدولة GitHub اللي بتتأخر ساعات)
     needs: collect
-    if: always()
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     permissions:
       actions: write
