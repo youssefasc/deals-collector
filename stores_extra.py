@@ -445,7 +445,8 @@ async def twob_loop(ctx, db, log, stats, gate, cfg):
         data = ((res or {}).get("data") or {}).get("products") or {}
         if res.get("err") or not data:
             stats["errors"] += 1
-            back = min(43200, max(21600, back * 2))   # ٦ ساعات ← ١٢ ساعة — من غير تكرار طلبات بلا جدوى
+            # المحل رفض → نستنى ٣٠ دقيقة ونضاعف لحد ٣ ساعات (كان ٦ ساعات، أطول من عمر التشغيلة، فكان بيقف للأبد)
+            back = min(10800, max(1800, back * 2))
             log("2b error", pg, res.get("err") or str(res.get("errors"))[:80], f"— retry same page in {back // 60} min")
             if res.get("errors") and size > 100:
                 size = max(100, size // 2)   # لو الصفحة كبيرة زيادة عن المسموح نصغّرها
@@ -475,7 +476,7 @@ async def twob_loop(ctx, db, log, stats, gate, cfg):
         log(f"2b page {pg}/{pages}: {len(items)} products (catalog {total})")
         pg = 1 if pg >= pages else pg + 1
         await db.set_state("twob_progress", {"page": pg, "size": size, "pages": pages, "total": total, "at": time.time()})
-        await asyncio.sleep(cfg("2b_gap", 600) + random.uniform(0, 60))
+        await asyncio.sleep(cfg("2b_gap", 900) + random.uniform(0, 90))   # صفحة كل ربع ساعة تقريباً: أهدى على المحل
 
 
 # ═══════════════════ B.TECH (صفحات الأقسام فيها بيانات المنتجات جاهزة) ═══════════════════
