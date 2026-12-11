@@ -62,7 +62,7 @@ async function ingestToken() {
 
 async function ingest(items: Item[]) {
   if (!items.length) return;
-  for (let i = 0; i < items.length; i += 200) await rpc("ingest_products", { token: await ingestToken(), items: items.slice(i, i + 200) });
+  for (let i = 0; i < items.length; i += 100) await rpc("ingest_products", { token: await ingestToken(), items: items.slice(i, i + 100) });
 }
 
 const num = (v: unknown): number | null => {
@@ -89,7 +89,14 @@ function guessCat(t: string): string {
 // ─────────────────────────── دريم ٢٠٠٠ (Shopify products.json العامة) ───────────────────────────
 async function dream2000(c: any): Promise<Step> {
   const page = c?.page || 1;
-  const j = JSON.parse(await get(`https://dream2000.com/products.json?limit=250&page=${page}`));
+  const u = `https://dream2000.com/products.json?limit=250&page=${page}`;
+  let body: string;
+  try { body = await get(u); }
+  catch (e) {   // المتجر قال "استنى" → نستنى شوية ونحاول مرة واحدة بس
+    if (!(e instanceof HttpErr) || e.status !== 429) throw e;
+    await sleep(20_000); body = await get(u);
+  }
+  const j = JSON.parse(body);
   const prods = j.products || [];
   const items: Item[] = [];
   for (const p of prods) {
@@ -103,7 +110,7 @@ async function dream2000(c: any): Promise<Step> {
       price, list_price: was, discount_pct: pct(price, was), category: guessCat(`${p.title} ${p.product_type || ""}`),
       src_category: "dream2000", in_stock: vs.some((x: any) => x.available) });
   }
-  await jitter(1500);
+  await jitter(5000);
   return { items, cursor: { page: page + 1 }, done: prods.length === 0 };
 }
 
@@ -280,7 +287,8 @@ function amazonCards(h: string) {
   }
   return { out, hasNext: /s-pagination-next(?![^"]*s-pagination-disabled)/.test(h) && !/s-pagination-next[^"]*s-pagination-disabled/.test(h) };
 }
-async function amazonNow(c: any): Promise<Step> {
+function amazonNowJob(hot: boolean) { return (c: any) => amazonNow(c, hot); }
+async function amazonNow(c: any, hot = false): Promise<Step> {
   c = c?.kw !== undefined ? c : { kw: 0, page: 1 };
   if (c.kw >= NOW_KW.length) return { items: [], cursor: null, done: true };
   const h = await get(`https://www.amazon.eg/s?k=${encodeURIComponent(NOW_KW[c.kw])}&i=amazonnow&almBrandId=sAuWWBROaG&language=ar_AE&page=${c.page}`);
@@ -294,8 +302,8 @@ async function amazonNow(c: any): Promise<Step> {
       url: `https://www.amazon.eg/dp/${x.asin}?smid=${AMAZON_NOW_SMID}&tag=${AMAZON_TAG}`, price: x.price, list_price: x.list,
       discount_pct: pct(x.price, x.list), category: null, src_category: "search", in_stock: !x.oos });
   }
-  if (!hasNext || !items.length || c.page >= 20) { c.kw++; c.page = 1; } else c.page++;
-  await jitter(3000);
+  if (hot || !hasNext || !items.length || c.page >= 20) { c.kw++; c.page = 1; } else c.page++;
+  await jitter(hot ? 1500 : 3000);
   return { items, cursor: c, done: false };
 }
 
@@ -304,9 +312,9 @@ async function amazonNow(c: any): Promise<Step> {
 // amazon = لفة كاملة على كل الصفحات طول الوقت. المنتجات بتتحط في amazon_inbox، والموقع بيسحبها لـ Turso.
 const AMZ_DEAL = "p_n_deal_type%3A26901036031";   // فلتر "كل الخصومات"
 const AMZ_SOURCES: [string, string][] = [
-  ["rh=n%3A21832868031&fs=true", "phones"], ["rh=n%3A21832872031&fs=true", "computers"],
-  ["rh=n%3A21832881031&fs=true", "tvs_node"], ["rh=n%3A21832869031&fs=true", "audio"],
-  ["rh=n%3A21832878031&fs=true", "smartwatches"], ["rh=n%3A18020637031&fs=true", "grocery"],
+  [`rh=n%3A21832868031%2C${AMZ_DEAL}&fs=true`, "phones"], [`rh=n%3A21832872031%2C${AMZ_DEAL}&fs=true`, "computers"],
+  [`rh=n%3A21832881031%2C${AMZ_DEAL}&fs=true`, "tvs_node"], [`rh=n%3A21832869031%2C${AMZ_DEAL}&fs=true`, "audio"],
+  [`rh=n%3A21832878031%2C${AMZ_DEAL}&fs=true`, "smartwatches"], [`rh=n%3A18020637031%2C${AMZ_DEAL}&fs=true`, "grocery"],
   [`i=grocery&rh=${AMZ_DEAL}`, "grocery"], [`i=hpc&rh=${AMZ_DEAL}`, "health"],
   [`i=baby&rh=${AMZ_DEAL}`, "kids"], [`i=beauty&rh=${AMZ_DEAL}`, "beauty"],
   ...([["18018103031", "electronics"], ["18020638031", "grocery"], ["18021876031", "health"], ["18017989031", "beauty"],
@@ -345,6 +353,7 @@ function amazonMain(hot: boolean) {
     const items: Item[] = [];
     for (const x of out) {
       if (x.book || /^[0-9]{9}[0-9X]$/.test(x.asin) || !x.price) continue;
+      if (!(x.list && x.list > x.price)) continue;   // أمازون: منتجات العروض بس
       const img = x.img ? x.img.replace(/\._[^/]*_\./, "._AC_SL500_.") : null;
       items.push({ store: "amazon", pid: x.asin, title: x.title.slice(0, 300), image: img,
         url: `https://www.amazon.eg/dp/${x.asin}?tag=${AMAZON_TAG}`, price: x.price, list_price: x.list,
@@ -406,10 +415,123 @@ async function we(c: any): Promise<Step> {
   return { items, cursor: c, done: false };
 }
 
+
+// ─────────────────────────── نون مينتس (صفحات الأقسام العامة — بيانات JSON-LD المنشورة لمحركات البحث) ───────────────────────────
+const NM = "https://minutes.noon.com/egypt-ar";
+function nmCat(code: string): string {
+  const c = code.toLowerCase();
+  if (c.includes("mobile") && !c.includes("access")) return "mobiles";
+  if (c.includes("laptop")) return "laptops";
+  if (c.includes("headphone") || c.includes("speaker")) return "audio";
+  if (c.includes("gaming")) return "gaming";
+  if (["makeup", "skin", "fragrance", "bath_body", "grooming", "hair", "oral", "feminine", "beauty"].some((k) => c.includes(k))) return "beauty";
+  if (["home_improvement", "kitchen", "bath_bedding", "household", "laundry", "tissues", "disposables", "party"].some((k) => c.includes(k))) return "home";
+  return "grocery";
+}
+async function noonMinutes(c: any): Promise<Step> {
+  if (!c?.cats) {
+    const h = await get(`${NM}/categories/`);
+    const cats = [...new Set([...h.matchAll(/href="\/egypt-ar\/category\/([A-Za-z0-9_]+)\//g)].map((x) => x[1]))].sort();
+    if (!cats.length) throw new Error("noon minutes: no categories");
+    c = { cats, i: 0, page: 1 };
+  }
+  if (c.i >= c.cats.length) return { items: [], cursor: null, done: true };
+  const cat = c.cats[c.i];
+  const h = await get(`${NM}/category/${cat}/` + (c.page > 1 ? `?page=${c.page}` : ""));
+  const m = h.match(/<script id="catalog-json-ld[^>]*>([\s\S]*?)<\/script>/);
+  const els: any[] = m ? (JSON.parse(m[1]).itemListElement || []) : [];
+  // التوفر: بعد كل sku في بيانات الصفحة فيه isBuyable (بندور بـ indexOf عشان نوفر وقت المعالج)
+  const buy = new Map<string, boolean>();
+  let k = 0;
+  while ((k = h.indexOf('sku:"Z', k)) !== -1) {
+    const e = h.indexOf('"', k + 5); const sku = h.slice(k + 5, e);
+    const b = h.indexOf("isBuyable:", e);
+    if (b !== -1 && b - e < 4000 && !buy.has(sku)) buy.set(sku, h.slice(b + 10, b + 12) === "!0");
+    k = e;
+  }
+  const nb = +((h.match(/nbPages:(\d+)/) || [])[1] || 1);
+  const items: Item[] = [];
+  for (const el of els) {
+    const it = el.item || {}; const off = it.offers || {};
+    const sku = it.sku; const price = num(off.price);
+    if (!sku || !price) continue;
+    const strike = num(off.priceSpecification?.price);
+    const was = strike && strike > price ? strike : null;
+    let img = (it.image || [])[0] || null;
+    if (img) img = String(img).replace("width=1400", "width=400");
+    items.push({ store: "noon_minutes", pid: String(sku), title: String(it.name || "").slice(0, 300), image: img, url: it.url,
+      price, list_price: was ?? price, discount_pct: was ? pct(price, was) : 0, in_stock: buy.get(sku) ?? true,
+      category: nmCat(cat), src_category: cat });
+  }
+  if (c.page < nb && items.length) c.page++; else { c.i++; c.page = 1; }
+  await jitter(400);
+  return { items, cursor: c, done: false };
+}
+
+// ─────────────────────────── أورنج (واجهة الكتالوج العامة اللي صفحات المتجر بتطلبها) ───────────────────────────
+async function orange(c: any): Promise<Step> {
+  const page = c?.page || 1;
+  const j = JSON.parse(await get(`https://eshop.orange.eg/api/CatalogAPI/Products/GetFilterProducts?PageNumber=${page}&PageSize=100`,
+    { headers: { Accept: "application/json" } }));
+  const prods: any[] = j?.Data?.Products || [];
+  const items: Item[] = [];
+  for (const p of prods) {
+    const price = num(p?.CashPrice?.Price?.Amount); if (!p?.Id || !price) continue;
+    let was = num(p?.CashPrice?.OldPrice?.Amount); was = was && was > price ? was : null;
+    const title = String(p.Name || "").slice(0, 300);
+    items.push({ store: "orange", pid: String(p.Id), title, image: p.Images?.[0]?.Url || null,
+      url: p.SEName ? (String(p.SEName).startsWith("http") ? p.SEName : "https://eshop.orange.eg/ar/" + p.SEName) : null,
+      price, list_price: was, discount_pct: pct(price, was), category: guessCat(title), src_category: "feed:orange",
+      in_stock: p.IsAvailableForAddToCart !== false });
+  }
+  await jitter(4000);
+  return { items, cursor: { page: page + 1 }, done: prods.length === 0 || page >= 60 };
+}
+
+// ─────────────────────────── كارفور (صفحات الأقسام فيها بيانات المنتجات) ───────────────────────────
+const CF = "https://www.carrefouregypt.com";
+const CF_SEED = ["FEGY1500000", "FEGY1660100", "FEGY1660500", "FEGY6000000", "FEGY1200000", "FEGY1610000"];
+function cfParse(h0: string) {
+  const h = h0.replace(/\\"/g, '"');
+  const re = /"stock":\{"stockLevelStatus":"(\w+)"\}[^{}]*?"imageUrl":"([^"]*)"[^{}]*?"productId":"(\d+)","productName":"((?:[^"\\]|\\.)*)"[^{}]*?"sellingPrice":([\d.]+),"markedPrice":([\d.]+)[^{}]*?"productUrl":"([^"]*)"/g;
+  const out: any[] = []; const seen = new Set<string>(); let m;
+  while ((m = re.exec(h))) { if (seen.has(m[3])) continue; seen.add(m[3]);
+    out.push({ stock: m[1], img: m[2], id: m[3], name: m[4], price: +m[5], was: +m[6], url: m[7] }); }
+  const pg = h.match(/"pagination":\{"pageSize":\d+,"totalPages":(\d+)/);
+  const cats = [...new Set([...h.matchAll(/\/mafegy\/ar\/(?:[a-z0-9-]+\/)?c\/(FEGY\d+)/g)].map((x) => x[1]))];
+  return { out, pages: pg ? +pg[1] : null, cats };
+}
+async function carrefour(c: any): Promise<Step> {
+  if (!c?.queue) {
+    const home = cfParse(await get(`${CF}/mafegy/ar/`));
+    c = { queue: [...new Set([...CF_SEED, ...home.cats])], done: [], code: null, pg: 0, pages: 1 };
+  }
+  if (!c.code) {
+    while (c.queue.length && c.done.includes(c.queue[0])) c.queue.shift();
+    if (!c.queue.length || c.done.length >= 300) return { items: [], cursor: null, done: true };
+    c.code = c.queue.shift(); c.done.push(c.code); c.pg = 0; c.pages = 1;
+  }
+  const r = cfParse(await get(`${CF}/mafegy/ar/c/${c.code}?currentPage=${c.pg}`));
+  if (c.pg === 0) for (const x of r.cats) if (!c.done.includes(x) && !c.queue.includes(x)) c.queue.push(x);
+  c.pages = r.pages || c.pages;
+  const items: Item[] = r.out.filter((x) => x.price).map((x) => {
+    const was = x.was && x.was > x.price ? x.was : null;
+    return { store: "carrefour", pid: x.id, title: unesc(x.name).slice(0, 300), image: (x.img || "").split("?")[0] || null,
+      url: CF + x.url, price: x.price, list_price: was, discount_pct: pct(x.price, was), category: "grocery",
+      src_category: "carrefour:" + c.code, in_stock: x.stock === "inStock" };
+  });
+  if (!r.out.length || c.pg + 1 >= Math.min(c.pages || 1, 100)) c.code = null; else c.pg++;
+  await jitter(2000);
+  return { items, cursor: c, done: false };
+}
+
 const ADAPTERS: Record<string, (c: any) => Promise<Step>> = {
-  dream2000, etisalat, talabat, btech, amazon_now: amazonNow, we,
+  dream2000, etisalat, talabat, btech, amazon_now: amazonNowJob(false), amazon_now_hot: amazonNowJob(true), we,
   amazon: amazonMain(false), amazon_hot: amazonMain(true),
+  noon_minutes: noonMinutes, orange, carrefour,
 };
+// المتاجر اللي صفحاتها كبيرة: وقت أقصر في كل نداء عشان حد المعالج المجاني (٢ ثانية)
+const BUDGET: Record<string, number> = { noon_minutes: 60_000, carrefour: 80_000 };
 
 // ─────────────────────────── التشغيل ───────────────────────────
 async function runJob(job: any) {
@@ -419,7 +541,7 @@ async function runJob(job: any) {
   const passStarted = cursor ? job.pass_started : new Date().toISOString();
   let passItems = cursor ? (job.pass_items || 0) : 0;
   try {
-    while (Date.now() - t0 < BUDGET_MS) {
+    while (Date.now() - t0 < (BUDGET[job.store] || BUDGET_MS)) {
       const r = await fn(cursor);
       steps++;
       await (job.store === "amazon" || job.store === "amazon_hot" ? toInbox(r.items) : ingest(r.items));

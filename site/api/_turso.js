@@ -54,6 +54,7 @@ export const SCHEMA = [
   `CREATE INDEX IF NOT EXISTS p_first ON products(first_seen)`,
   `CREATE INDEX IF NOT EXISTS p_change ON products(last_change)`,
   `CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT)`,
+  `CREATE INDEX IF NOT EXISTS p_deal_seen ON products(deal, last_seen)`,
 ];
 const FTS = `CREATE VIRTUAL TABLE IF NOT EXISTS ptitle USING fts5(title, content='', tokenize='unicode61 remove_diacritics 2')`;
 
@@ -63,6 +64,7 @@ export async function ensure() {
   const m = await one(`SELECT name FROM sqlite_master WHERE name IN ('meta','ptitle')`).catch(() => []);
   const names = new Set(m.map(x => x.name));
   if (!names.has('meta')) await run(SCHEMA);
+  else await run([SCHEMA[SCHEMA.length - 1]], { allowErrors: true });   // فهارس اتضافت بعد أول تشغيل
   let fts = names.has('ptitle');
   if (!fts) { const [r] = await run([FTS], { allowErrors: true }); fts = !(r && r.error); }
   ready = { fts };

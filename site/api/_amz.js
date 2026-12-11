@@ -105,7 +105,8 @@ export async function query(p, { limit, offset } = {}) {
   const hasText = n => n.g ? n.items.some(hasText) : n.op === 'ilike';
   for (const c of q.conds) (hasText(c) ? textNodes : other).push(c);
   const where = other.map(c => sql(c, ctx)).filter(Boolean);
-  if (q.table === 'deals_feed') where.push('deal = 1');
+  // أمازون على الموقع = منتجات العروض بس (إلا لو حد فاتح صفحة منتج معين)
+  if (q.table === 'deals_feed' || !q.conds.some(c => c.f === 'id')) where.push('deal = 1');
   let ftsMatch = null;
   if (textNodes.length) {
     if (fts) {

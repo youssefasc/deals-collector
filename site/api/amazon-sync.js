@@ -27,6 +27,8 @@ async function blockedWords() {
 }
 
 const DAY = 864e5;
+const TOUCH = 90 * 60e3;        // المنتج اللي سعره ما اتغيرش بنكتب إنه لسه موجود مرة كل ساعة ونص بس (حد الكتابة المجاني)
+const EXPIRE_H = 4;             // عرض ما ظهرش في صفحات العروض ٤ ساعات = العرض خلص → بيختفي من الموقع (من غير مسح)
 async function ingest(items, fts) {
   const now = new Date().toISOString();
   const words = await blockedWords();
@@ -56,6 +58,7 @@ async function ingest(items, fts) {
     const inStock = it.in_stock === false ? 0 : 1;
     const o = old.get(id);
     if (!o) {
+      if (!((disc || 0) > 0 && lp)) continue;   // أمازون: بنضيف منتجات العروض بس
       const sc = Math.min(100, disc || 0);
       const deal = (disc || 0) > 0 && inStock ? 1 : 0;
       st.push([`INSERT OR IGNORE INTO products (id,store,pid,title,image,url,category,src_category,price,list_price,discount_pct,drop_pct,
@@ -78,7 +81,7 @@ async function ingest(items, fts) {
         [it.title, it.image, it.url, it.category, p, lp, disc, drop, p, p, now, low, p, p, inStock, sc, fake, deal, now, now, id]]);
       st.push([`INSERT INTO price_history (product_id,price,at) VALUES (?,?,?)`, [id, p, now]]);
       chg++;
-    } else if (Date.now() - Date.parse(o.last_seen || 0) > DAY || o.in_stock !== inStock
+    } else if (Date.now() - Date.parse(o.last_seen || 0) > TOUCH || o.in_stock !== inStock
                || (disc !== null && o.discount_pct !== disc) || (lp !== null && o.list_price !== lp)
                || (it.image && o.image !== it.image) || (it.title && o.title !== it.title)) {
       // بنكتب بس لو حاجة اتغيرت (أو مرة كل يوم) عشان نفضل جوه الحد المجاني
@@ -106,7 +109,7 @@ async function snapshot(force) {
   const qs = [
     [`SELECT ${COLS} FROM products WHERE deal=1 AND last_change > ? AND fake_discount=0 AND price >= 250 AND discount_pct >= 25 ORDER BY score DESC, discount_pct DESC LIMIT 24`, [ago(24)]],
     [`SELECT ${COLS} FROM products WHERE deal=1 AND drop_pct >= 5 AND prev_price IS NOT NULL ORDER BY last_change DESC LIMIT 16`, []],
-    [`SELECT ${COLS},first_seen FROM products WHERE hidden=0 AND in_stock=1 AND image IS NOT NULL ORDER BY first_seen DESC LIMIT 20`, []],
+    [`SELECT ${COLS},first_seen FROM products WHERE deal=1 AND hidden=0 AND in_stock=1 AND image IS NOT NULL ORDER BY first_seen DESC LIMIT 20`, []],
     ...RAILS.map(c => [`SELECT ${COLS} FROM products WHERE deal=1 AND category=? AND discount_pct >= 15 AND price >= ? AND fake_discount=0 AND last_change > ? ORDER BY score DESC, last_change DESC LIMIT 14`, [c, RAIL_MIN[c] || 100, ago(72)]]),
   ];
   const res = (await run(qs)).map(rows => rows.map(r => ({ ...r, fake_discount: !!r.fake_discount })));
@@ -115,7 +118,7 @@ async function snapshot(force) {
   let counts = prev && prev.counts_at && prev.counts && prev.counts.all > 0 && Date.now() - Date.parse(prev.counts_at) < 3 * 3600e3 ? prev.counts : null, counts_at = prev && prev.counts_at;
   if (!counts) {
     const [[a], [b], [c], [d]] = await run([
-      `SELECT count(*) n FROM products WHERE deal=1`, `SELECT count(*) n FROM products`,
+      `SELECT count(*) n FROM products WHERE deal=1`, `SELECT count(*) n FROM products WHERE deal=1`,
       [`SELECT count(*) n FROM products WHERE deal=1 AND drop_pct > 0 AND last_change > ?`, [ago(24)]],
       [`SELECT max(discount_pct) m FROM products WHERE deal=1 AND discount_pct <= 95 AND last_change > ?`, [ago(168)]]]);
     counts = { deals: a.n, all: b.n, drops_24h: c.n, maxdisc: d.m }; counts_at = new Date().toISOString();
@@ -138,8 +141,11 @@ export default async function (req) {
       await rpc('amazon_inbox_done', { p_ids: rows.map(x => x.id) });
       total.batches += rows.length; for (const k of ['items', 'inserted', 'changed', 'touched']) total[k] += r[k];
     }
+    // العروض اللي اختفت من صفحات العروض (العرض خلص) بتتشال من الموقع — بنسيبها في القاعدة من غير مسح
+    const cut = new Date(Date.now() - EXPIRE_H * 3600e3).toISOString();
+    const [ex] = await run([[`UPDATE products SET deal=0 WHERE deal=1 AND last_seen < ? RETURNING 1 AS x`, [cut]]]);
     const snap = await snapshot(false);
-    return J({ ok: true, fts, ...total, snapshot: snap, ms: Date.now() - t0 });
+    return J({ ok: true, fts, ...total, expired: ex.length, snapshot: snap, ms: Date.now() - t0 });
   } catch (e) {
     return J({ ok: false, error: String(e).slice(0, 300), ms: Date.now() - t0 }, 500);
   }
