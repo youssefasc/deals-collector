@@ -214,7 +214,10 @@ async function talabat(c: any): Promise<Step> {
       url: `${TAL_BASE}/egypt/talabat-mart/product/${x.slug || "p"}/s/${x.sku}`, price, list_price: was, discount_pct: pct(price, was),
       category: cat, src_category: "talabat", in_stock: x.inStock !== false });
   }
-  if (!items.length || c.page >= 60) { c.sub = null; } else c.page++;
+  // طلبات بترجّع آخر صفحة تاني لما نطلب صفحة بعد الآخر، فكنا بنلف ٦٠ صفحة على الفاضي في كل قسم (١٢ مرة أكتر من اللازم).
+  // دلوقتي: لو الصفحة دي نفس اللي قبلها (أو مفيهاش جديد) → القسم خلص.
+  const sig = items.slice(0, 3).map((x) => x.pid).join(",");
+  if (!items.length || c.page >= 60 || sig === c.last) { c.sub = null; c.last = ""; } else { c.last = sig; c.page++; }
   await jitter(2500);
   return { items, cursor: c, done: false };
 }
