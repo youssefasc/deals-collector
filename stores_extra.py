@@ -1031,13 +1031,21 @@ async def vodafone_loop(ctx, db, log, stats, gate, cfg):
                   last = max(last, n)
                   if stall >= 2:
                       break
+              # كل صفحة قسم في فودافون بتعرض الكتالوج كله، فلو جمعنا كله خلاص مش محتاجين باقي الأقسام
+              try:
+                  tot = int(str(res.get("total") or 0).replace(",", ""))
+              except Exception:
+                  tot = 0
+              if tot and len(seen) >= tot * 0.97:
+                  log(f"vodafone: whole catalog collected ({len(seen)}/{tot}), lap done")
+                  break
             log(f"vodafone done: {len(seen)} products in {int(time.time() - t0)}s")
         except Exception as e:
             log("vodafone error", str(e)[:120])
         finally:
             if page:
                 await page.close()   # بنقفل الصفحة بعد كل دورة عشان الذاكرة
-        await asyncio.sleep(cfg("vodafone_every", 10800))
+        await asyncio.sleep(cfg("vodafone_every", 300))
 
 
 # ═══════════════════ WE شوب — متصفح حقيقي بيقرا الصفحة زي الزائر (DOM) ═══════════════════
