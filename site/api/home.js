@@ -1,8 +1,31 @@
 import {pass} from './_sb.js';
+import {tursoReady,one} from './_turso.js';
 export const config={runtime:'edge'};
+// بندمج ملخص أمازون (من Turso) مع ملخص باقي المتاجر
+const by=(k,desc=true)=>(a,b)=>{const x=a[k],y=b[k];if(x==null)return 1;if(y==null)return -1;const X=typeof x==='string'?Date.parse(x):x,Y=typeof y==='string'?Date.parse(y):y;return desc?Y-X:X-Y};
+const mix=(a=[],b=[],k,n)=>a.concat(b).sort(by(k)).slice(0,n);
 export default async function(){
   const r=await pass('site_snapshot?k=eq.home&select=v,at',20);
   if(!r.ok)return r;
   const [row]=await r.json();
-  return new Response(JSON.stringify(row?{...row.v,at:row.at}:{}),{headers:r.headers});
+  const h=row?{...row.v,at:row.at}:{};
+  if(tursoReady()){
+    try{
+      const [m]=await one(`SELECT v FROM meta WHERE k='home'`);
+      const a=m&&JSON.parse(m.v);
+      if(a){
+        h.hot=mix(h.hot,a.hot,'score',24);
+        h.drops=mix(h.drops,a.drops,'last_change',16);
+        h.fresh=mix(h.fresh,a.fresh,'first_seen',20);
+        h.rails=h.rails||{};for(const c of Object.keys(a.rails||{}))h.rails[c]=mix(h.rails[c],a.rails[c],'score',14);
+        const c=a.counts||{};
+        h.counts={...(h.counts||{}),amazon:c.deals||0};h.total=(h.total||0)+(c.deals||0);
+        h.all_counts={...(h.all_counts||{}),amazon:c.all||0};h.all_total=(+h.all_total||0)+(c.all||0);
+        h.drops_24h=(h.drops_24h||0)+(c.drops_24h||0);
+        if(c.maxdisc!=null)h.maxdisc={...(h.maxdisc||{}),amazon:c.maxdisc};
+        h.amazon_at=a.at;
+      }
+    }catch(e){}
+  }
+  return new Response(JSON.stringify(h),{headers:r.headers});
 }

@@ -256,7 +256,8 @@ async function product(id){
   const pre=SEEN.get(id);app.innerHTML=pre?ppHTML(pre,null):'<div class="sk" style="height:520px;margin-top:20px"></div>';
   if(pre)chart($('cv'),[]);
   let p,hist=[];
-  try{[[p],hist]=await Promise.all([q('products?id=eq.'+encodeURIComponent(id)+'&select=*'),q('price_history?product_id=eq.'+encodeURIComponent(id)+'&select=price,at&order=at.asc&limit=500')])}catch(e){}
+  const src=id.startsWith('amazon:')?cdn:q; // أمازون الأساسي متخزن في قاعدة تانية، فبيتقرا من خلال الموقع
+  try{[[p],hist]=await Promise.all([src('products?id=eq.'+encodeURIComponent(id)+'&select=*'),src('price_history?product_id=eq.'+encodeURIComponent(id)+'&select=price,at&order=at.asc&limit=500')])}catch(e){}
   if(!location.hash.includes(encodeURIComponent(id))&&!location.hash.includes(id))return;
   if(!p){app.innerHTML='<div class="empty">المنتج مش موجود أو اتشال 🤷‍♂️<br><br><a class="chip" href="#/deals">شوف العروض</a></div>';return}
   app.innerHTML=ppHTML(p,{hist:hist.length});$('cv').classList.toggle('small',hist.length<2);chart($('cv'),hist);

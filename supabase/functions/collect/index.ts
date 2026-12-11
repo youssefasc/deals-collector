@@ -299,6 +299,72 @@ async function amazonNow(c: any): Promise<Step> {
   return { items, cursor: c, done: false };
 }
 
+// ─────────────────────────── أمازون الأساسي (بيتخزن في Turso، مش في القاعدة دي) ───────────────────────────
+// نفس طريقة أمازون ناو: صفحات البحث العامة جوه كل قسم. amazon_hot = أول صفحة من كل مصدر (كل ١٠ دقايق)،
+// amazon = لفة كاملة على كل الصفحات طول الوقت. المنتجات بتتحط في amazon_inbox، والموقع بيسحبها لـ Turso.
+const AMZ_DEAL = "p_n_deal_type%3A26901036031";   // فلتر "كل الخصومات"
+const AMZ_SOURCES: [string, string][] = [
+  ["rh=n%3A21832868031&fs=true", "phones"], ["rh=n%3A21832872031&fs=true", "computers"],
+  ["rh=n%3A21832881031&fs=true", "tvs_node"], ["rh=n%3A21832869031&fs=true", "audio"],
+  ["rh=n%3A21832878031&fs=true", "smartwatches"], ["rh=n%3A18020637031&fs=true", "grocery"],
+  [`i=grocery&rh=${AMZ_DEAL}`, "grocery"], [`i=hpc&rh=${AMZ_DEAL}`, "health"],
+  [`i=baby&rh=${AMZ_DEAL}`, "kids"], [`i=beauty&rh=${AMZ_DEAL}`, "beauty"],
+  ...([["18018103031", "electronics"], ["18020638031", "grocery"], ["18021876031", "health"], ["18017989031", "beauty"],
+    ["18021934031", "home"], ["18018166031", "fashion"], ["18022561031", "gaming"], ["18017932031", "kids"],
+    ["18022504031", "kids"], ["18022447031", "sports"], ["18021991031", "home"], ["18022276031", "books_office"],
+    ["18017875031", "auto"], ["18022333031", "other"], ["18019024031", "home"], ["18017808031", "other"],
+    ["18022048031", "other"], ["18022219031", "other"], ["18029450031", "other"]] as [string, string][])
+    .map(([n, c]) => [`rh=n%3A${n}%2C${AMZ_DEAL}`, c] as [string, string]),
+];
+const AMZ_ACC = /جراب|كفر|غطاء|حافظة|اسكرينة|واقي|لاصقة|شاحن|كابل|كيبل|حامل|ستاند|سماعة|باور ?بانك|case|cover|protector|charger|cable|holder|stand|adapter|mount|strap|sleeve|bag|حقيبة|شنطة/i;
+function amzClassify(cat: string, t: string): string {
+  if (cat === "phones") {
+    if (AMZ_ACC.test(t)) return "mobile_acc";
+    if (/تابلت|تاب |ايباد|آيباد|ipad|tablet|galaxy tab|\bpad\b/i.test(t)) return "tablets";
+    if (/موبايل|هاتف|جوال|تليفون|iphone|galaxy|redmi|xiaomi|poco|oppo|realme|vivo|honor|infinix|tecno|nokia|motorola|phone/i.test(t)) return "mobiles";
+    return "mobile_acc";
+  }
+  if (cat === "computers") {
+    if (AMZ_ACC.test(t)) return "computer_acc";
+    if (/لابتوب|لاب توب|laptop|notebook|macbook|chromebook/i.test(t)) return "laptops";
+    if (/تابلت|ايباد|آيباد|ipad|tablet/i.test(t)) return "tablets";
+    return "computer_acc";
+  }
+  if (cat === "tvs_node") return /تلفزيون|تليفزيون|شاشة|\btv\b|television|oled|qled/i.test(t) && !AMZ_ACC.test(t) ? "tvs" : "electronics";
+  if (cat === "electronics") return guessCat(t);
+  return cat;
+}
+function amazonMain(hot: boolean) {
+  return async (c: any): Promise<Step> => {
+    c = c?.s !== undefined ? c : { s: 0, page: 1 };
+    if (c.s >= AMZ_SOURCES.length) return { items: [], cursor: null, done: true };
+    const [part, cat] = AMZ_SOURCES[c.s];
+    const h = await get(`https://www.amazon.eg/s?${part}&language=ar_AE&page=${c.page}`);
+    if (/captcha/i.test(h.slice(0, 5000)) && !/s-search-result/.test(h)) throw new HttpErr(503, "amazon captcha page");
+    const { out, hasNext } = amazonCards(h);
+    const items: Item[] = [];
+    for (const x of out) {
+      if (x.book || /^[0-9]{9}[0-9X]$/.test(x.asin) || !x.price) continue;
+      const img = x.img ? x.img.replace(/\._[^/]*_\./, "._AC_SL500_.") : null;
+      items.push({ store: "amazon", pid: x.asin, title: x.title.slice(0, 300), image: img,
+        url: `https://www.amazon.eg/dp/${x.asin}?tag=${AMAZON_TAG}`, price: x.price, list_price: x.list,
+        discount_pct: pct(x.price, x.list), category: amzClassify(cat, x.title), src_category: "search:" + cat, in_stock: !x.oos });
+    }
+    if (hot || !hasNext || !out.length || c.page >= 100) { c.s++; c.page = 1; } else c.page++;
+    await jitter(hot ? 1200 : 2500);
+    return { items, cursor: c, done: false };
+  };
+}
+// منتجات أمازون الأساسي بتروح صندوق مؤقت صغير، والموقع (Vercel) بيسحبها كل دقيقة لقاعدة Turso
+async function toInbox(items: Item[]) {
+  if (!items.length) return;
+  const r = await fetch(`${SB_URL}/rest/v1/amazon_inbox`, {
+    method: "POST", body: JSON.stringify([{ items }]),
+    headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}`, "Content-Type": "application/json", Prefer: "return=minimal" },
+  });
+  if (!r.ok) throw new Error(`inbox ${r.status}: ${(await r.text()).slice(0, 200)}`);
+}
+
 // ─────────────────────────── وي (كتالوج الأجهزة على te.eg — robots بيسمح) ───────────────────────────
 const TE = "https://te.eg";
 const TE_SEEDS = ["/en/web/guest/personal/devices/mobile-phones", "/en/web/guest/personal/devices/routers",
@@ -342,6 +408,7 @@ async function we(c: any): Promise<Step> {
 
 const ADAPTERS: Record<string, (c: any) => Promise<Step>> = {
   dream2000, etisalat, talabat, btech, amazon_now: amazonNow, we,
+  amazon: amazonMain(false), amazon_hot: amazonMain(true),
 };
 
 // ─────────────────────────── التشغيل ───────────────────────────
@@ -355,7 +422,7 @@ async function runJob(job: any) {
     while (Date.now() - t0 < BUDGET_MS) {
       const r = await fn(cursor);
       steps++;
-      await ingest(r.items);
+      await (job.store === "amazon" || job.store === "amazon_hot" ? toInbox(r.items) : ingest(r.items));
       total += r.items.length; passItems += r.items.length;
       cursor = r.cursor;
       if (r.done) { passDone = true; break; }
