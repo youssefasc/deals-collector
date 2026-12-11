@@ -112,7 +112,7 @@ async function snapshot(force) {
   const res = (await run(qs)).map(rows => rows.map(r => ({ ...r, fake_discount: !!r.fake_discount })));
   const [hot, drops, fresh, ...rails] = res;
   // الأعداد تقيلة على الحد المجاني، فبنحسبها كل ٣ ساعات بس
-  let counts = prev && prev.counts_at && Date.now() - Date.parse(prev.counts_at) < 3 * 3600e3 ? prev.counts : null, counts_at = prev && prev.counts_at;
+  let counts = prev && prev.counts_at && prev.counts && prev.counts.all > 0 && Date.now() - Date.parse(prev.counts_at) < 3 * 3600e3 ? prev.counts : null, counts_at = prev && prev.counts_at;
   if (!counts) {
     const [[a], [b], [c], [d]] = await run([
       `SELECT count(*) n FROM products WHERE deal=1`, `SELECT count(*) n FROM products`,
