@@ -269,6 +269,14 @@ const amzNum = (s?: string) => {
   const v = parseFloat(s.replace(/[^0-9.,]/g, "").replace(/,/g, ""));
   return isNaN(v) ? null : v;
 };
+// سعر المستعمل من نص الكارت: "EGP 100.04(1 used offer)" أو "100.04 جنيه (1 عرض مستعمل)"
+function usedPrice(t: string): number | null {
+  t = t.replace(/[٠-٩]/g, (d) => String(AR.indexOf(d))).replace(/٬/g, ",").replace(/٫/g, ".").replace(/\u200f/g, "");
+  const m = t.match(/(?:EGP|جنيه)\s*([\d,]+(?:\.\d+)?)\s*\(?\s*\d+\+?\s*(?:used|عرض|عروض)/i) ||
+    t.match(/([\d,]+(?:\.\d+)?)\s*(?:جنيه|EGP)\s*\(?\s*\d+\+?\s*(?:used|عرض|عروض)/i);
+  const v = m ? parseFloat(m[1].replace(/,/g, "")) : NaN;
+  return isNaN(v) ? null : v;
+}
 function amazonCards(h: string) {
   const parts = h.split('data-component-type="s-search-result"').slice(1);
   const out: any[] = [];
@@ -283,7 +291,7 @@ function amazonCards(h: string) {
     const img = (seg.match(/<img[^>]*class="s-image"[^>]*src="([^"]+)"/) || seg.match(/class="s-image"[^>]*?src="([^"]+)"/) || [])[1] || null;
     const text = seg.replace(/<[^>]+>/g, " ");
     out.push({ asin, title: title.replace(/&amp;/g, "&").replace(/&quot;/g, '"').trim(), price, list, img,
-      oos: /غير متوفر|Currently unavailable/i.test(text), book: BOOK.test(text) });
+      oos: /غير متوفر|Currently unavailable/i.test(text), book: BOOK.test(text), used: usedPrice(text) });
   }
   return { out, hasNext: /s-pagination-next(?![^"]*s-pagination-disabled)/.test(h) && !/s-pagination-next[^"]*s-pagination-disabled/.test(h) };
 }
@@ -364,6 +372,36 @@ function amazonMain(hot: boolean) {
     return { items, cursor: c, done: false };
   };
 }
+// ─────────────────────────── أمازون مستعمل (صفحات البحث العامة لقسم المستعمل) ───────────────────────────
+// أمازون بيوقف التقليب بعد ~١٣ صفحة، فبنقسم بشرائح سعر، وأي شريحة توصل للحد بنقسمها نصين.
+const RESALE_NODE = "27972173031";
+const RESALE_BANDS = [[0, 50], [50, 100], [100, 200], [200, 400], [400, 800], [800, 1600], [1600, 3200],
+  [3200, 6400], [6400, 12800], [12800, 25600], [25600, 2000000]];
+async function amazonResale(c: any): Promise<Step> {
+  c = c?.bands ? c : { bands: RESALE_BANDS.map((b) => [...b]), page: 1 };
+  if (!c.bands.length) return { items: [], cursor: null, done: true };
+  const [lo, hi] = c.bands[0];
+  const h = await get(`https://www.amazon.eg/s?i=warehouse-deals&bbn=${RESALE_NODE}&rh=n%3A${RESALE_NODE}%2Cp_36%3A${lo * 100}-${hi * 100}&s=price-asc-rank&language=ar_AE&page=${c.page}`);
+  if (/captcha/i.test(h.slice(0, 5000)) && !/s-search-result/.test(h)) throw new HttpErr(503, "amazon captcha page");
+  const { out, hasNext } = amazonCards(h);
+  const items: Item[] = [];
+  for (const x of out) {
+    if (x.book || /^[0-9]{9}[0-9X]$/.test(x.asin)) continue;
+    const price = x.used ?? x.price; if (!price) continue;
+    const img = x.img ? x.img.replace(/\._[^/]*_\./, "._AC_SL500_.") : null;
+    items.push({ store: "amazon_resale", pid: x.asin, title: x.title.slice(0, 300), image: img,
+      url: `https://www.amazon.eg/dp/${x.asin}?aod=1&condition=used&tag=${AMAZON_TAG}`, price, list_price: x.used ? null : x.list,
+      discount_pct: x.used ? null : pct(price, x.list), category: guessCat(x.title), src_category: "search", in_stock: !x.oos });
+  }
+  if (!hasNext || !out.length) { c.bands.shift(); c.page = 1; }
+  else if (c.page >= 13) {   // الشريحة وصلت للحد → نقسمها نصين ونبدأ من جديد
+    c.bands.shift(); c.page = 1;
+    if (hi - lo > 2) { const mid = Math.floor((lo + hi) / 2); c.bands.unshift([lo, mid], [mid, hi]); }
+  } else c.page++;
+  await jitter(2500);
+  return { items, cursor: c, done: false };
+}
+
 // منتجات أمازون الأساسي بتروح صندوق مؤقت صغير، والموقع (Vercel) بيسحبها كل دقيقة لقاعدة Turso
 async function toInbox(items: Item[]) {
   if (!items.length) return;
@@ -528,10 +566,12 @@ async function carrefour(c: any): Promise<Step> {
 const ADAPTERS: Record<string, (c: any) => Promise<Step>> = {
   dream2000, etisalat, talabat, btech, amazon_now: amazonNowJob(false), amazon_now_hot: amazonNowJob(true), we,
   amazon: amazonMain(false), amazon_hot: amazonMain(true),
-  noon_minutes: noonMinutes, orange, carrefour,
+  noon_minutes: noonMinutes, orange, carrefour, amazon_resale: amazonResale,
 };
 // المتاجر اللي صفحاتها كبيرة: وقت أقصر في كل نداء عشان حد المعالج المجاني (٢ ثانية)
 const BUDGET: Record<string, number> = { noon_minutes: 60_000, carrefour: 80_000 };
+// المتاجر اللي بتطلب نهدى: صفحة واحدة بس في كل نداء، وبعدها نستنى عدد الدقايق ده قبل الصفحة اللي بعدها
+const PACE_MIN: Record<string, number> = { dream2000: 3 };
 
 // ─────────────────────────── التشغيل ───────────────────────────
 async function runJob(job: any) {
@@ -549,6 +589,7 @@ async function runJob(job: any) {
       cursor = r.cursor;
       if (r.done) { passDone = true; break; }
       await patchJob(job.store, { cursor, pass_items: passItems, pass_started: passStarted });
+      if (PACE_MIN[job.store]) break;
     }
     const now = new Date();
     await patchJob(job.store, passDone
@@ -556,7 +597,7 @@ async function runJob(job: any) {
           last_pass_items: passItems, last_pass_secs: Math.round((now.getTime() - new Date(passStarted).getTime()) / 1000),
           next_run: new Date(now.getTime() + job.interval_min * 60_000).toISOString(), pass_started: null }
       : { cursor, locked_until: null, fail_count: 0, last_ok: now.toISOString(), pass_items: passItems, pass_started: passStarted,
-          next_run: now.toISOString() });   // لسه مخلصش اللفة → يكمّل في النداء الجاي
+          next_run: new Date(now.getTime() + (PACE_MIN[job.store] || 0) * 60_000).toISOString() });   // لسه مخلصش اللفة → يكمّل في النداء الجاي
     return { store: job.store, steps, items: total, passDone, ms: Date.now() - t0 };
   } catch (e) {
     const fails = (job.fail_count || 0) + 1;
