@@ -27,8 +27,8 @@ async function blockedWords() {
 }
 
 const DAY = 864e5;
-const TOUCH = 90 * 60e3;        // المنتج اللي سعره ما اتغيرش بنكتب إنه لسه موجود مرة كل ساعة ونص بس (حد الكتابة المجاني)
-const EXPIRE_H = 4;             // عرض ما ظهرش في صفحات العروض ٤ ساعات = العرض خلص → بيختفي من الموقع (من غير مسح)
+const TOUCH = 3 * 3600e3;       // المنتج اللي سعره ما اتغيرش بنكتب إنه لسه موجود مرة كل ٣ ساعات بس (عشان نفضل بعيد عن حد الكتابة المجاني في Turso)
+const EXPIRE_H = 7;             // عرض ما ظهرش ٧ ساعات (أكتر من مرتين فترة التأكيد) = العرض خلص → بيختفي من الموقع (من غير مسح)
 async function ingest(items, fts) {
   const now = new Date().toISOString();
   const words = await blockedWords();
