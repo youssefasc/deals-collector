@@ -17,6 +17,7 @@ jobs:
   collect:
     strategy:
       fail-fast: false
+      max-parallel: 2
       matrix:
         store: [carrefour, vodafone, orange, 2b]
     concurrency:
@@ -31,7 +32,8 @@ jobs:
       INGEST_TOKEN: ${{ secrets.INGEST_TOKEN }}
       AMAZON_MAIN: ${{ matrix.store == 'amazon' && '1' || '0' }}
       DB_CONCURRENCY: '1'
-      SWEEP_WORKERS: '2'
+      SWEEP_WORKERS: '1'
+      INGEST_GAP: '5'
       ONLY_STORES: ${{ matrix.store }}
       PYTHONUNBUFFERED: '1'
     steps:

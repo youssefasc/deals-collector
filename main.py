@@ -172,6 +172,8 @@ class DB:
             DB._sem = asyncio.Semaphore(int(os.environ.get("DB_CONCURRENCY", "2")))
         async with DB._sem:
             await self._ingest(items)
+            # مسافة بين كل كتابة والتانية عشان القاعدة المجانية متتخنقش
+            await asyncio.sleep(float(os.environ.get("INGEST_GAP", "0")))
         by = {}
         for it in items:
             by[it.get("store", "?")] = by.get(it.get("store", "?"), 0) + 1
@@ -198,6 +200,11 @@ class DB:
         try:
             r = await self.client.post(f"{SUPABASE_URL}/rest/v1/rpc/ingest_products",
                                        json={"token": INGEST_TOKEN, "items": items})
+            if r.status_code in (502, 503, 504, 429):
+                # القاعدة مضغوطة: نستنى دقيقة ونجرّب مرة كمان بدل ما نزوّد الضغط
+                await asyncio.sleep(60)
+                r = await self.client.post(f"{SUPABASE_URL}/rest/v1/rpc/ingest_products",
+                                           json={"token": INGEST_TOKEN, "items": items})
             if r.status_code >= 300:
                 stats["errors"] += 1
                 log("DB error", r.status_code, r.text[:200])
