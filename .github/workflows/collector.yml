@@ -19,7 +19,7 @@ jobs:
       fail-fast: false
       max-parallel: 2
       matrix:
-        store: [carrefour, vodafone, orange, 2b]
+        store: [carrefour, vodafone, orange]
     concurrency:
       group: collector-${{ matrix.store }}
       cancel-in-progress: false
@@ -46,11 +46,39 @@ jobs:
           M="${{ github.event.inputs.minutes || '350' }}"
           timeout "$((M*60))" python main.py || [ $? -eq 124 ]
 
+  collect-2b:
+    # 2B لوحده: طلب واحد كل ~٤٥ دقيقة بس، فمش لازم يستنى دوره ورا متجرين (كان بيستنى ٦ ساعات)
+    concurrency:
+      group: collector-2b
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 358
+    container: mcr.microsoft.com/playwright/python:v1.40.0-jammy
+    env:
+      SUPABASE_URL: https://unwzvhdwxmlmknvgvrhp.supabase.co
+      SUPABASE_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVud3p2aGR3eG1sbWtudmd2cmhwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTUwMjQ5MzUsImV4cCI6MjExMDYwMDkzNX0.g_500nSaAP5lF6N69ofsvozust1BpzbBU7kZXtooAyM
+      INGEST_TOKEN: ${{ secrets.INGEST_TOKEN }}
+      AMAZON_MAIN: '0'
+      DB_CONCURRENCY: '1'
+      SWEEP_WORKERS: '1'
+      INGEST_GAP: '5'
+      ONLY_STORES: 2b
+      PYTHONUNBUFFERED: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install
+        run: pip install --no-cache-dir -r requirements.txt
+      - name: Run collector
+        run: |
+          if [ -z "$INGEST_TOKEN" ]; then echo "::error::ضيف INGEST_TOKEN في Settings > Secrets > Actions"; exit 1; fi
+          M="${{ github.event.inputs.minutes || '350' }}"
+          timeout "$((M*60))" python main.py || [ $? -eq 124 ]
+
   next:
     # أول ما التشغيلة تخلص، بتشغّل اللي بعدها فوراً (من غير ما نستنى جدولة GitHub اللي بتتأخر ساعات)
-    needs: collect
+    needs: [collect, collect-2b]
     # بس لو التشغيلة اشتغلت فعلاً وخلصت (مش لو اتلغت عشان واحدة تانية شغالة) — كده مفيش لفة تشغيل ورا بعض
-    if: ${{ needs.collect.result == 'success' }}
+    if: ${{ needs.collect.result == 'success' && needs['collect-2b'].result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       actions: write
