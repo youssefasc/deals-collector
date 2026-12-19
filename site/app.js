@@ -189,13 +189,16 @@ function feed(){setNav(st.type==='drop'?'drop':'deals');document.body.classList.
   app.innerHTML=`<div class="fhead"><h1>${title}</h1><p>${cntAll?fmt(cntAll)+' منتج بنتابعه · ':''}${cnt?fmt(cnt)+' منهم عليه عرض · ':''}بيتحدث لحظياً ⚡</p></div>
   <div class="bar"><div class="chips" id="typeChips"></div>
   <div class="row2"><select id="sortSel">${SORTS.map(([v,t])=>`<option value="${v}" ${st.sort===v?'selected':''}>${t}</option>`).join('')}</select>
-  <button class="chip flt" id="fltBtn">⚙️ فلترة${activeFilters()?`<b>${activeFilters()}</b>`:''}</button>${st.store?`<button class="chip" id="clrStore">✕ ${esc(sn)}</button>`:''}</div></div>
+  <button class="chip flt" id="fltBtn">⚙️ فلترة${activeFilters()?`<b>${activeFilters()}</b>`:''}</button></div>
+  <div class="chips scr" id="stChips"><button class="chip ${st.store?'':'on'}" data-v="">كل المتاجر</button>${visibleStores().filter(x=>x[3]).map(([k,n,dom])=>`<button class="chip ${st.store===k?'on':''}" data-v="${k}"><img src="${storeLogo(k,dom,32)}" alt="" width="18" height="18">${esc(n)}</button>`).join('')}</div>
+  <div class="chips scr" id="ctChips">${visibleCats().slice(0,14).map(([v,i,t])=>`<button class="chip ${st.cat===v?'on':''}" data-v="${v}">${i} ${t}</button>`).join('')}</div></div>
   ${st.store&&stale(st.store)?`<div class="notice">⏸ أسعار ${esc(sn)} متحدثة آخر مرة ${ago(stale(st.store))} — بنحدّثها على فترات، فاتأكد من السعر في المتجر قبل ما تشتري.</div>`:''}<section class="grid" id="grid"></section><div class="sentinel" id="sent"></div>`;
   $('typeChips').innerHTML=TYPES.map(([v,t])=>`<button class="chip ${st.type===v?'on':''}" data-v="${v}">${t}</button>`).join('');
   $('typeChips').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;st.type=b.dataset.v;rerender()};
   $('sortSel').onchange=e=>{st.sort=e.target.value;loadPage(true)};
   $('fltBtn').onclick=openSheet;
-  if($('clrStore'))$('clrStore').onclick=()=>{st.store='';rerender()};
+  $('stChips').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;st.store=b.dataset.v;st.stores=[];rerender()};
+  $('ctChips').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;st.cat=b.dataset.v;rerender()};
   st.first=true;st.seen.clear();loadPage(true);
   if(io)io.disconnect();io=new IntersectionObserver(es=>{if(es[0].isIntersecting&&!st.loading&&!st.done&&st.offset)loadPage(false)},{rootMargin:'900px'});io.observe($('sent'));
   timer=setInterval(liveTop,15000);
