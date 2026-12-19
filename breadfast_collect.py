@@ -1,0 +1,54 @@
+"""جامع بريد فاست (داخلي بس — مش بيظهر على الموقع).
+
+بيعتمد على طريقة vendor/angry-shopper/breadfast.py زي ما هي: نفس الـendpoints ونفس التأخير (1.5 ث) ونفس طريقة القراءة.
+الإضافات: الاسم والماركة بالعربي من نفس الرد (من غير ترجمة)، وبيكتب في جدول داخلي breadfast_catalog (RLS مقفول).
+"""
+import sys, types, json, csv, asyncio, os, time, urllib.request
+sys.modules["dotenv"] = types.SimpleNamespace(load_dotenv=lambda: None)
+sys.modules["supabase"] = types.SimpleNamespace(create_client=None)
+sys.modules["store_db"] = types.SimpleNamespace(finish_run=None, save_products=None, start_run=None)
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "vendor", "angry-shopper"))
+import breadfast as bf
+
+bf.HEADERS["User-Agent"] = "OroodBot/1.0 (+https://orood-eg.vercel.app)"
+_orig = bf.parse_item
+
+
+def parse_item(item, category, subcategory):
+    p = _orig(item, category, subcategory)
+    if not p:
+        return None
+    nm, br = item.get("name") or {}, item.get("brand") or {}
+    return {"sku": p["sku"], "title_en": p["title"], "title_ar": (nm.get("ar") or "").strip() or None,
+            "brand_en": p["brand"], "brand_ar": (br.get("ar") or None), "category": category, "subcategory": subcategory,
+            "image_url": p["image_url"], "price": p["price"], "original_price": p["original_price"],
+            "in_stock": p["in_stock"], "warehouse_id": bf.WAREHOUSE_ID}
+
+
+bf.parse_item = parse_item
+
+
+def rpc(items):
+    url, key, tok = os.environ.get("SUPABASE_URL"), os.environ.get("SUPABASE_KEY"), os.environ.get("INGEST_TOKEN")
+    if not (url and key and tok):
+        print("no supabase env — files only"); return
+    for i in range(0, len(items), 500):
+        req = urllib.request.Request(f"{url}/rest/v1/rpc/ingest_breadfast", data=json.dumps({"token": tok, "items": items[i:i + 500]}).encode(),
+                                     headers={"apikey": key, "Authorization": "Bearer " + key, "Content-Type": "application/json"})
+        print("ingest", i, urllib.request.urlopen(req, timeout=120).read().decode()[:200], flush=True)
+
+
+if __name__ == "__main__":
+    mx = int(sys.argv[1]) if len(sys.argv) > 1 and sys.argv[1] != "0" else None
+    t0 = time.time()
+    items = asyncio.run(bf.fetch_all(mx))
+    os.makedirs("out", exist_ok=True)
+    json.dump(items, open("out/breadfast.json", "w"), ensure_ascii=False, indent=1)
+    if items:
+        with open("out/breadfast.csv", "w", newline="", encoding="utf-8-sig") as f:
+            w = csv.DictWriter(f, fieldnames=list(items[0].keys())); w.writeheader(); w.writerows(items)
+        rpc(items)
+    print("== total", len(items), "priced", sum(1 for x in items if x["price"]), "images", sum(1 for x in items if x["image_url"]),
+          "arabic", sum(1 for x in items if x["title_ar"]), "on_sale", sum(1 for x in items if x["price"] < x["original_price"]),
+          "in_stock", sum(1 for x in items if x["in_stock"]), "secs", round(time.time() - t0))
+    sys.exit(0 if items else 1)
