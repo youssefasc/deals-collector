@@ -1,8 +1,11 @@
 name: جامع بريد فاست (داخلي — مش على الموقع)
 on:
   schedule:
-    - cron: '*/15 * * * *'
+    - cron: '*/10 * * * *'
   workflow_dispatch: {}
+concurrency:
+  group: breadfast
+  cancel-in-progress: false
 jobs:
   collect:
     runs-on: ubuntu-latest

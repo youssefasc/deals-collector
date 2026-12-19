@@ -283,7 +283,7 @@ TAL_BATCH = int(os.environ.get("TAL_BATCH", "1500"))
 def _tal_known():
     out, off = [], 0
     while True:
-        req = urllib.request.Request(f"{SUPABASE_URL}/rest/v1/products?select=pid,url&store=eq.talabat&limit=1000&offset={off}",
+        req = urllib.request.Request(f"{SUPABASE_URL}/rest/v1/products?select=pid,url,list_price,price&store=eq.talabat&limit=1000&offset={off}",
                                      headers={"apikey": SUPABASE_KEY, "Authorization": "Bearer " + SUPABASE_KEY})
         try:
             rows = json.loads(urllib.request.urlopen(req, timeout=60).read())
@@ -323,6 +323,8 @@ def _tal_items(h):
 
 def talabat():
     known = _tal_known()
+    # العروض الأول: المنتجات اللي عليها خصم بتتحدث قبل غيرها في كل لفة
+    known.sort(key=lambda r: 0 if (r.get("list_price") or 0) > (r.get("price") or 0) else 1)
     queue = [r["url"] for r in known if r.get("url")]
     have = {str(r["pid"]) for r in known}
     log("talabat known", len(queue))
