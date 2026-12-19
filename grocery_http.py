@@ -194,7 +194,7 @@ def spinneys():
               "price": price, "list_price": lst,
               "discount_pct": round((1 - price / lst) * 100) if lst else None,
               "category": classify(it.get("name")), "src_category": "deals" if lst else "all",
-              "in_stock": bool(it.get("inStock"))})
+              "in_stock": bool(it.get("inStock")) or it.get("stock_status") == "IN_STOCK" or (isinstance(it.get("stock"), (int, float)) and it.get("stock") > 0)})
         n += 1
     rpc("collector_set_state", {"token": TOKEN, "k": "spinneys_cursor", "v": {"pos": pos, "total": len(urls)}})
     log("spinneys done", n, "pos", pos)
