@@ -16,7 +16,7 @@ const SEEN=new Map(); // id -> row (for instant product page)
 const $=id=>document.getElementById(id);
 const fmt=n=>n==null?'':Number(n).toLocaleString('en-US',{maximumFractionDigits:0});
 const ago=t=>{const s=(Date.now()-new Date(t))/1000;if(s<60)return'دلوقتي';if(s<3600)return'من '+Math.floor(s/60)+' د';if(s<86400)return'من '+Math.floor(s/3600)+' س';return'من '+Math.floor(s/86400)+' يوم'};
-const thumb=u=>!u?u:/media-amazon\.com/.test(u)?u.replace(/\._[^/]*_\.(jpg|jpeg|png|webp)$/i,'.$1').replace(/\.(jpg|jpeg|png|webp)$/i,'._AC_UL320_.$1'):/^https?:\/\//.test(u)?'https://wsrv.nl/?w=320&h=320&fit=contain&we&output=webp&q=80&url='+encodeURIComponent(u.replace(/^https?:\/\//,'')):u;
+const thumb=u=>!u?u:/media-amazon\.com/.test(u)?u.replace(/\._[^/]*_\.(jpg|jpeg|png|webp)$/i,'.$1').replace(/\.(jpg|jpeg|png|webp)$/i,'._AC_UL320_.$1'):/^https?:\/\//.test(u)?'https://wsrv.nl/?trim=12&w=320&h=320&fit=contain&we&output=webp&q=80&url='+encodeURIComponent(u.replace(/^https?:\/\//,'')):u;
 const big=u=>u&&/media-amazon\.com/.test(u)?u.replace(/\._[^/]*_\.(jpg|jpeg|png|webp)$/i,'.$1').replace(/\.(jpg|jpeg|png|webp)$/i,'._AC_SL800_.$1'):u;
 const esc=s=>(s==null?'':String(s)).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const ls={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
