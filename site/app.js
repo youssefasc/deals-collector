@@ -66,7 +66,7 @@ function home(){setNav('home');document.body.classList.remove('pp-open');clearIn
   const app=$('app');const s=SITE;
   app.innerHTML=`<section class="statcard"><div class="sc-h"><b>⚡ بنتابع الأسعار 24 ساعة</b><small><i class="dot"></i> مباشر</small></div><div class="nums" id="landStats"></div></section>
   <section class="storebox" id="stores"><div class="sec-h"><div><h2>🏪 تسوّق حسب المتجر</h2><p>اختار متجرك وشوف كل عروضه</p></div><a href="#/deals">كل المتاجر ←</a></div><div class="stores" id="storeGrid"></div></section>
-  <section class="sec"><div class="sec-h"><div><h2>🛒 عروض سوبر ماركت متتفوتش</h2><p>جهينة، مكرونة الملكة، مولفيكس، الزيوت، الرز، السكر، الملح</p></div><a href="#/super">شوف الكل ←</a></div><div class="rail" id="smRail">${skel(6)}</div></section>
+  <section class="sec"><div class="sec-h"><div><h2>🛒 عروض سوبر ماركت متتفوتش</h2><p>جهينة، المراعي، مكرونة الملكة، مولفيكس، الزيوت، الرز، السكر، الملح</p></div><a href="#/super">شوف الكل ←</a></div><div class="rail" id="smRail">${skel(6)}</div></section>
   <section class="sec"><div class="sec-h"><div><h2>🔥 أفضل عروض النهارده</h2><p>أقوى اللقطات النهارده من كل متجر</p></div><a href="#/deals?type=disc">شوف الكل ←</a></div><div class="rail" id="bestRail">${skel(6)}</div></section>
   <section class="sec"><div class="sec-h"><div><h2>🏷️ أعلى الخصومات</h2><p>أكبر نسبة خصم دلوقتي من كل المتاجر</p></div><a href="#/deals?type=disc">شوف الكل ←</a></div><div class="rail" id="discRail">${skel(6)}</div></section>
   <section class="sec"><div class="sec-h"><div><h2>💸 أرخص المنتجات</h2><p>منتجات سعرها دلوقتي أقل سعر سجلناه ليها</p></div><a href="#/deals?type=lowest">شوف الكل ←</a></div><div class="rail" id="lowRail">${skel(6)}</div></section>
@@ -306,7 +306,7 @@ function go(o){const p=new URLSearchParams();for(const k of ['q','store','cat','
 let SUPER=null;
 async function superRows(){const r=await fetch('/api/super');const j=await r.json();SUPER=((j&&j[0]&&j[0].v)||[]);return SUPER}
 async function superPage(){setNav('deals');clearInterval(timer);document.title='عروض سوبر ماركت متتفوتش';
-  const app=$('app');app.innerHTML=`<div class="fhead"><h1>🛒 <span>عروض سوبر ماركت متتفوتش</span></h1><p>جهينة، مكرونة الملكة، مولفيكس، الزيوت، الرز، السكر، الملح — من كل المتاجر</p></div><section class="grid" id="grid">${skel(12)}</section>`;scrollTo(0,0);
+  const app=$('app');app.innerHTML=`<div class="fhead"><h1>🛒 <span>عروض سوبر ماركت متتفوتش</span></h1><p>جهينة، المراعي، مكرونة الملكة، مولفيكس، الزيوت، الرز، السكر، الملح — من كل المتاجر</p></div><section class="grid" id="grid">${skel(12)}</section>`;scrollTo(0,0);
   const draw=()=>superRows().then(r=>{const g=$('grid');if(g&&location.hash.startsWith('#/super'))g.innerHTML=r.length?r.map(p=>card(p)).join(''):'<div class="empty">لسه مفيش عروض دلوقتي</div>'}).catch(()=>{});timer=setInterval(()=>{if(!document.hidden)draw()},30000);
   try{const r=SUPER||await superRows();$('grid').innerHTML=r.length?r.map(p=>card(p)).join(''):'<div class="empty">لسه مفيش عروض دلوقتي</div>'}catch(e){$('grid').innerHTML='<div class="empty">حصلت مشكلة، جرب تاني</div>'}}
 function route(){const hsh=location.hash;
