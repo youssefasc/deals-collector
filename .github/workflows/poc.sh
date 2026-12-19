@@ -29,3 +29,8 @@ adb logcat -d -b crash >> $OUT/crash.txt
 adb logcat -d > $OUT/logcat.txt
 echo '----- CRASH -----'; cat $OUT/crash.txt | head -60; echo '----- ABI -----'; cat $OUT/abi.txt; grep -iE 'breadfast|FATAL|native bridge|houdini|ndk_translation' $OUT/launch_log.txt | head -80
 true
+echo '----- RESULT -----'
+echo "pid: $(adb shell pidof com.breadfast)"
+cat $OUT/activity.txt
+for f in $OUT/ui_*.xml; do echo "== $f"; grep -o 'text="[^"]\+"' "$f" | sort -u | head -30; done
+true
