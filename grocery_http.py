@@ -201,8 +201,81 @@ def spinneys():
     return n
 
 
+# ───────────────────────── هايبر وان ─────────────────────────
+# robots.txt مش موجود (مفيش قيود). بنقرا قايمة المنتجات العامة اللي الموقع نفسه بيستخدمها، صفحة كل GAP ثانية.
+HO_Q = ('{ products(search:"", pageSize:50, currentPage:%d, filter:{}) { page_info{total_pages} items { sku name url_key '
+        'stock_status small_image{url} price_range{ minimum_price{ regular_price{value} final_price{value} } } } } }')
+
+
+def hyperone():
+    import urllib.parse
+    n, page, pages = 0, 1, 1
+    while page <= pages and left() > 90:
+        h = get("https://www.hyperone.com.eg/graphql?query=" + urllib.parse.quote(HO_Q % page))
+        page += 1
+        if not h:
+            continue
+        try:
+            d = json.loads(h)["data"]["products"]
+        except Exception:
+            continue
+        pages = min(int(d["page_info"]["total_pages"] or 1), 400)
+        for it in d.get("items") or []:
+            mp = ((it.get("price_range") or {}).get("minimum_price") or {})
+            price = round(float((mp.get("final_price") or {}).get("value") or 0), 2)
+            reg = round(float((mp.get("regular_price") or {}).get("value") or 0), 2)
+            if price <= 0:
+                continue
+            lst = reg if reg > price + 0.01 else None
+            push({"store": "hyperone", "pid": str(it.get("sku")), "title": (it.get("name") or "")[:300],
+                  "image": (it.get("small_image") or {}).get("url"),
+                  "url": "https://www.hyperone.com.eg/ar/product/" + (it.get("url_key") or ""),
+                  "price": price, "list_price": lst, "discount_pct": round((1 - price / lst) * 100) if lst else None,
+                  "category": classify(it.get("name")), "src_category": "deals" if lst else "all",
+                  "in_stock": it.get("stock_status") == "IN_STOCK"})
+            n += 1
+    log("hyperone done", n, "pages", page - 1, "/", pages)
+    return n
+
+
+# ───────────────────────── مترو ─────────────────────────
+# robots.txt بيسمح بكل حاجة. صفحات الأقسام HTML عادية فيها السعر والسعر قبل الخصم.
+_M_CARD = re.compile(r'<div class="product-card card" data-id="(\d+)".*?<a href="([^"]+)".*?data-src="([^"]+)".*?<h5>(.*?)</h5>.*?class="after">\s*([0-9.,]+)\s*LE</p>\s*<p class="before">\s*([0-9.,]*)', re.S)
+
+
+def metro():
+    base = "https://www.metro-markets.com"
+    home = get(base + "/ar") or get(base) or ""
+    cats = sorted(set(re.findall(r'(/categoryl[12]/[^"/]+/\d+)', home)))
+    log("metro cats", len(cats))
+    seen, n = set(), 0
+    for c in cats:
+        for page in range(1, 80):
+            if left() < 90:
+                break
+            h = get(f"{base}/ar{c}?page={page}")
+            if not h:
+                break
+            rows = _M_CARD.findall(h)
+            fresh = [r for r in rows if r[0] not in seen]
+            if not fresh:
+                break
+            for pid, url, img, title, after, before in fresh:
+                seen.add(pid)
+                price = float(after.replace(",", ""))
+                b = float(before.replace(",", "")) if before.strip() else 0
+                lst = b if b > price else None
+                t = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", title)).strip()
+                push({"store": "metro", "pid": pid, "title": t[:300], "image": img, "url": url,
+                      "price": price, "list_price": lst, "discount_pct": round((1 - price / lst) * 100) if lst else None,
+                      "category": classify(t), "src_category": "deals" if lst else "all", "in_stock": True})
+                n += 1
+    log("metro done", n)
+    return n
+
+
 if __name__ == "__main__":
-    for name, fn in (("spinneys", spinneys),):
+    for name, fn in (("spinneys", spinneys), ("hyperone", hyperone), ("metro", metro)):
         if name not in ONLY:
             continue
         try:
