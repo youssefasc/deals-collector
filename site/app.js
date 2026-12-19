@@ -76,7 +76,7 @@ function home(){setNav('home');document.body.classList.remove('pp-open');clearIn
   const cached=HOME||ls.get('home_v2');if(cached)drawHome(cached);
   const fresh=()=>cdn(freshQuery(0,20).replace(/&store=[^&]*|&category=[^&]*|&discount_pct=[^&]*/g,'')).then(r=>{const el=$('freshRail');if(el&&r.length)el.innerHTML=r.map(p=>card(p)).join('')}).catch(()=>{});
   const secs=()=>fetch('/api/sections').then(r=>r.json()).then(([x])=>{const v=(x&&x.v)||{};const put=(id,rows)=>{const e=$(id);if(e&&rows&&rows.length)e.innerHTML=rows.map(p=>card(p.list_price||!p.high_price?p:{...p,list_price:p.high_price})).join('')};put('bestRail',v.best);put('lowRail',v.lowest)}).catch(()=>{});
-  const disc=()=>cdn('products?select=id,store,title,image,price,list_price,prev_price,discount_pct,drop_pct,low_price,score,fake_discount,last_change,first_seen&hidden=is.false&in_stock=is.true&image=not.is.null&fake_discount=is.false&discount_pct=gte.10&order=discount_pct.desc&limit=20').then(r=>{const e=$('discRail');if(e&&r.length)e.innerHTML=r.map(p=>card(p)).join('')}).catch(()=>{});
+  const disc=()=>cdn('deals_feed?select=id,store,title,image,price,list_price,prev_price,discount_pct,drop_pct,low_price,score,fake_discount,last_change&image=not.is.null&fake_discount=is.false&discount_pct=gte.10&order=discount_pct.desc&limit=20').then(r=>{const e=$('discRail');if(e&&r.length)e.innerHTML=r.map(p=>card(p)).join('')}).catch(()=>{});
   const refresh=()=>{getHome().then(drawHome).catch(()=>{});secs();disc()};refresh();
   timer=setInterval(()=>{if(!document.hidden)refresh()},30000);
   document.title='عروض متتفوتش — أفضل عروض المتاجر المصرية في مكان واحد';
