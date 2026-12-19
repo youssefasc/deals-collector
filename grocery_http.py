@@ -360,7 +360,7 @@ def talabat():
 
 
 if __name__ == "__main__":
-    for name, fn in (("spinneys", spinneys), ("hyperone", hyperone), ("metro", metro), ("talabat", talabat)):
+    for name, fn in (("spinneys", spinneys), ("hyperone", hyperone), ("talabat", talabat)):
         if name not in ONLY:
             continue
         try:
