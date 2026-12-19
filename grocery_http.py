@@ -283,7 +283,7 @@ TAL_BATCH = int(os.environ.get("TAL_BATCH", "1500"))
 def _tal_known():
     out, off = [], 0
     while True:
-        req = urllib.request.Request(f"{SUPABASE_URL}/rest/v1/products?select=pid,url&store=eq.talabat&order=last_seen.asc&limit=1000&offset={off}",
+        req = urllib.request.Request(f"{SUPABASE_URL}/rest/v1/products?select=pid,url&store=eq.talabat&limit=1000&offset={off}",
                                      headers={"apikey": SUPABASE_KEY, "Authorization": "Bearer " + SUPABASE_KEY})
         try:
             rows = json.loads(urllib.request.urlopen(req, timeout=60).read())
