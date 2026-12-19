@@ -46,11 +46,11 @@ function card(p,live){
   return `<a class="card${fresh?' fresh':''}" href="#/p/${encodeURIComponent(p.id)}">
   <div class="img">${p.image?`<img loading="lazy" decoding="async" src="${esc(thumb(p.image))}" alt="" onload="this.classList.add('ok')" onerror="this.outerHTML='<span class=noimg>📦</span>'">`:'<span class="noimg">📦</span>'}
   ${pct>0?`<span class="off">-${pct}%</span>`:''}${p.fake_discount?'<span class="fakeb">⚠️ خصم مشكوك</span>':atLow?'<span class="lowb">⭐ أقل سعر</span>':''}${p.drop_pct>0?`<span class="dropb">↓ نزل ${p.drop_pct}%</span>`:''}${p.first_seen&&Date.now()-new Date(p.first_seen)<864e5?`<span class="newb">🆕 ${ago(p.first_seen)}</span>`:''}</div>
-  <div class="body"><div class="title">${esc(p.title)}</div>
+  <div class="body"><div class="ctop">${storeTag(p.store)}</div><div class="title">${esc(p.title)}</div>
   <div class="price"><b>${fmt(pr)} <small>ج.م</small></b>${was?`<s>${fmt(was)}</s>`:''}</div>
   ${was&&was-pr>=1?`<div class="save">وفّر ${fmt(was-pr)} ج</div>`:''}
   <div class="hotbar" title="قوة اللقطة ${sc}"><i style="width:${Math.max(4,sc)}%"></i></div>
-  <div class="cfoot">${storeTag(p.store)}<span title="آخر مرة السعر اتغير — الجامع بيتابع المنتج باستمرار">${Date.now()-new Date(p.last_change)<36e5?'🔥 السعر اتغير '+ago(p.last_change):'✅ نفس السعر من '+ago(p.last_change).replace(/^من /,'')}</span></div></div></a>`;
+  <div class="cfoot"><span title="آخر مرة السعر اتغير — الجامع بيتابع المنتج باستمرار">${Date.now()-new Date(p.last_change)<36e5?'🔥 السعر اتغير '+ago(p.last_change):'✅ نفس السعر من '+ago(p.last_change).replace(/^من /,'')}</span></div></div></a>`;
 }
 const skel=n=>Array.from({length:n},()=>'<div class="sk"></div>').join('');
 
