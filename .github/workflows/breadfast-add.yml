@@ -1,0 +1,19 @@
+name: بريدفاست — إضافة/تحديث منتجات (لينك مشاركة + السعر من التطبيق)
+on:
+  workflow_dispatch:
+    inputs:
+      items:
+        description: 'سطر لكل منتج:  لينك المشاركة | السعر | السعر قبل الخصم (اختياري) | القسم (اختياري). افصل بين المنتجات بـ \n'
+        required: true
+jobs:
+  add:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SUPABASE_URL: https://unwzvhdwxmlmknvgvrhp.supabase.co
+      SUPABASE_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVud3p2aGR3eG1sbWtudmd2cmhwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTUwMjQ5MzUsImV4cCI6MjExMDYwMDkzNX0.g_500nSaAP5lF6N69ofsvozust1BpzbBU7kZXtooAyM
+      INGEST_TOKEN: ${{ secrets.INGEST_TOKEN }}
+      BF_ITEMS: ${{ github.event.inputs.items }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 breadfast_add.py
