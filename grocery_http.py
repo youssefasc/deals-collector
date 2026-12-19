@@ -12,7 +12,7 @@ TOKEN = os.environ["INGEST_TOKEN"]
 GAP = float(os.environ.get("GAP", "2"))
 MAX_MIN = float(os.environ.get("MAX_MIN", "50"))
 SPIN_BATCH = int(os.environ.get("SPIN_BATCH", "1200"))
-ONLY = set(filter(None, os.environ.get("ONLY", "gourmet,spinneys").split(",")))
+ONLY = set(filter(None, os.environ.get("ONLY", "spinneys").split(",")))
 UA = "Mozilla/5.0 (compatible; OroodBot/1.0; +https://orood-eg.vercel.app)"
 T0 = time.time()
 
@@ -178,7 +178,7 @@ def spinneys():
 
 
 if __name__ == "__main__":
-    for name, fn in (("gourmet", gourmet), ("spinneys", spinneys)):
+    for name, fn in (("spinneys", spinneys),):
         if name not in ONLY:
             continue
         try:
