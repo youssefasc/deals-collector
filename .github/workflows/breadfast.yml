@@ -1,12 +1,12 @@
 name: جامع بريد فاست (داخلي — مش على الموقع)
 on:
   schedule:
-    - cron: '41 * * * *'
+    - cron: '*/20 * * * *'
   workflow_dispatch: {}
 jobs:
   collect:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 18
     steps:
       - uses: actions/checkout@v4
       - run: pip install httpx==0.28.1
