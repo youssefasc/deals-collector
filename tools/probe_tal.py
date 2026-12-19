@@ -1,14 +1,13 @@
-import urllib.request,urllib.error,gzip,re
+import urllib.request,urllib.error,re,json
 UA="Mozilla/5.0 (compatible; OroodBot/1.0; +https://orood-eg.vercel.app)"
+V="/egypt/grocery/619848/maadi-old-el-nahda-street"
 def get(u):
-    try:
-        b=urllib.request.urlopen(urllib.request.Request(u,headers={"User-Agent":UA}),timeout=40).read()
-        try: b=gzip.decompress(b)
-        except Exception: pass
-        return b.decode("utf-8","ignore")
-    except urllib.error.HTTPError as e: return f"HTTP{e.code}"
-    except Exception as e: return "ERR"+str(e)
-for sm in ["https://www.talabat.com/_sitemap/sitemap.xml.gz","https://www.talabat.com/sitemap/sitemap.xml.gz"]:
-    x=get(sm); locs=re.findall(r"<loc>([^<]+)</loc>",x); print("== sm",sm,len(x),len(locs)); [print("==  ",l) for l in locs if "egypt" in l.lower()][:40]
-    for l in [l for l in locs if "egypt" in l.lower() and ("grocer" in l.lower() or "mart" in l.lower())][:3]:
-        y=get(l); ll=re.findall(r"<loc>([^<]+)</loc>",y); print("== sub",l,len(ll)); [print("==    ",z) for z in ll[:15]]
+    try: r=urllib.request.urlopen(urllib.request.Request("https://www.talabat.com"+u,headers={"User-Agent":UA}),timeout=40);return r.status,r.read().decode("utf-8","ignore")
+    except urllib.error.HTTPError as e: return e.code,""
+st,h=get(V+"?aid=9838"); print("== vendor",st,len(h),"next","__NEXT_DATA__" in h)
+links=sorted(set(re.findall(r'href="('+re.escape(V)+r'/[a-z0-9-]+/[a-z0-9-]+)',h))); print("== links",len(links),links[:5])
+if links:
+    st,h2=get(links[0]+"?aid=9838"); m=re.search(r'<script id="__NEXT_DATA__"[^>]*>(.*?)</script>',h2,re.S)
+    print("== cat",st,len(h2),bool(m))
+    if m:
+        s=m.group(1); i=s.find('"dhVendorId"'); print("== sample",s[max(0,i-300):i+500])
