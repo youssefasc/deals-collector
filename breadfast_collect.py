@@ -28,12 +28,26 @@ def parse_item(item, category, subcategory):
 bf.parse_item = parse_item
 
 
-def rpc(items):
+BF_CAT = {"Fragrances & Beauty": "beauty", "Personal Care": "health", "Baby Care": "kids", "Home Care": "home", "Cleaning": "home", "Pets": "other"}
+
+
+def site_items(items):
+    out = []
+    for x in items:
+        lst = x["original_price"] if x["original_price"] > x["price"] else None
+        out.append({"store": "breadfast", "pid": x["sku"], "title": (x["title_ar"] or x["title_en"])[:300], "image": x["image_url"],
+                    "url": "https://www.breadfast.com/", "price": x["price"], "list_price": lst,
+                    "discount_pct": round((1 - x["price"] / lst) * 100) if lst else None,
+                    "category": BF_CAT.get(x["category"], "grocery"), "src_category": x["subcategory"], "in_stock": x["in_stock"]})
+    return out
+
+
+def rpc(items, fn="ingest_breadfast"):
     url, key, tok = os.environ.get("SUPABASE_URL"), os.environ.get("SUPABASE_KEY"), os.environ.get("INGEST_TOKEN")
     if not (url and key and tok):
         print("no supabase env — files only"); return
     for i in range(0, len(items), 500):
-        req = urllib.request.Request(f"{url}/rest/v1/rpc/ingest_breadfast", data=json.dumps({"token": tok, "items": items[i:i + 500]}).encode(),
+        req = urllib.request.Request(f"{url}/rest/v1/rpc/" + fn, data=json.dumps({"token": tok, "items": items[i:i + 500]}).encode(),
                                      headers={"apikey": key, "Authorization": "Bearer " + key, "Content-Type": "application/json"})
         print("ingest", i, urllib.request.urlopen(req, timeout=120).read().decode()[:200], flush=True)
 
@@ -48,6 +62,7 @@ if __name__ == "__main__":
         with open("out/breadfast.csv", "w", newline="", encoding="utf-8-sig") as f:
             w = csv.DictWriter(f, fieldnames=list(items[0].keys())); w.writeheader(); w.writerows(items)
         rpc(items)
+        rpc(site_items(items), "ingest_products")
     print("== total", len(items), "priced", sum(1 for x in items if x["price"]), "images", sum(1 for x in items if x["image_url"]),
           "arabic", sum(1 for x in items if x["title_ar"]), "on_sale", sum(1 for x in items if x["price"] < x["original_price"]),
           "in_stock", sum(1 for x in items if x["in_stock"]), "secs", round(time.time() - t0))

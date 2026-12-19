@@ -10,7 +10,7 @@ const PCTS=[[0,'أي خصم'],[20,'+20%'],[40,'+40%'],[60,'+60%'],[80,'+80%']];
 const PAGE=30;
 let BOT_URL='https://t.me/AmazonEGOffersBot';
 let SITE={},HOME=null;
-const STORES=[['amazon_now','أمازون ناو','amazon.eg',1],['carrefour','كارفور','carrefouregypt.com',1],['talabat','طلبات مارت','talabat.com',1],['noon_minutes','نون مينتس','noon.com',1],['spinneys','سبينيس','spinneys-egypt.com',1],['hyperone','هايبر وان','hyperone.com.eg',1],['metro','مترو','metro-markets.com',1],['breadfast','بريد فاست','breadfast.com',0]];
+const STORES=[['carrefour','كارفور','carrefouregypt.com',1],['talabat','طلبات مارت','talabat.com',1],['noon_minutes','نون مينتس','noon.com',1],['spinneys','سبينيس','spinneys-egypt.com',1],['hyperone','هايبر وان','hyperone.com.eg',1],['metro','مترو','metro-markets.com',1],['breadfast','بريد فاست','breadfast.com',1]];
 const st={type:'',since:0,store:'',sort:'new',cat:'',pct:0,q:'',offset:0,seen:new Set(),first:true,done:false};
 const SEEN=new Map(); // id -> row (for instant product page)
 const $=id=>document.getElementById(id);
@@ -21,7 +21,7 @@ const big=u=>u&&/media-amazon\.com/.test(u)?u.replace(/\._[^/]*_\.(jpg|jpeg|png|
 const esc=s=>(s==null?'':String(s)).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const ls={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 async function q(path){const r=await fetch(SB+path,{headers:H});if(!r.ok)throw new Error(r.status);return r.json()}
-const HIDE_ST=['amazon','amazon_resale'];
+const HIDE_ST=['amazon','amazon_resale','amazon_now'];
 function liveStores(){try{return visibleStores().filter(x=>x[3]).map(x=>x[0])}catch(e){return []}}
 function noAmz(p){if(!/^(deals_feed|products)\?select=/.test(p)||/[?&]store=(eq|in)\./.test(p)||/[?&]id=eq\./.test(p))return p;const l=liveStores();return l.length?p+'&store=in.('+l.join(',')+')':p+'&store=not.in.('+HIDE_ST.join(',')+')'}
 async function cdn(path,signal){path=noAmz(path);const r=await fetch('/api/feed?p='+encodeURIComponent(path),{signal});if(!r.ok)throw new Error(r.status);return r.json()}
