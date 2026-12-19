@@ -15,14 +15,18 @@ jobs:
       - name: Download Breadfast APK (APKPure via apkeep)
         run: |
           curl -sL -o apkeep https://github.com/EFForg/apkeep/releases/download/0.17.0/apkeep-x86_64-unknown-linux-gnu && chmod +x apkeep
-          mkdir -p dl apk && ./apkeep -a com.breadfast -d apk-pure dl || true
+          mkdir -p dl dlx apk
+          ./apkeep -a com.breadfast -d apk-pure -o arch=x86_64 dlx || true
+          ls -la dlx
+          if ls dlx/* >/dev/null 2>&1; then cp dlx/* dl/; else ./apkeep -a com.breadfast -d apk-pure dl || true; fi
           ls -la dl
           for f in dl/*; do case "$f" in *.xapk|*.apks) unzip -o -q "$f" -d x; cp x/*.apk apk/;; *.apk) cp "$f" apk/;; esac; done
+          unzip -l apk/com.breadfast.apk | grep -o 'lib/[^/]*' | sort -u || true
           ls -la apk
       - name: Run emulator + app
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 33
+          api-level: 30
           target: google_apis
           arch: x86_64
           ram-size: 4096M
