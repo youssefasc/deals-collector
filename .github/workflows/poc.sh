@@ -12,7 +12,10 @@ adb shell getprop ro.product.cpu.abilist > $OUT/abi.txt
 adb shell getprop ro.dalvik.vm.native.bridge >> $OUT/abi.txt
 adb logcat -c
 T0=$(date +%s)
-adb shell monkey -p com.breadfast -c android.intent.category.LAUNCHER 1
+sleep 20
+COMP=$(adb shell cmd package resolve-activity --brief -c android.intent.category.LAUNCHER com.breadfast | tail -1 | tr -d '\r')
+echo "launcher: $COMP"
+adb shell am start -W -n "$COMP" || adb shell monkey -p com.breadfast -c android.intent.category.LAUNCHER 1
 sleep 8
 adb logcat -d -b crash > $OUT/crash.txt
 adb logcat -d > $OUT/launch_log.txt
