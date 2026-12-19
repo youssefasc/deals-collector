@@ -36,7 +36,7 @@ def site_items(items):
     for x in items:
         lst = x["original_price"] if x["original_price"] > x["price"] else None
         out.append({"store": "breadfast", "pid": x["sku"], "title": (x["title_ar"] or x["title_en"])[:300], "image": x["image_url"],
-                    "url": "https://www.breadfast.com/", "price": x["price"], "list_price": lst,
+                    "url": "https://catalog.breadfast.com/share/products?id=" + x["sku"], "price": x["price"], "list_price": lst,
                     "discount_pct": round((1 - x["price"] / lst) * 100) if lst else None,
                     "category": BF_CAT.get(x["category"], "grocery"), "src_category": x["subcategory"], "in_stock": x["in_stock"]})
     return out
