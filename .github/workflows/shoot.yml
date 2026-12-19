@@ -6,5 +6,5 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: pip install playwright && python -m playwright install --with-deps chromium && sleep 60 && python tools/shoot.py
-      - run: git config user.name bot && git config user.email bot@x && git add shots && git commit -m shots && git push
+      - run: pip install playwright && python -m playwright install --with-deps chromium && python tools/shoot.py
+      - run: git config user.name bot && git config user.email bot@x && git add -A shots && git commit -m shots && git pull --rebase && git push
