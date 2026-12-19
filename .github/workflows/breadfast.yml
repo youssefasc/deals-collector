@@ -1,7 +1,7 @@
 name: جامع بريد فاست (داخلي — مش على الموقع)
 on:
   schedule:
-    - cron: '41 */6 * * *'
+    - cron: '41 * * * *'
   workflow_dispatch: {}
 jobs:
   collect:
