@@ -1,8 +1,14 @@
-name: جامع البقالة (سبينيس + هايبر وان + مترو) — من غير متصفح
+name: جامع البقالة (سبينيس + هايبر وان + مترو + طلبات) — لفة مستمرة
 on:
   schedule:
-    - cron: '*/20 * * * *'
+    - cron: '13 */3 * * *'
   workflow_dispatch:
+concurrency:
+  group: grocery-loop
+  cancel-in-progress: false
+permissions:
+  contents: read
+  actions: write
 jobs:
   collect:
     strategy:
@@ -10,7 +16,7 @@ jobs:
       matrix:
         only: [spinneys, hyperone, metro, talabat]
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 340
     env:
       SUPABASE_URL: https://unwzvhdwxmlmknvgvrhp.supabase.co
       SUPABASE_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVud3p2aGR3eG1sbWtudmd2cmhwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTUwMjQ5MzUsImV4cCI6MjExMDYwMDkzNX0.g_500nSaAP5lF6N69ofsvozust1BpzbBU7kZXtooAyM
@@ -21,4 +27,18 @@ jobs:
       PYTHONUNBUFFERED: '1'
     steps:
       - uses: actions/checkout@v4
-      - run: python3 grocery_http.py
+      - name: لفة مستمرة كل ~٢٠ د لمدة ٥ ساعات ونص
+        run: |
+          end=$((SECONDS+19800))
+          while [ $SECONDS -lt $end ]; do
+            t=$SECONDS
+            timeout 1500 python3 grocery_http.py | grep -vE "http 404" | tail -3 || true
+            s=$((1200-(SECONDS-t))); [ $s -gt 0 ] && sleep $s
+          done
+  again:
+    needs: collect
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - env: {GH_TOKEN: '${{ github.token }}'}
+        run: gh workflow run grocery.yml --repo ${{ github.repository }} --ref main
