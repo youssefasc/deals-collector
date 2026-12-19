@@ -219,3 +219,7 @@ main{max-width:1240px;margin:0 auto;padding:0 16px 30px;min-height:70vh}
 @media(max-width:560px){.card .body{padding:3px 8px 9px}.card .title{font-size:12.5px;min-height:38px}.price b{font-size:16px}.card .img{margin:5px}.rail{grid-auto-columns:44%}}
 
 #typeChips{display:none!important}
+
+.card .img .lowb{top:auto;bottom:34px;left:auto;right:8px}
+.card .img .lowb:only-of-type{}
+.card .img .off+.lowb{}
