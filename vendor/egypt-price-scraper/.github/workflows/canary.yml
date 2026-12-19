@@ -1,0 +1,38 @@
+name: canary
+
+# Weekly live check of every shop; writes canary/ and commits it back.
+# Runs from GitHub's cloud IPs, so Cloudflare-protected shops usually show as
+# `blocked` (see the Datacenter column in the README).
+on:
+  schedule:
+    - cron: '17 6 * * 1'   # Mondays 06:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: canary
+  cancel-in-progress: false
+
+jobs:
+  canary:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx tsx scripts/canary.ts
+        env:
+          CANARY_RUNNER: github-actions
+      - name: Commit results
+        run: |
+          git config user.name "canary[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add canary/
+          git diff --cached --quiet || git commit -m "canary: $(date -u +%F) $(jq -r .message canary/badge.json)"
+          git push

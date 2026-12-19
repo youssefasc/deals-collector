@@ -1,0 +1,130 @@
+{
+  "date": "2026-12-15",
+  "runner": "github-actions",
+  "working": 15,
+  "total": 17,
+  "pct": 88,
+  "shops": [
+    {
+      "shop": "btech",
+      "name": "B.TECH",
+      "status": "found",
+      "query": "lenovo laptop",
+      "count": 20
+    },
+    {
+      "shop": "2b",
+      "name": "2B",
+      "status": "found",
+      "query": "lenovo laptop",
+      "count": 40
+    },
+    {
+      "shop": "amazon",
+      "name": "Amazon.eg",
+      "status": "found",
+      "query": "chair",
+      "count": 48
+    },
+    {
+      "shop": "noon",
+      "name": "Noon",
+      "status": "found",
+      "query": "blender",
+      "count": 30
+    },
+    {
+      "shop": "jumia",
+      "name": "Jumia",
+      "status": "blocked",
+      "query": "lenovo laptop",
+      "count": 0,
+      "error": "Jumia refuses this IP"
+    },
+    {
+      "shop": "compumarts",
+      "name": "Compumarts",
+      "status": "found",
+      "query": "lenovo laptop",
+      "count": 10
+    },
+    {
+      "shop": "dream2000",
+      "name": "Dream 2000",
+      "status": "found",
+      "query": "samsung galaxy",
+      "count": 10
+    },
+    {
+      "shop": "raya",
+      "name": "Raya Shop",
+      "status": "found",
+      "query": "samsung galaxy",
+      "count": 12
+    },
+    {
+      "shop": "raneen",
+      "name": "Raneen",
+      "status": "found",
+      "query": "kettle",
+      "count": 24
+    },
+    {
+      "shop": "hyperone",
+      "name": "Hyper One",
+      "status": "found",
+      "query": "kettle",
+      "count": 12
+    },
+    {
+      "shop": "kimostore",
+      "name": "Kimo Store",
+      "status": "found",
+      "query": "lenovo laptop",
+      "count": 10
+    },
+    {
+      "shop": "elnekhely",
+      "name": "Elnekhely Technology",
+      "status": "found",
+      "query": "lenovo laptop",
+      "count": 14
+    },
+    {
+      "shop": "elbadr",
+      "name": "El Badr Group",
+      "status": "found",
+      "query": "lenovo laptop",
+      "count": 13
+    },
+    {
+      "shop": "maximumhardware",
+      "name": "Maximum Hardware",
+      "status": "found",
+      "query": "mouse",
+      "count": 24
+    },
+    {
+      "shop": "egyptlaptop",
+      "name": "Egypt Laptop",
+      "status": "blocked",
+      "query": "lenovo laptop",
+      "count": 0,
+      "error": "Egypt Laptop refuses this IP"
+    },
+    {
+      "shop": "ikea",
+      "name": "IKEA",
+      "status": "found",
+      "query": "chair",
+      "count": 40
+    },
+    {
+      "shop": "homzmart",
+      "name": "Homzmart",
+      "status": "found",
+      "query": "chair",
+      "count": 24
+    }
+  ]
+}
