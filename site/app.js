@@ -66,7 +66,7 @@ function home(){setNav('home');document.body.classList.remove('pp-open');clearIn
   const app=$('app');const s=SITE;
   app.innerHTML=`<section class="statcard"><div class="sc-h"><b>⚡ بنتابع الأسعار 24 ساعة</b><small><i class="dot"></i> مباشر</small></div><div class="nums" id="landStats"></div></section>
   <section class="storebox" id="stores"><div class="sec-h"><div><h2>🏪 تسوّق حسب المتجر</h2><p>اختار متجرك وشوف كل عروضه</p></div><a href="#/deals">كل المتاجر ←</a></div><div class="stores" id="storeGrid"></div></section>
-  <section class="sec"><div class="sec-h"><div><h2>🛒 عروض سوبر ماركت متتفوتش</h2><p>جهينة، المراعي، مكرونة الملكة، مولفيكس، الزيوت، الرز، السكر، الملح</p></div><a href="#/super">شوف الكل ←</a></div><div class="rail" id="smRail">${skel(6)}</div></section>
+  <section class="sec"><div class="sec-h"><div><h2>🛒 عروض سوبر ماركت متتفوتش</h2><p>جهينة، المراعي، مكرونة الملكة، مولفيكس، الزيوت، الرز، السكر، الملح</p></div><a href="#/super">شوف الكل ←</a></div><div id="smChips"></div><div class="rail" id="smRail">${skel(6)}</div></section>
   <section class="sec"><div class="sec-h"><div><h2>🔥 أفضل عروض النهارده</h2><p>أقوى اللقطات النهارده من كل متجر</p></div><a href="#/deals?type=disc">شوف الكل ←</a></div><div class="rail" id="bestRail">${skel(6)}</div></section>
   <section class="sec"><div class="sec-h"><div><h2>🏷️ أعلى الخصومات</h2><p>أكبر نسبة خصم دلوقتي من كل المتاجر</p></div><a href="#/deals?type=disc">شوف الكل ←</a></div><div class="rail" id="discRail">${skel(6)}</div></section>
   <section class="sec"><div class="sec-h"><div><h2>💸 أرخص المنتجات</h2><p>منتجات سعرها دلوقتي أقل سعر سجلناه ليها</p></div><a href="#/deals?type=lowest">شوف الكل ←</a></div><div class="rail" id="lowRail">${skel(6)}</div></section>
@@ -89,7 +89,8 @@ function home(){setNav('home');document.body.classList.remove('pp-open');clearIn
   const cached=HOME||ls.get('home_v2');if(cached)drawHome(cached);
   const fresh=()=>cdn(freshQuery(0,20).replace(/&store=[^&]*|&category=[^&]*|&discount_pct=[^&]*/g,'')).then(r=>{const el=$('freshRail');if(el&&r.length)el.innerHTML=r.map(p=>card(p)).join('')}).catch(()=>{});
   const secs=()=>fetch('/api/sections').then(r=>r.json()).then(([x])=>{const v=(x&&x.v)||{};const put=(id,rows)=>{const e=$(id);if(e&&rows&&rows.length)e.innerHTML=rows.map(p=>card(p.list_price||!p.high_price?p:{...p,list_price:p.high_price})).join('')};put('bestRail',v.best);put('lowRail',v.lowest)}).catch(()=>{});
-  const sm=()=>superRows().then(r=>{const e=$('smRail');if(e)e.innerHTML=r.length?r.slice(0,24).map(p=>card(p)).join(''):'<div class="empty">لسه مفيش عروض دلوقتي</div>'}).catch(()=>{});
+  const sm=()=>superRows().then(r=>{const e=$('smRail');if(!e)return;const c=$('smChips');if(c){c.outerHTML=superChips(r,'smChips');$('smChips').onclick=ev=>{const b=ev.target.closest('.chip');if(b){SUPER_ST=b.dataset.v;sm()}}}
+    const f=superFilt(r);e.innerHTML=f.length?f.slice(0,24).map(p=>card(p)).join(''):'<div class="empty">مفيش عروض دلوقتي في المتجر ده</div>'}).catch(()=>{});
   const disc=()=>cdn('deals_feed?select=id,store,title,image,price,list_price,prev_price,discount_pct,drop_pct,low_price,score,fake_discount,last_change&image=not.is.null&fake_discount=is.false&discount_pct=gte.10&order=discount_pct.desc&limit=20').then(r=>{const e=$('discRail');if(e&&r.length)e.innerHTML=r.map(p=>card(p)).join('')}).catch(()=>{});
   const refresh=()=>{getHome().then(drawHome).catch(()=>{});secs();disc();sm()};refresh();
   timer=setInterval(()=>{if(!document.hidden)refresh()},30000);
@@ -303,12 +304,15 @@ function setNav(r){document.querySelectorAll('#bnav a').forEach(a=>a.classList.t
 $('topSearch').onsubmit=e=>{e.preventDefault();const v=$('topQ').value.trim();$('topQ').blur();go({q:v,store:'',cat:'',type:''})};
 document.addEventListener('click',e=>{if(e.target.closest('#searchBtn')){e.preventDefault();scrollTo({top:0,behavior:'smooth'});setTimeout(()=>$('topQ').focus(),250)}});
 function go(o){const p=new URLSearchParams();for(const k of ['q','store','cat','type','sort'])if(o[k])p.set(k,o[k]);const h='#/deals'+(p.toString()?'?'+p:'');if(location.hash===h)route();else location.hash=h}
-let SUPER=null;
+let SUPER=null,SUPER_ST='';
+function superChips(rows,id){const ks=[...new Set(rows.map(p=>p.store))];const o=visibleStores().filter(x=>ks.includes(x[0]));
+  return `<div class="chips" id="${id}"><button class="chip ${SUPER_ST?'':'on'}" data-v="">الكل</button>${o.map(([k,n])=>`<button class="chip ${SUPER_ST===k?'on':''}" data-v="${k}">${esc(n)}</button>`).join('')}</div>`}
+const superFilt=r=>SUPER_ST?r.filter(p=>p.store===SUPER_ST):r;
 async function superRows(){const r=await fetch('/api/super');const j=await r.json();SUPER=((j&&j[0]&&j[0].v)||[]);return SUPER}
 async function superPage(){setNav('deals');clearInterval(timer);document.title='عروض سوبر ماركت متتفوتش';
-  const app=$('app');app.innerHTML=`<div class="fhead"><h1>🛒 <span>عروض سوبر ماركت متتفوتش</span></h1><p>جهينة، المراعي، مكرونة الملكة، مولفيكس، الزيوت، الرز، السكر، الملح — من كل المتاجر</p></div><section class="grid" id="grid">${skel(12)}</section>`;scrollTo(0,0);
+  const app=$('app');app.innerHTML=`<div class="fhead"><h1>🛒 <span>عروض سوبر ماركت متتفوتش</span></h1><p>جهينة، المراعي، مكرونة الملكة، مولفيكس، الزيوت، الرز، السكر، الملح — من كل المتاجر</p></div><div class="bar"><div id="spChips"></div></div><section class="grid" id="grid">${skel(12)}</section>`;scrollTo(0,0);
   const draw=()=>superRows().then(r=>{const g=$('grid');if(g&&location.hash.startsWith('#/super'))g.innerHTML=r.length?r.map(p=>card(p)).join(''):'<div class="empty">لسه مفيش عروض دلوقتي</div>'}).catch(()=>{});timer=setInterval(()=>{if(!document.hidden)draw()},30000);
-  try{const r=SUPER||await superRows();$('grid').innerHTML=r.length?r.map(p=>card(p)).join(''):'<div class="empty">لسه مفيش عروض دلوقتي</div>'}catch(e){$('grid').innerHTML='<div class="empty">حصلت مشكلة، جرب تاني</div>'}}
+  try{paint(SUPER||await superRows())}catch(e){$('grid').innerHTML='<div class="empty">حصلت مشكلة، جرب تاني</div>'}}
 function route(){const hsh=location.hash;
   if(SITE.maintenance&&SITE.maintenance.on){$('app').innerHTML=`<div class="empty" style="padding:80px 16px;font-size:18px">🛠 ${esc(SITE.maintenance.text||'الموقع تحت الصيانة — راجعين قريب جداً')}</div>`;return}
   if(hsh.startsWith('#/coupons'))return coupons();
