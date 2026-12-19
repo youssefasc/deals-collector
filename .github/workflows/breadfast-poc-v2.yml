@@ -28,6 +28,7 @@ jobs:
           ls -la apk
       - name: Run Redroid + app
         run: |
+          export PATH="$ANDROID_HOME/platform-tools:$ANDROID_SDK_ROOT/platform-tools:/usr/local/lib/android/sdk/platform-tools:$PATH"; which adb
           IMG=$(docker images --format '{{.Repository}}:{{.Tag}}' | grep -i redroid | head -1); echo "IMG=$IMG"
           docker run -itd --rm --privileged --name rd -p 5555:5555 "$IMG" androidboot.use_memfd=1 \
             ro.product.cpu.abilist=x86_64,arm64-v8a,x86,armeabi-v7a,armeabi ro.product.cpu.abilist64=x86_64,arm64-v8a \
