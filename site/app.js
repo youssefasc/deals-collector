@@ -69,55 +69,28 @@ function home(){setNav('home');document.body.classList.remove('pp-open');clearIn
   <p id="landText">${s.hero_text||'بنراقب أسعار <b>آلاف المنتجات</b> في <b>أهم المتاجر المصرية</b> لحظة بلحظة، ونكشفلك الخصم الحقيقي من الوهمي بتاريخ السعر كامل.'}</p>
   <div class="nums" id="landStats"></div></section>
   <section class="storebox" id="stores"><div class="sec-h"><div><h2>🏪 تسوّق حسب المتجر</h2><p>اختار متجرك وشوف كل عروضه</p></div><a href="#/deals">كل المتاجر ←</a></div><div class="stores" id="storeGrid"></div></section>
-  <nav class="quick">
-   <a class="main" href="#/deals"><i>⚡</i>أحدث المنتجات</a>
-   <a href="#/collections"><i>🔥</i>عروض نوفمبر</a>
-   <a href="#stores"><i>🏪</i>اختار المتجر</a>
-   <a href="#/deals?type=drop"><i>📉</i>نزل سعره دلوقتي</a>
-   <a href="#/coupons"><i>🎟</i>الكوبونات</a>
-   <a class="botLink" target="_blank" rel="noopener"><i>🤖</i>بوت تتبع الأسعار</a>
-   <a href="https://t.me/offer_egypt" data-chan target="_blank" rel="noopener"><i>📢</i>قناة التليجرام</a>
-   <a href="#" id="searchBtn"><i>🔍</i>ابحث عن منتج</a>
-  </nav>
-  <section class="sec"><div class="cats" id="homeCats"></div></section>
   <section class="sec"><div class="sec-h"><div><h2>🔥 أفضل عروض النهارده</h2><p>أعلى الخصومات الحقيقية من كل المتاجر</p></div><a href="#/deals?type=disc">شوف الكل ←</a></div><div class="rail" id="bestRail">${skel(6)}</div></section>
   <section class="sec"><div class="sec-h"><div><h2>💸 أرخص الأسعار</h2><p>منتجات سعرها دلوقتي أقل سعر سجلناه ليها</p></div><a href="#/deals?type=lowest">شوف الكل ←</a></div><div class="rail" id="lowRail">${skel(6)}</div></section>
-  <section class="sec"><div class="sec-h"><div><h2>📉 نزل سعره دلوقتي</h2><p>سعرها نزل بجد عن آخر سعر سجلناه</p></div><a href="#/deals?type=drop">شوف الكل ←</a></div><div class="rail" id="dropRail">${skel(6)}</div></section>
-  <section class="sec" id="featSec" hidden><div class="sec-h"><h2 id="featTitle">${esc(s.featured_title||'⭐ اخترنالك')}</h2></div><div class="rail" id="featRail"></div></section>
-  <section class="sec"><div class="sec-h"><div><h2>🔥 أقوى لقطات النهارده</h2><p>أعلى عروض في قوة اللقطة آخر 24 ساعة</p></div><a href="#/deals?sort=score">شوف الكل ←</a></div><div class="rail" id="hotRail">${skel(6)}</div></section>
-  <section class="sec"><div class="sec-h"><div><h2>🆕 وصل حالاً</h2><p>منتجات لسه متضافة على المنصة من كل المتاجر — بتتحدث لوحدها</p></div><a href="#/deals?type=fresh">شوف الكل ←</a></div><div class="rail" id="freshRail">${skel(6)}</div></section>
-  <section class="sec" id="rvSec" hidden><div class="sec-h"><div><h2>👀 كمّل من حيث وقفت</h2><p>المنتجات اللي اتفرجت عليها</p></div><a href="javascript:void 0" id="rvClr">امسح</a></div><div class="rail" id="rvRail"></div></section>
-  <section class="sec" id="cpSec" hidden><div class="sec-h"><div><h2>🎟 كوبونات الخصم</h2><p>دوس على الكود وهيتنسخ</p></div><a href="#/coupons">كل الكوبونات ←</a></div><div class="cprail" id="cpRail"></div></section>
   <a class="tgban" href="https://t.me/offer_egypt" data-chan target="_blank" rel="noopener"><span>📢</span><div><b>انضم لقناة التليجرام — أهم حاجة!</b><small>أقوى اللقطات بتوصلك أول بأول قبل ما تخلص</small></div><i>انضم ←</i></a>
-  <div id="rails"></div>
-  <section class="sec how"><div class="sec-h"><h2>إزاي بنشتغل؟</h2></div><div class="steps"><div><i>1</i><b>بنراقب الأسعار</b><span>بنمر على كل المتاجر كل دقايق ونسجّل سعر كل منتج.</span></div><div><i>2</i><b>بنفلتر الخصم الوهمي</b><span>لو السعر اترفع قبل الخصم بنعلّم عليه "مشكوك".</span></div><div><i>3</i><b>بنعرّفك فوراً</b><span>على الموقع والقناة والبوت، ومعاه تاريخ السعر كامل.</span></div></div></section>
-  <section class="trust"><div><b>📉 كشف الخصم الوهمي</b><span>بنقارن السعر بتاريخه ونقولك لو الخصم حقيقي ولا متضخم.</span></div><div><b>⚡ تحديث لحظي</b><span>العروض بتتحدث قدامك من غير ما تعمل ريفريش.</span></div><div><b>🔔 تنبيه بالسعر</b><span>تابع أي منتج من أمازون على البوت ونبعتلك أول ما ينزل.</span></div></section>`;
+  `;
   applySite();
-  $('homeCats').innerHTML=visibleCats().slice(1).map(([k,i,n])=>`<a class="cat" href="#/deals?cat=${k}">${i} ${n}</a>`).join('');
   $('storeGrid').onclick=e=>{const a=e.target.closest('.store');if(a&&a.dataset.soon){e.preventDefault();toast('متجر '+a.dataset.soon+' هيتضاف قريباً 🔜')}};
   const cached=HOME||ls.get('home_v2');if(cached)drawHome(cached);
   const fresh=()=>cdn(freshQuery(0,20).replace(/&store=[^&]*|&category=[^&]*|&discount_pct=[^&]*/g,'')).then(r=>{const el=$('freshRail');if(el&&r.length)el.innerHTML=r.map(p=>card(p)).join('')}).catch(()=>{});
   const secs=()=>fetch('/api/sections').then(r=>r.json()).then(([x])=>{const v=(x&&x.v)||{};const put=(id,rows)=>{const e=$(id);if(e&&rows&&rows.length)e.innerHTML=rows.map(p=>card(p.list_price||!p.high_price?p:{...p,list_price:p.high_price})).join('')};put('bestRail',v.best);put('lowRail',v.lowest)}).catch(()=>{});
-  const refresh=()=>{getHome().then(drawHome).catch(()=>{});fresh();secs()};refresh();
+  const refresh=()=>{getHome().then(drawHome).catch(()=>{});secs()};refresh();
   timer=setInterval(()=>{if(!document.hidden)refresh()},30000);
   document.title='عروض متتفوتش — أفضل عروض المتاجر المصرية في مكان واحد';
 }
 function drawHome(h){
   {const el=$('freshRail');if(el&&h&&h.fresh&&h.fresh.length&&el.querySelector('.sk'))el.innerHTML=h.fresh.map(p=>card(p)).join('')}
-  if(!$('hotRail'))return;const c=h.counts||{},ac=h.all_counts||{};
+  if(!$('storeGrid'))return;const c=h.counts||{},ac=h.all_counts||{};
   $('storeGrid').innerHTML=visibleStores().map(([k,n,dom,on])=>`<a class="store ${on?'':'soon'}" href="${on?'#/deals?store='+k:'#'}" data-soon="${on?'':esc(n)}">${on?'<span class="tag"></span>':''}<span class="lg"><img src="${storeLogo(k,dom)}" alt="" loading="lazy" onerror="this.replaceWith(document.createTextNode('${esc(n[0])}'))"></span><b>${esc(n)}</b><small>${on?(ac[k]?fmt(ac[k])+' منتج':'مباشر'):'قريباً'}</small>${on&&c[k]?`<em class="dealsn">🔥 ${fmt(c[k])} عرض</em>`:''}${on&&stale(k)?`<em class="paused">⏸ آخر تحديث ${ago(stale(k))}</em>`:on&&(h.maxdisc||{})[k]?`<em class="upto">خصم لحد ${h.maxdisc[k]}%</em>`:''}</a>`).join('');
   $('landStats').innerHTML=`<div><b>${fmt(h.all_total||h.total)}</b><span>منتج بنتابعه</span></div><div><b>${fmt(h.total)}</b><span>عرض شغال</span></div><div><b>${visibleStores().filter(x=>x[3]).length}</b><span>متجر مصري</span></div><div><b>${fmt(h.drops_24h)}</b><span>سعر نزل النهارده</span></div>`;
   const rail=(el,rows)=>{const e=$(el);if(e)e.innerHTML=rows.length?rows.map(p=>card(p)).join(''):'<div class="empty">لسه مفيش</div>'};
   rail('hotRail',h.hot||[]);rail('dropRail',h.drops||[]);
-  const f=h.featured||[];$('featSec').hidden=!f.length;if(f.length)rail('featRail',f);
-  const rv=ls.get('rv')||[];$('rvSec').hidden=!rv.length;if(rv.length)rail('rvRail',rv);
-  $('rvClr').onclick=()=>{ls.set('rv',[]);$('rvSec').hidden=true};
-  const cd=h.codes||[];$('cpSec').hidden=!cd.length;
-  $('cpRail').innerHTML=cd.map(r=>`<button class="cpmini" data-code="${esc(r.code)}">${storeTag(r.store)}<b>${esc(r.code)}</b><small>${esc(r.discount||r.title||'')}</small><em>📋 انسخ</em></button>`).join('');
-  $('cpRail').onclick=e=>{const b=e.target.closest('.cpmini');if(b)navigator.clipboard.writeText(b.dataset.code).then(()=>toast('اتنسخ الكود '+b.dataset.code+' ✅'))};
+  
   applySite();
-  const hid=SITE.hidden_cats||[];
-  $('rails').innerHTML=RAILS.filter(([k])=>!hid.includes(k)&&(h.rails||{})[k]&&h.rails[k].length>=4).map(([k,t])=>`<section class="sec"><div class="sec-h"><h2>${t}</h2><a href="#/deals?cat=${k}">شوف الكل ←</a></div><div class="rail">${h.rails[k].map(p=>card(p)).join('')}</div></section>`).join('');
 }
 
 /* ---------- feed ---------- */
