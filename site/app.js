@@ -10,7 +10,7 @@ const PCTS=[[0,'أي خصم'],[20,'+20%'],[40,'+40%'],[60,'+60%'],[80,'+80%']];
 const PAGE=30;
 let BOT_URL='https://t.me/AmazonEGOffersBot';
 let SITE={},HOME=null;
-const STORES=[['amazon_now','أمازون ناو','amazon.eg',1],['carrefour','كارفور','carrefouregypt.com',1],['talabat','طلبات مارت','talabat.com',1],['noon_minutes','نون مينتس','noon.com',1],['breadfast','بريد فاست','breadfast.com',0]];
+const STORES=[['amazon_now','أمازون ناو','amazon.eg',1],['carrefour','كارفور','carrefouregypt.com',1],['talabat','طلبات مارت','talabat.com',1],['noon_minutes','نون مينتس','noon.com',1],['spinneys','سبينيس','spinneys-egypt.com',1],['gourmet','جورميه','gourmetegypt.com',1],['breadfast','بريد فاست','breadfast.com',0]];
 const st={type:'',since:0,store:'',sort:'new',cat:'',pct:0,q:'',offset:0,seen:new Set(),first:true,done:false};
 const SEEN=new Map(); // id -> row (for instant product page)
 const $=id=>document.getElementById(id);
