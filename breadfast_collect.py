@@ -42,14 +42,18 @@ def site_items(items):
     return out
 
 
-def rpc(items, fn="ingest_breadfast"):
+def rpc(items, fn="ingest_breadfast", step=500):
     url, key, tok = os.environ.get("SUPABASE_URL"), os.environ.get("SUPABASE_KEY"), os.environ.get("INGEST_TOKEN")
     if not (url and key and tok):
         print("no supabase env — files only"); return
-    for i in range(0, len(items), 500):
-        req = urllib.request.Request(f"{url}/rest/v1/rpc/" + fn, data=json.dumps({"token": tok, "items": items[i:i + 500]}).encode(),
+    for i in range(0, len(items), step):
+        req = urllib.request.Request(f"{url}/rest/v1/rpc/" + fn, data=json.dumps({"token": tok, "items": items[i:i + step]}).encode(),
                                      headers={"apikey": key, "Authorization": "Bearer " + key, "Content-Type": "application/json"})
-        print("ingest", i, urllib.request.urlopen(req, timeout=120).read().decode()[:200], flush=True)
+        for t in range(3):
+            try:
+                print("ingest", fn, i, urllib.request.urlopen(req, timeout=120).read().decode()[:120], flush=True); break
+            except Exception as e:
+                print("ingest err", fn, i, e, flush=True); time.sleep(20)
 
 
 if __name__ == "__main__":
@@ -62,7 +66,7 @@ if __name__ == "__main__":
         with open("out/breadfast.csv", "w", newline="", encoding="utf-8-sig") as f:
             w = csv.DictWriter(f, fieldnames=list(items[0].keys())); w.writeheader(); w.writerows(items)
         rpc(items)
-        rpc(site_items(items), "ingest_products")
+        rpc(site_items(items), "ingest_products", 50)
     print("== total", len(items), "priced", sum(1 for x in items if x["price"]), "images", sum(1 for x in items if x["image_url"]),
           "arabic", sum(1 for x in items if x["title_ar"]), "on_sale", sum(1 for x in items if x["price"] < x["original_price"]),
           "in_stock", sum(1 for x in items if x["in_stock"]), "secs", round(time.time() - t0))
