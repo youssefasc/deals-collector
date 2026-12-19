@@ -129,7 +129,30 @@ def gourmet():
 
 
 # ───────────────────────── سبينيس ─────────────────────────
-_SKIP = re.compile(r"/ar/(brands|c|category|categories|offers|pages|blog|stores|cms)/|/ar/?$")
+_SKIP = re.compile(r"/ar/(brands|c|category|categories|offers|pages|blog|stores|cms|spinneys-products)(/|$)|/ar/?$")
+
+
+def _nuxt_items(h):
+    m = re.search(r'<script[^>]*id="__NUXT_DATA__"[^>]*>(.*?)</script>', h, re.S)
+    if not m:
+        return []
+    try:
+        a = json.loads(m.group(1))
+    except Exception:
+        return []
+
+    def res(i, d=0):
+        if d > 6 or not isinstance(i, int) or isinstance(i, bool) or i < 0 or i >= len(a):
+            return i
+        v = a[i]
+        if isinstance(v, dict):
+            return {k: res(x, d + 1) for k, x in v.items()}
+        if isinstance(v, list):
+            if v and isinstance(v[0], str) and v[0] in ("Reactive", "ShallowReactive", "Ref", "ShallowRef"):
+                return res(v[1], d) if len(v) > 1 else None
+            return [res(x, d + 1) for x in v]
+        return v
+    return [res(i) for i, v in enumerate(a) if isinstance(v, dict) and "priceBefore" in v and "sku" in v]
 
 
 def spinneys():
@@ -151,26 +174,27 @@ def spinneys():
         h = get(u)
         if not h:
             continue
-        prod = next((x for x in ld_blocks(h) if x.get("@type") == "Product"), None)
-        if not prod:
+        slug = u.rstrip("/").split("/")[-1]
+        items = _nuxt_items(h)
+        it = next((x for x in items if x.get("url_key") == slug), None)
+        if not it:
             continue
-        off = prod.get("offers") or {}
-        off = off[0] if isinstance(off, list) else off
-        price = off.get("price")
-        if not price:
+        try:
+            price = float(it.get("price") or 0)
+        except Exception:
             continue
-        price = float(price)
-        m = re.search(r'"amount_off":([0-9.]+)', h)
-        lst = round(price + float(m.group(1)), 2) if m and float(m.group(1)) > 0 else None
-        img = prod.get("image")
-        img = img[0] if isinstance(img, list) else (img.get("url") if isinstance(img, dict) else img)
-        sku = str(prod.get("sku") or u.rstrip("/").split("/")[-1])
-        push({"store": "spinneys", "pid": sku, "title": (prod.get("name") or "")[:300], "image": img,
-              "url": u,
+        if price <= 0:
+            continue
+        pb = it.get("priceBefore")
+        lst = float(pb) if isinstance(pb, (int, float)) and pb > price else None
+        img = it.get("thumbnail") or it.get("small_image") or it.get("image")
+        img = img.get("url") if isinstance(img, dict) else img
+        push({"store": "spinneys", "pid": str(it.get("sku")), "title": (it.get("name") or "")[:300], "image": img,
+              "url": "https://spinneys-egypt.com/ar/product/" + slug,
               "price": price, "list_price": lst,
               "discount_pct": round((1 - price / lst) * 100) if lst else None,
-              "category": classify(prod.get("name")), "src_category": "deals",
-              "in_stock": "InStock" in (off.get("availability") or "")})
+              "category": classify(it.get("name")), "src_category": "deals" if lst else "all",
+              "in_stock": bool(it.get("inStock"))})
         n += 1
     rpc("collector_set_state", {"token": TOKEN, "k": "spinneys_cursor", "v": {"pos": pos, "total": len(urls)}})
     log("spinneys done", n, "pos", pos)
