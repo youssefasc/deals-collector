@@ -1,0 +1,45 @@
+{
+ "as": {
+  "load_s": 1.9,
+  "requests": 89,
+  "kb": 4358,
+  "imgs": 261,
+  "broken": 0,
+  "h": 6490,
+  "title": "The Angry Shopper — Cairo grocery prices, compared twice a day",
+  "txt": "Skip to content\nTHE\nAngry Shopper\nAll of Cairo\n\nPrices checked 10:54 PM yesterday\n\nStop overpaying for groceries in Cairo.\n\nWe compare 72,889 prices across nine grocery stores twice a day and show you where each item is cheapest today.\n\nSearch\nHyper One\nSeoudi\nSpinneys\nMetro\nGourmet\nTalabat Mart\nBreadfast\nCarrefour (via )\nOscar\nitems at 2+ stores\n12,629\nitems at 2+ stores\non sale today\n6,550\non sale today\nprice drops this week\n2,257\nprice drops this week\nJust got cheaper\n\nPrices that dropped in the last 7 days\n\nSee all\n↓ 55% this week\nNicola Brazil Nesspreso-10 Coffee Caps\nEGP\n199.99\n209.99\n\nAt\nMetro\n\n🍫\n↓ 50% this week\nLindt Lindor Assorted Advent Calendar\nEGP\n535\n1,070\n\nAt\nGourmet\n\n↓ 46% this week\n125 G\nImported Blueberry - 125 g\nEGP\n189.95\n\nAt\nSeoudi\n\nEGP 1,519.60 / kg\n\n↓ 45% this week\n140 G\nSamyang Buldak Hot Chicken Flavour Ramen 3X Spicy (140g)\nEGP\n69.50\n139\n\nAt\nBreadfast\n\nEGP 496.43 / kg\n\n↓ 35% this week\n1.2 KG\nShahd Chicken Snack Box - 1200 g\nEGP\n334.45\n517.75\n\nBest at\nSeoudi\n\nEGP 278.71 / kg\n\n380\n390.99\n↓ 50% this week\n3 × 50 ML\nMilton lloyd Perfumer's Choice Triple Pack EDP (Valerie, Sofia, Phoenix), 3x50ml\nEGP\n972.50\n1,945\n\nAt\nTalabat Mart\n\nEGP 6,483.33 / L\n\n↓ 45% this week\n3 PCS\nSeoudi Strong Plus Kitchen Roll, 3 Ply, 2 Rolls - 3 Pieces\nEGP\n124.85\n224.85\n\nAt\nSeoudi\n\nEGP 41.62 each\n\n↓ 43% this week\n16 KG\nBungee‘s Adult Dog Food - 16k\nEGP\n1,499\n2,650\n\nAt\nHyper One\n\nEGP 93.69 / kg\n\n↓ 35% this week\n50 ML\nTrue Baby & Kids Roll-On Sunscreen (50ml)\nEGP\n390\n600\n\nAt\nBreadf"
+ },
+ "as_deals": {
+  "load_s": 0.8,
+  "requests": 70,
+  "kb": 1337,
+  "imgs": 147,
+  "broken": 0,
+  "h": 7676,
+  "title": "Same item, cheaper elsewhere · The Angry Shopper",
+  "txt": "Skip to content\nTHE\nAngry Shopper\nAll of Cairo\nSame item, cheaper elsewhere\n\nIdentical products (matched by barcode) where one store is clearly cheaper than the others.\n\nCheaper elsewhere\nOn sale\nPrice drops\nAll stores\nHyper One\nSeoudi\nSpinneys\nMetro\nGourmet\nTalabat Mart\nBreadfast\nCarrefour\n(via )\nOscar\nAll aisles\nFruit & Veg\nMeat, Poultry & Fish\nDairy & Eggs\nBakery\nBreakfast & Spreads\nFood Cupboard\nSnacks & Sweets\nDrinks\nCoffee & Tea\nFrozen\nCleaning & Household\nHealth & Beauty\nBaby\nPets\n\n7,551 products\n\nSort by\nBest deals first\nBiggest saving\nLowest price\nLowest price per kg / L\nSave 155 EGP\n150 G\nSt. Michel Caramel Biscuits - 150 g\nEGP\n129.95\n259.95\n\nBest at\nSeoudi\n\nEGP 866.33 / kg\n\n285\nSave 103 EGP\n155 G\nAl Batal Tikita Chili and Lime Potato Chips - 155 g\nEGP\n89.95\n179.95\n\nBest at\nSeoudi\n\nEGP 580.32 / kg\n\n192.50\nSave 83 EGP\n155 G\nAl Batal Ridges Chili and Lime Potato Chips - 155 g\nEGP\n72.45\n144.95\n\nBest at\nSeoudi\n\nEGP 467.42 / kg\n\n155.50\nSave 102 EGP\n500 G\nGreen Line Alexandrian Liver, Beef\nEGP\n99.95\n\nBest at\nSpinneys\n\nEGP 199.90 / kg\n\n201.99\nSave 322 EGP\n250 ML\nAbu Auf Maple Syrup - 250 ml\nEGP\n344.95\n\nBest at\nSeoudi\n\nEGP 1,379.80 / L\n\n594.95\n666.95\nSave 78 EGP\n100 ML\nHaagen Dazs Strawberry Cheese Cake Ice Cream - 100 ml\nEGP\n77.45\n154.95\n\nBest at\nSeoudi\n\nEGP 774.50 / L\n\n132\n154.95\nSave 151 EGP\n95 G\nPonti Capperi in Vinegar Brine - 95 g\nEGP\n168.95\n\nBest at\nSpinneys\n\nEGP 1,778.42 / kg\n\n319.95\nSave 51 EGP\n90 G\nAl Batal Cheese Popcorn - 90 g\nEGP\n44.95\n89.95\n\nBest at\nSeoudi\n\nEG"
+ },
+ "mt": {
+  "err": "Page.goto: net::ERR_NAME_NOT_RESOLVED at https://www.3rood-mtr2a.com/\nCall log:\n  - navigating to \"https://www.3rood-mtr"
+ },
+ "ours": {
+  "load_s": 0.6,
+  "requests": 72,
+  "kb": 819,
+  "imgs": 261,
+  "broken": 0,
+  "h": 4747,
+  "title": "عروض متتفوتش — أفضل عروض المتاجر المصرية في مكان واحد",
+  "txt": "عروض متتفوتش\nمباشر · 10:58:23 م\n⚡ بنتابع الأسعار 24 ساعة\nمباشر\n31,237\nمنتج بنتابعه\n8,564\nعرض شغال\n6\nمتجر مصري\n692\nسعر نزل النهارده\n🏪 تسوّق حسب المتجر\n\nاختار متجرك وشوف كل عروضه\n\nكل المتاجر ←\nكارفور\n2,056 منتج\n🔥 677 عرض\nخصم لحد 54%\nطلبات مارت\n2,397 منتج\n🔥 1,248 عرض\nخصم لحد 48%\nنون مينتس\n9,420 منتج\n🔥 3,530 عرض\nخصم لحد 57%\nسبينيس\n1,792 منتج\n🔥 175 عرض\nخصم لحد 41%\nهايبر وان\n8,711 منتج\n🔥 2,207 عرض\nخصم لحد 63%\nبريد فاست\n6,861 منتج\n🔥 727 عرض\nخصم لحد 54%\n🛒 عروض سوبر ماركت متتفوتش\n\nجهينة، المراعي، مكرونة الملكة، مولفيكس، الزيوت، الرز، السكر، الملح\n\nشوف الكل ←\nالكل\nكارفور\nطلبات مارت\nنون مينتس\nسبينيس\nهايبر وان\nبريد فاست\n-31%\n⭐ أقل سعر\n↓ نزل 7%\nكارفور\nبيف برجر المراعي جريت - 1 كجم\n130 ج.م\n189\nوفّر 59 ج\n✅ نفس السعر من 2 يوم\n-30%\nهايبر وان\nMolfix Diapers - 4 - 9Kg - Size 3 Midi - 80 Diapers\n490 ج.م\n703\nوفّر 213 ج\n✅ نفس السعر من 3 س\n-30%\nهايبر وان\nSafety Misr Sweet Sugar - 24 Pieces\n21 ج.م\n30\nوفّر 9 ج\n✅ نفس السعر من 3 س\n-30%\nهايبر وان\nMolfix Diapers - +16Kg - Size 6 Extra Large - 64 Diapers\n490 ج.م\n703\nوفّر 213 ج\n✅ نفس السعر من 3 س\n-30%\nهايبر وان\nMolfix Diapers - 7-18Kg - Size 4 Maxi - 80 Diapers\n490 ج.م\n703\nوفّر 213 ج\n✅ نفس السعر من 3 س\n-28%\nهايبر وان\nKarim Golden Basmati Rice - 1K\n70 ج.م\n98\nوفّر 28 ج\n✅ نفس السعر من 3 س\n-28%\nهايبر وان\nKarim White Basmati Rice - 1K\n70 ج.م\n98\nوفّر 28 ج\n✅ نفس السعر من 3 س\n-25%\n⭐ أقل سعر\n↓ نزل 25%\nطلبات مارت\nدريا أرز بسمتى \"ذهبي\" 1 كجم\n135 ج.م\n180\nوفّر 45 ج\n✅ نفس السعر من 13 يوم\n-25%\n⭐ أقل سعر\n↓ نزل 4%\nنون مينتس\nمولفيكس حفاضات أطفال أوكسجين عبوة جامبو م"
+ },
+ "ours_deals": {
+  "load_s": 0.3,
+  "requests": 46,
+  "kb": 530,
+  "imgs": 62,
+  "broken": 0,
+  "h": 3745,
+  "title": "العروض — عروض متتفوتش",
+  "txt": "عروض متتفوتش\nمباشر · 10:58:33 م\nأحدث العروض\n\n31,237 منتج بنتابعه · 8,564 منهم عليه عرض · بيتحدث لحظياً ⚡\n\n🆕 الأحدث\n🔥 أقوى لقطة\n٪ أعلى خصم\n📉 أكبر نزول\n⭐ أقل سعر في تاريخه\n💸 الأرخص\n💎 الأغلى\n⚙️ فلترة\n-71%\nنون مينتس\nدبليو اي دبليو يو شاحن حائط سريع ويوو Wi-G005 Essen بتقنية GaN وقدرة 65 وات ودعم PD وقابس أوروبي\n888 ج.م\n3,019\nوفّر 2,131 ج\n✅ نفس السعر من 8 يوم\n-70%\n⭐ أقل سعر\n↓ نزل 70%\nطلبات مارت\nكريم الوقاية من الشمس فاكيشن بعامل حماية من الشمس 50+، 60 مل\n105 ج.م\n350\nوفّر 245 ج\n✅ نفس السعر من 10 يوم\n-70%\n⭐ أقل سعر\n↓ نزل 70%\nطلبات مارت\nفاكيشن جل واقي شمس شفاف غير مرئي 30 ml\n144 ج.م\n480\nوفّر 336 ج\n✅ نفس السعر من 10 يوم\n-70%\n⭐ أقل سعر\n↓ نزل 70%\nطلبات مارت\nفاكيشن واقي شمس سائل ملون +SPF50، 50 مل\n135 ج.م\n450\nوفّر 315 ج\n✅ نفس السعر من 10 يوم\n-67%\n⭐ أقل سعر\n↓ نزل 67%\nكارفور\nمشروب الطاقة جاجو - 250 مل\n10 ج.م\n30\nوفّر 20 ج\n✅ نفس السعر من 17 يوم\n-65%\n⚠️ خصم مشكوك\n↓ نزل 8%\nنون مينتس\nغارنييه كريم كولور ناتشورالز (الظل: 8.31 أشقر عسلي / أشقر كاراميلو)\n152 ج.م\n435\nوفّر 283 ج\n✅ نفس السعر من 12 يوم\n-64%\n⭐ أقل سعر\n↓ نزل 64%\nطلبات مارت\nفيكاشين العناية النهارية للتبييض، 60 مل\n99 ج.م\n275\nوفّر 176 ج\n✅ نفس السعر من 10 يوم\n-64%\n⭐ أقل سعر\n↓ نزل 64%\nطلبات مارت\nمزيل عرق ثلاثي المفعول برائحة العطلات، 50 مل\n99 ج.م\n275\nوفّر 176 ج\n✅ نفس السعر من 10 يوم\n-63%\nهايبر وان\nLuminarc Photina Dinner Set - 30 Pieces\n1,499 ج.م\n3,999\nوفّر 2,500 ج\n✅ نفس السعر من 3 س\n-63%\nهايبر وان\nLuminarc Merida Dinnerware Set - 30 Pieces\n1,499 ج.م\n3,999\nوفّر 2,500 ج\n✅ نفس السعر من 3 س\n-63%\nهايبر وان\nLuminarc Flora Turquoise Dinnerware"
+ }
+}
