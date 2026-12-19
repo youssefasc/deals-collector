@@ -8,7 +8,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        only: [spinneys, hyperone, metro]
+        only: [spinneys, hyperone, metro, talabat]
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:

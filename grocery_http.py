@@ -273,8 +273,92 @@ def metro():
     return n
 
 
+# ───────────────────────── طلبات مارت ─────────────────────────
+# صفحات المنتجات العامة (/egypt/talabat-mart/product/.../s/<sku>) مفتوحة ومن غير حماية، وrobots.txt بيسمح بكل حاجة.
+# بنقرا كل صفحة مرة: المنتج نفسه + المنتجات المشابهة اللي جوّاها (كده بنكتشف منتجات جديدة من غير تخمين أرقام).
+TAL = "https://www.talabat.com/egypt/talabat-mart/product/"
+TAL_BATCH = int(os.environ.get("TAL_BATCH", "1500"))
+
+
+def _tal_known():
+    out, off = [], 0
+    while True:
+        req = urllib.request.Request(f"{SUPABASE_URL}/rest/v1/products?select=pid,url&store=eq.talabat&order=last_seen.asc&limit=1000&offset={off}",
+                                     headers={"apikey": SUPABASE_KEY, "Authorization": "Bearer " + SUPABASE_KEY})
+        try:
+            rows = json.loads(urllib.request.urlopen(req, timeout=60).read())
+        except Exception as e:
+            log("talabat known err", e); break
+        out += rows
+        if len(rows) < 1000:
+            break
+        off += 1000
+    return out
+
+
+def _tal_items(h):
+    m = re.search(r'<script id="__NEXT_DATA__"[^>]*>(.*?)</script>', h, re.S)
+    if not m:
+        return []
+    try:
+        j = json.loads(m.group(1))
+    except Exception:
+        return []
+    found = {}
+
+    def walk(v, d):
+        if d > 16 or not v:
+            return
+        if isinstance(v, dict):
+            if v.get("sku") and "price" in v and (v.get("title") or v.get("name")):
+                found[str(v["sku"])] = v
+            for x in v.values():
+                walk(x, d + 1)
+        elif isinstance(v, list):
+            for x in v:
+                walk(x, d + 1)
+    walk(j, 0)
+    return list(found.values())
+
+
+def talabat():
+    known = _tal_known()
+    queue = [r["url"] for r in known if r.get("url")]
+    have = {str(r["pid"]) for r in known}
+    log("talabat known", len(queue))
+    n, done = 0, 0
+    while queue and done < TAL_BATCH and left() > 90:
+        u = queue.pop(0)
+        done += 1
+        h = get(u)
+        if not h:
+            continue
+        for it in _tal_items(h):
+            sku = str(it["sku"])
+            try:
+                price = float(it.get("price") or 0)
+            except Exception:
+                continue
+            if price <= 0:
+                continue
+            was = it.get("originalPrice")
+            was = float(was) if isinstance(was, (int, float)) and was > price else None
+            slug = it.get("slug") or "p"
+            title = (it.get("title") or it.get("name") or "")[:300]
+            push({"store": "talabat", "pid": sku, "title": title, "image": it.get("image"),
+                  "url": f"{TAL}{slug}/s/{sku}", "price": price, "list_price": was,
+                  "discount_pct": round((1 - price / was) * 100) if was else None,
+                  "category": classify(title), "src_category": "talabat", "in_stock": it.get("inStock") is not False})
+            n += 1
+            if sku not in have:
+                have.add(sku)
+                queue.append(f"{TAL}{slug}/s/{sku}")
+    log("talabat pages", done, "items", n, "new total", len(have))
+    return n
+
+
 if __name__ == "__main__":
-    for name, fn in (("spinneys", spinneys), ("hyperone", hyperone), ("metro", metro)):
+    for name, fn in (("spinneys", spinneys), ("hyperone", hyperone), ("metro", metro), ("talabat", talabat)):
         if name not in ONLY:
             continue
         try:
