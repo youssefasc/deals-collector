@@ -70,8 +70,20 @@ function home(){setNav('home');document.body.classList.remove('pp-open');clearIn
   <section class="sec"><div class="sec-h"><div><h2>🏷️ أعلى الخصومات</h2><p>أكبر نسبة خصم دلوقتي من كل المتاجر</p></div><a href="#/deals?type=disc">شوف الكل ←</a></div><div class="rail" id="discRail">${skel(6)}</div></section>
   <section class="sec"><div class="sec-h"><div><h2>💸 أرخص المنتجات</h2><p>منتجات سعرها دلوقتي أقل سعر سجلناه ليها</p></div><a href="#/deals?type=lowest">شوف الكل ←</a></div><div class="rail" id="lowRail">${skel(6)}</div></section>
   <a class="tgban" href="https://t.me/offer_egypt" data-chan target="_blank" rel="noopener"><span>📢</span><div><b>انضم لقناة التليجرام — أهم حاجة!</b><small>أقوى اللقطات بتوصلك أول بأول قبل ما تخلص</small></div><i>انضم ←</i></a>
+  <section class="sec"><div class="sec-h"><h2>إزاي بنشتغل؟</h2></div><div class="howc">
+   <div><i>⏰</i><b>بنتابع على طول</b><span>بنقرا أسعار آلاف المنتجات من المتاجر المصرية كذا مرة في اليوم.</span></div>
+   <div><i>🔎</i><b>بنكشف الخصم الوهمي</b><span>بنقارن سعر المنتج بتاريخه، ولو الخصم متضخم بنعلّم عليه.</span></div>
+   <div><i>💸</i><b>إنت بتوفّر</b><span>تعرف إيه اللي نزل سعره دلوقتي وتشتري في الوقت الصح.</span></div>
+  </div></section>
+  <section class="hfoot"><div class="hf-b"><img src="logo.jpg" alt="" width="40" height="40"><b>عروض متتفوتش</b></div>
+   <p>أسعار وعروض أهم المتاجر المصرية في مكان واحد، بتتحدث على طول عشان متدفعش أكتر من اللازم.</p>
+   <h4>تصفّح</h4><a href="#/deals">عروض النهارده</a><a href="#/cats">كل الأقسام</a><a href="#/deals?type=drop">نزل سعره دلوقتي</a><a href="#/coupons">الكوبونات</a>
+   <h4>المتاجر اللي بنتابعها</h4><div id="hfStores"></div>
+   <small>الأسعار متاخدة من موقع أو تطبيق كل متجر، وممكن تختلف حسب الفرع أو تتغير خلال اليوم. عروض متتفوتش مش تابع لأي متجر. اتأكد دايماً من السعر قبل ما تدفع.</small>
+  </section>
   `;
   applySite();
+  $('hfStores').innerHTML=visibleStores().filter(x=>x[3]).map(([k,n])=>`<a href="#/deals?store=${k}">${esc(n)}</a>`).join('');
   $('storeGrid').onclick=e=>{const a=e.target.closest('.store');if(a&&a.dataset.soon){e.preventDefault();toast('متجر '+a.dataset.soon+' هيتضاف قريباً 🔜')}};
   const cached=HOME||ls.get('home_v2');if(cached)drawHome(cached);
   const fresh=()=>cdn(freshQuery(0,20).replace(/&store=[^&]*|&category=[^&]*|&discount_pct=[^&]*/g,'')).then(r=>{const el=$('freshRail');if(el&&r.length)el.innerHTML=r.map(p=>card(p)).join('')}).catch(()=>{});
