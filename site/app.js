@@ -307,6 +307,7 @@ let SUPER=null;
 async function superRows(){const r=await fetch('/api/super');const j=await r.json();SUPER=((j&&j[0]&&j[0].v)||[]);return SUPER}
 async function superPage(){setNav('deals');clearInterval(timer);document.title='عروض سوبر ماركت متتفوتش';
   const app=$('app');app.innerHTML=`<div class="fhead"><h1>🛒 <span>عروض سوبر ماركت متتفوتش</span></h1><p>جهينة، مكرونة الملكة، مولفيكس، الزيوت، الرز، السكر، الملح — من كل المتاجر</p></div><section class="grid" id="grid">${skel(12)}</section>`;scrollTo(0,0);
+  const draw=()=>superRows().then(r=>{const g=$('grid');if(g&&location.hash.startsWith('#/super'))g.innerHTML=r.length?r.map(p=>card(p)).join(''):'<div class="empty">لسه مفيش عروض دلوقتي</div>'}).catch(()=>{});timer=setInterval(()=>{if(!document.hidden)draw()},30000);
   try{const r=SUPER||await superRows();$('grid').innerHTML=r.length?r.map(p=>card(p)).join(''):'<div class="empty">لسه مفيش عروض دلوقتي</div>'}catch(e){$('grid').innerHTML='<div class="empty">حصلت مشكلة، جرب تاني</div>'}}
 function route(){const hsh=location.hash;
   if(SITE.maintenance&&SITE.maintenance.on){$('app').innerHTML=`<div class="empty" style="padding:80px 16px;font-size:18px">🛠 ${esc(SITE.maintenance.text||'الموقع تحت الصيانة — راجعين قريب جداً')}</div>`;return}
