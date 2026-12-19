@@ -244,38 +244,30 @@ _M_CARD = re.compile(r'<div class="product-card card" data-id="(\d+)".*?<a href=
 
 
 def metro():
+    # نفس طريقة ريبو belalhazem511: البحث الفاضي بيعرض كل المنتجات بالصفحات.
     base = "https://www.metro-markets.com"
-    home = get(base) or ""
-    rx = re.compile(r'(?:https://www\.metro-markets\.com)?(/(?:en/)?categoryl[1-4]/[^"/?#]+/\d+)')
-    queue = sorted(set(x.replace("/en/", "/") for x in rx.findall(home)))
-    done, seen, n = set(), set(), 0
-    while queue and left() > 90:
-        c = queue.pop(0)
-        if c in done:
+    seen, n, pages = set(), 0, 1
+    page = 1
+    while page <= pages and left() > 90:
+        h = get(f"{base}/search?key=&page={page}")
+        page += 1
+        if not h:
             continue
-        done.add(c)
-        for page in range(1, 120):
-            if left() < 90:
-                break
-            h = get(f"{base}{c}?page={page}")
-            if not h:
-                break
-            if page == 1:
-                queue += [x.replace("/en/", "/") for x in set(rx.findall(h)) if x.replace("/en/", "/") not in done]
-            rows = _M_CARD.findall(h)
-            fresh = [r for r in rows if r[0] not in seen]
-            if not fresh:
-                break
-            for pid, url, img, title, after, before in fresh:
-                seen.add(pid)
-                price = float(after.replace(",", ""))
-                b = float(before.replace(",", "")) if before.strip() else 0
-                lst = b if b > price else None
-                t = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", title)).strip()
-                push({"store": "metro", "pid": pid, "title": t[:300], "image": img, "url": url,
-                      "price": price, "list_price": lst, "discount_pct": round((1 - price / lst) * 100) if lst else None,
-                      "category": classify(t), "src_category": "deals" if lst else "all", "in_stock": True})
-                n += 1
+        nums = [int(x) for x in re.findall(r"[?&]page=(\d+)", h)]
+        if nums:
+            pages = min(max(pages, max(nums)), 1500)
+        rows = [r for r in _M_CARD.findall(h) if r[0] not in seen]
+        for pid, url, img, title, after, before in rows:
+            seen.add(pid)
+            price = float(after.replace(",", ""))
+            b = float(before.replace(",", "")) if before.strip() else 0
+            lst = b if b > price else None
+            t = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", title)).strip()
+            push({"store": "metro", "pid": pid, "title": t[:300], "image": img, "url": url,
+                  "price": price, "list_price": lst, "discount_pct": round((1 - price / lst) * 100) if lst else None,
+                  "category": classify(t), "src_category": "deals" if lst else "all", "in_stock": True})
+            n += 1
+    done = range(page - 1)
     log("metro cats", len(done))
     log("metro done", n)
     return n
