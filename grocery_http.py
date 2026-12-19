@@ -245,17 +245,23 @@ _M_CARD = re.compile(r'<div class="product-card card" data-id="(\d+)".*?<a href=
 
 def metro():
     base = "https://www.metro-markets.com"
-    home = get(base + "/ar") or get(base) or ""
-    cats = sorted(set(re.findall(r'(/categoryl[12]/[^"/]+/\d+)', home)))
-    log("metro cats", len(cats))
-    seen, n = set(), 0
-    for c in cats:
-        for page in range(1, 80):
+    home = get(base) or ""
+    rx = re.compile(r'(?:https://www\.metro-markets\.com)?(/(?:en/)?categoryl[1-4]/[^"/?#]+/\d+)')
+    queue = sorted(set(x.replace("/en/", "/") for x in rx.findall(home)))
+    done, seen, n = set(), set(), 0
+    while queue and left() > 90:
+        c = queue.pop(0)
+        if c in done:
+            continue
+        done.add(c)
+        for page in range(1, 120):
             if left() < 90:
                 break
-            h = get(f"{base}/ar{c}?page={page}")
+            h = get(f"{base}{c}?page={page}")
             if not h:
                 break
+            if page == 1:
+                queue += [x.replace("/en/", "/") for x in set(rx.findall(h)) if x.replace("/en/", "/") not in done]
             rows = _M_CARD.findall(h)
             fresh = [r for r in rows if r[0] not in seen]
             if not fresh:
@@ -270,6 +276,7 @@ def metro():
                       "price": price, "list_price": lst, "discount_pct": round((1 - price / lst) * 100) if lst else None,
                       "category": classify(t), "src_category": "deals" if lst else "all", "in_stock": True})
                 n += 1
+    log("metro cats", len(done))
     log("metro done", n)
     return n
 
