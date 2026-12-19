@@ -9,7 +9,8 @@ export default async function(){
   if(!r.ok)return r;
   const [row]=await r.json();
   const h=row?{...row.v,at:row.at}:{};
-  const H=['amazon','amazon_resale'],ok=x=>x&&!H.includes(x.store);
+  const cs=(h.config&&h.config.stores)||{},LIVE=Object.keys(cs).filter(k=>cs[k]&&cs[k].on&&!cs[k].hidden);
+  const H=Object.keys(cs).filter(k=>!LIVE.includes(k)).concat(['amazon','amazon_resale']),ok=x=>x&&(LIVE.length?LIVE.includes(x.store):!H.includes(x.store));
   for(const k of ['hot','drops','fresh'])if(Array.isArray(h[k]))h[k]=h[k].filter(ok);
   if(h.rails)for(const c of Object.keys(h.rails))h.rails[c]=(h.rails[c]||[]).filter(ok);
   for(const k of ['counts','all_counts','maxdisc'])if(h[k])for(const s of H){const n=h[k][s]||0;delete h[k][s];if(k==='counts')h.total=Math.max(0,(h.total||0)-n);if(k==='all_counts')h.all_total=Math.max(0,(+h.all_total||0)-n)}
