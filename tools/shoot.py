@@ -1,9 +1,14 @@
 import asyncio
 from playwright.async_api import async_playwright
-U=["https://www.hyperone.com.eg/apple-touch-icon.png","https://www.hyperone.com.eg/maskable-icon-512x512.png","https://www.hyperone.com.eg/favicon-96x96.png","https://www.hyperone.com.eg/favicon.svg","https://www.google.com/s2/favicons?domain=hyperone.com.eg&sz=128"]
 async def main():
     async with async_playwright() as p:
-        b=await p.chromium.launch();pg=await b.new_page(viewport={"width":900,"height":260})
-        html="<body style='background:#ddd;display:flex;gap:10px'>"+"".join(f"<div><img src='{u}' style='width:160px;height:160px;object-fit:contain;background:#fff'><br>{i}</div>" for i,u in enumerate(U))+"</body>"
-        await pg.set_content(html);await pg.wait_for_timeout(6000);await pg.screenshot(path="shots/ho_logos.png");await b.close()
+        b=await p.chromium.launch();pg=await b.new_page(viewport={"width":390,"height":844},device_scale_factor=2,is_mobile=True)
+        await pg.goto("https://orood-eg.vercel.app/#/super",wait_until="networkidle",timeout=60000);await pg.wait_for_timeout(5000)
+        await pg.click("#spChips .chip[data-v=breadfast]");await pg.wait_for_timeout(1000)
+        for i,y in enumerate([300,1100]):
+            await pg.evaluate(f"scrollTo(0,{y})");await pg.wait_for_timeout(5000);await pg.screenshot(path=f"shots/img{i}.jpg",type="jpeg",quality=70)
+        n=await pg.evaluate("[...document.querySelectorAll('.card .img img')].map(i=>[i.complete,i.naturalWidth,i.className]).filter(x=>!x[1]).length")
+        t=await pg.evaluate("document.querySelectorAll('.card .img img').length")
+        open("shots/errors.txt","w").write(f"broken {n} of {t}")
+        await b.close()
 asyncio.run(main())
