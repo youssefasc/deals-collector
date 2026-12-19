@@ -304,16 +304,19 @@ function setNav(r){document.querySelectorAll('#bnav a').forEach(a=>a.classList.t
 $('topSearch').onsubmit=e=>{e.preventDefault();const v=$('topQ').value.trim();$('topQ').blur();go({q:v,store:'',cat:'',type:''})};
 document.addEventListener('click',e=>{if(e.target.closest('#searchBtn')){e.preventDefault();scrollTo({top:0,behavior:'smooth'});setTimeout(()=>$('topQ').focus(),250)}});
 function go(o){const p=new URLSearchParams();for(const k of ['q','store','cat','type','sort'])if(o[k])p.set(k,o[k]);const h='#/deals'+(p.toString()?'?'+p:'');if(location.hash===h)route();else location.hash=h}
-let SUPER=null,SUPER_ST='';
+let SUPER=null,SUPER_ST='',SUPER_SORT='pct';
+const SUPER_SORTS=[['pct','٪ أعلى خصم'],['cheap','💸 الأرخص'],['exp','💎 الأغلى'],['save','💰 أكبر توفير']];
 function superChips(rows,id){const ks=[...new Set(rows.map(p=>p.store))];const o=visibleStores().filter(x=>ks.includes(x[0]));
   return `<div class="chips" id="${id}"><button class="chip ${SUPER_ST?'':'on'}" data-v="">الكل</button>${o.map(([k,n])=>`<button class="chip ${SUPER_ST===k?'on':''}" data-v="${k}">${esc(n)}</button>`).join('')}</div>`}
-const superFilt=r=>SUPER_ST?r.filter(p=>p.store===SUPER_ST):r;
+const superFilt=r=>{r=SUPER_ST?r.filter(p=>p.store===SUPER_ST):r.slice();const sv=p=>(+p.list_price||0)-(+p.price||0);
+  return r.sort(SUPER_SORT==='cheap'?(a,b)=>a.price-b.price:SUPER_SORT==='exp'?(a,b)=>b.price-a.price:SUPER_SORT==='save'?(a,b)=>sv(b)-sv(a):(a,b)=>(b.discount_pct||0)-(a.discount_pct||0))};
 async function superRows(){const r=await fetch('/api/super');const j=await r.json();SUPER=((j&&j[0]&&j[0].v)||[]);return SUPER}
 async function superPage(){setNav('deals');clearInterval(timer);document.title='عروض سوبر ماركت متتفوتش';
-  const app=$('app');app.innerHTML=`<div class="fhead"><h1>🛒 <span>عروض سوبر ماركت متتفوتش</span></h1><p>جهينة، المراعي، مكرونة الملكة، مولفيكس، الزيوت، الرز، السكر، الملح — من كل المتاجر</p></div><div class="bar"><div id="spChips"></div></div><section class="grid" id="grid">${skel(12)}</section>`;scrollTo(0,0);
+  const app=$('app');app.innerHTML=`<div class="fhead"><h1>🛒 <span>عروض سوبر ماركت متتفوتش</span></h1><p>جهينة، المراعي، مكرونة الملكة، مولفيكس، الزيوت، الرز، السكر، الملح — من كل المتاجر</p></div><div class="bar"><div class="row2"><select id="spSort">${SUPER_SORTS.map(([v,t])=>`<option value="${v}" ${SUPER_SORT===v?'selected':''}>${t}</option>`).join('')}</select></div><div id="spChips"></div></div><section class="grid" id="grid">${skel(12)}</section>`;scrollTo(0,0);
   const paint=r=>{const g=$('grid');if(!g||!location.hash.startsWith('#/super'))return;const c=$('spChips');if(c){c.outerHTML=superChips(r,'spChips');$('spChips').onclick=ev=>{const b=ev.target.closest('.chip');if(b){SUPER_ST=b.dataset.v;paint(SUPER||[])}}}
     const f=superFilt(r);g.innerHTML=f.length?f.map(p=>card(p)).join(''):'<div class="empty">مفيش عروض دلوقتي في المتجر ده</div>'};
-  const draw=()=>superRows().then(paint).catch(()=>{});timer=setInterval(()=>{if(!document.hidden)draw()},30000);
+  const draw=()=>superRows().then(paint).catch(()=>{});
+  $('spSort').onchange=e=>{SUPER_SORT=e.target.value;paint(SUPER||[])};timer=setInterval(()=>{if(!document.hidden)draw()},30000);
   try{paint(SUPER||await superRows())}catch(e){$('grid').innerHTML='<div class="empty">حصلت مشكلة، جرب تاني</div>'}}
 function route(){const hsh=location.hash;
   if(SITE.maintenance&&SITE.maintenance.on){$('app').innerHTML=`<div class="empty" style="padding:80px 16px;font-size:18px">🛠 ${esc(SITE.maintenance.text||'الموقع تحت الصيانة — راجعين قريب جداً')}</div>`;return}
