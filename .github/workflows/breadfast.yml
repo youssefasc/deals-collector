@@ -1,7 +1,7 @@
 name: جامع بريد فاست (داخلي — مش على الموقع)
 on:
   schedule:
-    - cron: '*/10 * * * *'
+    - cron: '*/5 * * * *'
   workflow_dispatch: {}
 concurrency:
   group: breadfast

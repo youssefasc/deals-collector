@@ -11,6 +11,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "vendor", "angry-shop
 import breadfast as bf
 
 bf.HEADERS["User-Agent"] = "OroodBot/1.0 (+https://orood-eg.vercel.app)"
+bf.REQUEST_DELAY = float(os.environ.get("BF_DELAY", "1.0"))   # ثانية بين كل طلب والتاني
 _orig = bf.parse_item
 
 
