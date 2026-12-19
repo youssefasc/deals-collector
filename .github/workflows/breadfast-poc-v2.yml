@@ -4,6 +4,7 @@ on:
 jobs:
   # التجربة أ: أندرويد جوه Docker (Redroid 11) بمترجم ChromeOS — مش محاكي
   redroid:
+    if: false
     runs-on: ubuntu-latest
     timeout-minutes: 50
     steps:
@@ -50,6 +51,7 @@ jobs:
     env:
       GP_EMAIL: ${{ secrets.GP_EMAIL }}
       GP_AAS_TOKEN: ${{ secrets.GP_AAS_TOKEN }}
+      GP_OAUTH_TOKEN: ${{ secrets.GP_OAUTH_TOKEN }}
     steps:
       - uses: actions/checkout@v4
       - name: Enable KVM
@@ -58,8 +60,13 @@ jobs:
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm; ls -l /dev/kvm
       - name: Download x86_64 build from Google Play
         run: |
-          if [ -z "$GP_EMAIL" ] || [ -z "$GP_AAS_TOKEN" ]; then echo "NO_PLAY_SECRETS — skipping"; exit 0; fi
           curl -sL -o apkeep https://github.com/EFForg/apkeep/releases/download/0.17.0/apkeep-x86_64-unknown-linux-gnu && chmod +x apkeep
+          if [ -z "$GP_AAS_TOKEN" ] && [ -n "$GP_EMAIL" ] && [ -n "$GP_OAUTH_TOKEN" ]; then
+            ./apkeep -e "$GP_EMAIL" --oauth-token "$GP_OAUTH_TOKEN" > /tmp/aas.txt 2>&1 || true
+            GP_AAS_TOKEN=$(grep -o 'aas_et/[A-Za-z0-9._=-]*' /tmp/aas.txt | head -1); rm -f /tmp/aas.txt
+            if [ -n "$GP_AAS_TOKEN" ]; then echo "::add-mask::$GP_AAS_TOKEN"; echo "AAS_TOKEN_OK"; else echo "AAS_TOKEN_FAIL"; fi
+          fi
+          if [ -z "$GP_EMAIL" ] || [ -z "$GP_AAS_TOKEN" ]; then echo "NO_PLAY_SECRETS — skipping"; exit 0; fi
           mkdir -p dl apk
           ./apkeep -a com.breadfast -d google-play -e "$GP_EMAIL" -t "$GP_AAS_TOKEN" -o device=px_7a,split_apk=true,arch=x86_64 dl || true
           find dl -name '*.apk' -exec cp {} apk/ \; ; ls -la apk
