@@ -16,7 +16,7 @@ const SEEN=new Map(); // id -> row (for instant product page)
 const $=id=>document.getElementById(id);
 const fmt=n=>n==null?'':Number(n).toLocaleString('en-US',{maximumFractionDigits:0});
 const ago=t=>{const s=(Date.now()-new Date(t))/1000;if(s<60)return'دلوقتي';if(s<3600)return'من '+Math.floor(s/60)+' د';if(s<86400)return'من '+Math.floor(s/3600)+' س';return'من '+Math.floor(s/86400)+' يوم'};
-const thumb=u=>u&&/media-amazon\.com/.test(u)?u.replace(/\._[^/]*_\.(jpg|jpeg|png|webp)$/i,'.$1').replace(/\.(jpg|jpeg|png|webp)$/i,'._AC_UL320_.$1'):u;
+const thumb=u=>!u?u:/media-amazon\.com/.test(u)?u.replace(/\._[^/]*_\.(jpg|jpeg|png|webp)$/i,'.$1').replace(/\.(jpg|jpeg|png|webp)$/i,'._AC_UL320_.$1'):/^https?:\/\//.test(u)?'https://wsrv.nl/?w=320&h=320&fit=contain&we&output=webp&q=80&url='+encodeURIComponent(u.replace(/^https?:\/\//,'')):u;
 const big=u=>u&&/media-amazon\.com/.test(u)?u.replace(/\._[^/]*_\.(jpg|jpeg|png|webp)$/i,'.$1').replace(/\.(jpg|jpeg|png|webp)$/i,'._AC_SL800_.$1'):u;
 const esc=s=>(s==null?'':String(s)).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const ls={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
@@ -44,7 +44,7 @@ function card(p,live){
   const atLow=p.low_price&&pr<=+p.low_price&&p.drop_pct>0;
   const sc=p.score||0;
   return `<a class="card${fresh?' fresh':''}" href="#/p/${encodeURIComponent(p.id)}">
-  <div class="img">${p.image?`<img loading="lazy" decoding="async" src="${esc(thumb(p.image))}" alt="" onload="this.classList.add('ok')" onerror="this.outerHTML='<span class=noimg>📦</span>'">`:'<span class="noimg">📦</span>'}
+  <div class="img">${p.image?`<img loading="lazy" decoding="async" src="${esc(thumb(p.image))}" alt="" onload="this.classList.add('ok')" data-o="${esc(p.image)}" onerror="if(this.dataset.o&&this.src!==this.dataset.o){this.src=this.dataset.o;this.dataset.o=''}else{this.outerHTML='<span class=noimg>📦</span>'}">`:'<span class="noimg">📦</span>'}
   ${pct>0?`<span class="off">-${pct}%</span>`:''}${p.fake_discount?'<span class="fakeb">⚠️ خصم مشكوك</span>':atLow?'<span class="lowb">⭐ أقل سعر</span>':''}${p.drop_pct>0?`<span class="dropb">↓ نزل ${p.drop_pct}%</span>`:''}${p.first_seen&&Date.now()-new Date(p.first_seen)<864e5?`<span class="newb">🆕 ${ago(p.first_seen)}</span>`:''}</div>
   <div class="body"><div class="ctop">${storeTag(p.store)}</div><div class="title">${esc(p.title)}</div>
   <div class="price"><b>${fmt(pr)} <small>ج.م</small></b>${was?`<s>${fmt(was)}</s>`:''}</div>
