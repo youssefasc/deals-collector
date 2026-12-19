@@ -1,7 +1,14 @@
-import urllib.request,urllib.error
+import urllib.request,urllib.error,gzip,re
 UA="Mozilla/5.0 (compatible; OroodBot/1.0; +https://orood-eg.vercel.app)"
-for u in ["https://www.talabat.com/robots.txt","https://www.talabat.com/egypt/talabat-mart"]:
+def get(u):
     try:
-        r=urllib.request.urlopen(urllib.request.Request(u,headers={"User-Agent":UA}),timeout=30);b=r.read().decode("utf-8","ignore");print("== ",u,r.status,len(b),b[:400].replace("\n"," | "))
-    except urllib.error.HTTPError as e: print("== ",u,"HTTP",e.code,e.read()[:200])
-    except Exception as e: print("== ",u,"ERR",e)
+        b=urllib.request.urlopen(urllib.request.Request(u,headers={"User-Agent":UA}),timeout=40).read()
+        try: b=gzip.decompress(b)
+        except Exception: pass
+        return b.decode("utf-8","ignore")
+    except urllib.error.HTTPError as e: return f"HTTP{e.code}"
+    except Exception as e: return "ERR"+str(e)
+for sm in ["https://www.talabat.com/_sitemap/sitemap.xml.gz","https://www.talabat.com/sitemap/sitemap.xml.gz"]:
+    x=get(sm); locs=re.findall(r"<loc>([^<]+)</loc>",x); print("== sm",sm,len(x),len(locs)); [print("==  ",l) for l in locs if "egypt" in l.lower()][:40]
+    for l in [l for l in locs if "egypt" in l.lower() and ("grocer" in l.lower() or "mart" in l.lower())][:3]:
+        y=get(l); ll=re.findall(r"<loc>([^<]+)</loc>",y); print("== sub",l,len(ll)); [print("==    ",z) for z in ll[:15]]
