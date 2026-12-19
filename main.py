@@ -627,7 +627,7 @@ async def amazon_now_loop(amz, db: "DB"):
             await asyncio.sleep(600)
             await set_location(amz)
         else:
-            await asyncio.sleep(300)
+            await asyncio.sleep(int(os.environ.get("NOW_EVERY", "10800")))   # أمازون ناو للبوت بس: لفة كل ٣ ساعات (توفير كتابة Supabase)
 
 
 async def resale_loop(amz, db: "DB"):

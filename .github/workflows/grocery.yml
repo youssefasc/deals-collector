@@ -1,7 +1,7 @@
 name: جامع البقالة (سبينيس + هايبر وان + مترو) — من غير متصفح
 on:
   schedule:
-    - cron: '*/30 * * * *'
+    - cron: '*/20 * * * *'
   workflow_dispatch:
 jobs:
   collect:
@@ -17,7 +17,7 @@ jobs:
       INGEST_TOKEN: ${{ secrets.INGEST_TOKEN }}
       ONLY: ${{ matrix.only }}
       GAP: '2'
-      MAX_MIN: '27'
+      MAX_MIN: '18'
       PYTHONUNBUFFERED: '1'
     steps:
       - uses: actions/checkout@v4
