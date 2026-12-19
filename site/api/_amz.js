@@ -128,6 +128,7 @@ export async function query(p, { limit, offset } = {}) {
 export function wants(p) {
   if (/^price_history\?.*product_id=eq\.amazon(%3A|:)/.test(p) || /^products\?id=eq\.amazon(%3A|:)/.test(p)) return 'only';
   if (!/^(products|deals_feed)\?/.test(p) || /[?&]id=eq\./.test(p)) return 'none';
+  if (/[?&]store=not\.in\.\([^)]*amazon[,)]/.test(p)) return 'none';
   const eq = p.match(/[?&]store=eq\.([a-z_0-9]+)/);
   if (eq) return eq[1] === 'amazon' ? 'only' : 'none';
   const inn = p.match(/[?&]store=in\.\(([^)]*)\)/);

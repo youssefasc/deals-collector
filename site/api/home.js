@@ -9,7 +9,11 @@ export default async function(){
   if(!r.ok)return r;
   const [row]=await r.json();
   const h=row?{...row.v,at:row.at}:{};
-  if(tursoReady()){
+  const H=['amazon','amazon_resale'],ok=x=>x&&!H.includes(x.store);
+  for(const k of ['hot','drops','fresh'])if(Array.isArray(h[k]))h[k]=h[k].filter(ok);
+  if(h.rails)for(const c of Object.keys(h.rails))h.rails[c]=(h.rails[c]||[]).filter(ok);
+  for(const k of ['counts','all_counts','maxdisc'])if(h[k])for(const s of H){const n=h[k][s]||0;delete h[k][s];if(k==='counts')h.total=Math.max(0,(h.total||0)-n);if(k==='all_counts')h.all_total=Math.max(0,(+h.all_total||0)-n)}
+  if(false&&tursoReady()){
     try{
       const [m]=await one(`SELECT v FROM meta WHERE k='home'`);
       const a=m&&JSON.parse(m.v);

@@ -10,7 +10,7 @@ const PCTS=[[0,'أي خصم'],[20,'+20%'],[40,'+40%'],[60,'+60%'],[80,'+80%']];
 const PAGE=30;
 let BOT_URL='https://t.me/AmazonEGOffersBot';
 let SITE={},HOME=null;
-const STORES=[['amazon','أمازون مصر','amazon.eg',1],['amazon_resale','أمازون مستعمل','amazon.eg',1],['amazon_now','أمازون ناو','amazon.eg',1],['carrefour','كارفور','carrefouregypt.com',1],['talabat','طلبات مارت','talabat.com',1],['btech','B.TECH','btech.com',1],['2b','2B','2b.com.eg',1],['dream2000','دريم 2000','dream2000.com',1],['dubaiphone','دبي فون','dubaiphone.net',1],['noon','نون مصر','noon.com',0],['noon_minutes','نون مينتس','noon.com',1],['jumia','جوميا','jumia.com.eg',0],['breadfast','بريد فاست','breadfast.com',0],['vodafone','فودافون','vodafone.com.eg',0],['etisalat','اتصالات','eand.com.eg',0],['orange','أورنج','orange.eg',0],['we','وي WE','te.eg',0]];
+const STORES=[['amazon_now','أمازون ناو','amazon.eg',1],['carrefour','كارفور','carrefouregypt.com',1],['talabat','طلبات مارت','talabat.com',1],['btech','B.TECH','btech.com',1],['2b','2B','2b.com.eg',1],['dream2000','دريم 2000','dream2000.com',1],['dubaiphone','دبي فون','dubaiphone.net',1],['noon','نون مصر','noon.com',0],['noon_minutes','نون مينتس','noon.com',1],['jumia','جوميا','jumia.com.eg',0],['breadfast','بريد فاست','breadfast.com',0],['vodafone','فودافون','vodafone.com.eg',0],['etisalat','اتصالات','eand.com.eg',0],['orange','أورنج','orange.eg',0],['we','وي WE','te.eg',0]];
 const st={type:'',since:0,store:'',sort:'new',cat:'',pct:0,q:'',offset:0,seen:new Set(),first:true,done:false};
 const SEEN=new Map(); // id -> row (for instant product page)
 const $=id=>document.getElementById(id);
@@ -21,12 +21,14 @@ const big=u=>u&&/media-amazon\.com/.test(u)?u.replace(/\._[^/]*_\.(jpg|jpeg|png|
 const esc=s=>(s==null?'':String(s)).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const ls={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 async function q(path){const r=await fetch(SB+path,{headers:H});if(!r.ok)throw new Error(r.status);return r.json()}
-async function cdn(path,signal){const r=await fetch('/api/feed?p='+encodeURIComponent(path),{signal});if(!r.ok)throw new Error(r.status);return r.json()}
+const HIDE_ST=['amazon','amazon_resale'];
+function noAmz(p){return /^(deals_feed|products)\?select=/.test(p)&&!/[?&]store=(eq|in)\./.test(p)&&!/[?&]id=eq\./.test(p)?p+'&store=not.in.('+HIDE_ST.join(',')+')':p}
+async function cdn(path,signal){path=noAmz(path);const r=await fetch('/api/feed?p='+encodeURIComponent(path),{signal});if(!r.ok)throw new Error(r.status);return r.json()}
 
 /* ---------- stores ---------- */
 function allStores(){const o=SITE.stores||{};const extra=Object.keys(o).filter(k=>!STORES.some(s=>s[0]===k)).map(k=>[k,o[k].name||k,o[k].domain||'',o[k].on?1:0]);return STORES.concat(extra)}
 function storeLogo(k,dom,sz){const c=(SITE.stores||{})[k];return c&&c.logo?c.logo:`https://www.google.com/s2/favicons?domain=${dom}&sz=${sz||128}`}
-function visibleStores(){const o=SITE.stores||{};return allStores().filter(x=>!(o[x[0]]&&o[x[0]].hidden)).map(x=>{const c=o[x[0]];return c?[x[0],c.name||x[1],x[2],c.on===undefined?x[3]:(c.on?1:0)]:x}).sort((a,b)=>b[3]-a[3])}
+function visibleStores(){const o=SITE.stores||{};return allStores().filter(x=>!HIDE_ST.includes(x[0])&&!(o[x[0]]&&o[x[0]].hidden)).map(x=>{const c=o[x[0]];return c?[x[0],c.name||x[1],x[2],c.on===undefined?x[3]:(c.on?1:0)]:x}).sort((a,b)=>b[3]-a[3])}
 function storeName(k){const o=(SITE.stores||{})[k];return (o&&o.name)||(allStores().find(x=>x[0]===k)||[,'المتجر'])[1]}
 function storeTag(k){const s=allStores().find(x=>x[0]===k);return s?`<span class="store-name"><img src="${storeLogo(k,s[2],32)}" alt="" loading="lazy" width="16" height="16">${esc(storeName(k))}</span>`:''}
 function visibleCats(){const h=SITE.hidden_cats||[];return CATS.filter(c=>!h.includes(c[0]))}
