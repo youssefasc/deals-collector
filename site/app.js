@@ -64,13 +64,11 @@ async function getHome(){
 }
 function home(){setNav('home');document.body.classList.remove('pp-open');clearInterval(timer);
   const app=$('app');const s=SITE;
-  app.innerHTML=`<section class="hero2"><span class="pill" id="landPill">${s.hero_pill||'⚡ بنتابع الأسعار 24 ساعة'}</span>
-  <h1 id="landTitle">${s.hero_title||'أقوى العروض في مصر… <span>من غير ما تدوّر</span> 🔥'}</h1>
-  <p id="landText">${s.hero_text||'بنراقب أسعار <b>آلاف المنتجات</b> في <b>أهم المتاجر المصرية</b> لحظة بلحظة، ونكشفلك الخصم الحقيقي من الوهمي بتاريخ السعر كامل.'}</p>
-  <div class="nums" id="landStats"></div></section>
+  app.innerHTML=`<section class="statcard"><div class="sc-h"><b>⚡ بنتابع الأسعار 24 ساعة</b><small><i class="dot"></i> مباشر</small></div><div class="nums" id="landStats"></div></section>
   <section class="storebox" id="stores"><div class="sec-h"><div><h2>🏪 تسوّق حسب المتجر</h2><p>اختار متجرك وشوف كل عروضه</p></div><a href="#/deals">كل المتاجر ←</a></div><div class="stores" id="storeGrid"></div></section>
-  <section class="sec"><div class="sec-h"><div><h2>🔥 أفضل عروض النهارده</h2><p>أعلى الخصومات الحقيقية من كل المتاجر</p></div><a href="#/deals?type=disc">شوف الكل ←</a></div><div class="rail" id="bestRail">${skel(6)}</div></section>
-  <section class="sec"><div class="sec-h"><div><h2>💸 أرخص الأسعار</h2><p>منتجات سعرها دلوقتي أقل سعر سجلناه ليها</p></div><a href="#/deals?type=lowest">شوف الكل ←</a></div><div class="rail" id="lowRail">${skel(6)}</div></section>
+  <section class="sec"><div class="sec-h"><div><h2>🔥 أفضل عروض النهارده</h2><p>أقوى اللقطات النهارده من كل متجر</p></div><a href="#/deals?type=disc">شوف الكل ←</a></div><div class="rail" id="bestRail">${skel(6)}</div></section>
+  <section class="sec"><div class="sec-h"><div><h2>🏷️ أعلى الخصومات</h2><p>أكبر نسبة خصم دلوقتي من كل المتاجر</p></div><a href="#/deals?type=disc">شوف الكل ←</a></div><div class="rail" id="discRail">${skel(6)}</div></section>
+  <section class="sec"><div class="sec-h"><div><h2>💸 أرخص المنتجات</h2><p>منتجات سعرها دلوقتي أقل سعر سجلناه ليها</p></div><a href="#/deals?type=lowest">شوف الكل ←</a></div><div class="rail" id="lowRail">${skel(6)}</div></section>
   <a class="tgban" href="https://t.me/offer_egypt" data-chan target="_blank" rel="noopener"><span>📢</span><div><b>انضم لقناة التليجرام — أهم حاجة!</b><small>أقوى اللقطات بتوصلك أول بأول قبل ما تخلص</small></div><i>انضم ←</i></a>
   `;
   applySite();
@@ -78,7 +76,8 @@ function home(){setNav('home');document.body.classList.remove('pp-open');clearIn
   const cached=HOME||ls.get('home_v2');if(cached)drawHome(cached);
   const fresh=()=>cdn(freshQuery(0,20).replace(/&store=[^&]*|&category=[^&]*|&discount_pct=[^&]*/g,'')).then(r=>{const el=$('freshRail');if(el&&r.length)el.innerHTML=r.map(p=>card(p)).join('')}).catch(()=>{});
   const secs=()=>fetch('/api/sections').then(r=>r.json()).then(([x])=>{const v=(x&&x.v)||{};const put=(id,rows)=>{const e=$(id);if(e&&rows&&rows.length)e.innerHTML=rows.map(p=>card(p.list_price||!p.high_price?p:{...p,list_price:p.high_price})).join('')};put('bestRail',v.best);put('lowRail',v.lowest)}).catch(()=>{});
-  const refresh=()=>{getHome().then(drawHome).catch(()=>{});secs()};refresh();
+  const disc=()=>cdn('products?select=id,store,title,image,price,list_price,prev_price,discount_pct,drop_pct,low_price,score,fake_discount,last_change,first_seen&hidden=is.false&in_stock=is.true&image=not.is.null&fake_discount=is.false&discount_pct=gte.10&order=discount_pct.desc&limit=20').then(r=>{const e=$('discRail');if(e&&r.length)e.innerHTML=r.map(p=>card(p)).join('')}).catch(()=>{});
+  const refresh=()=>{getHome().then(drawHome).catch(()=>{});secs();disc()};refresh();
   timer=setInterval(()=>{if(!document.hidden)refresh()},30000);
   document.title='عروض متتفوتش — أفضل عروض المتاجر المصرية في مكان واحد';
 }
