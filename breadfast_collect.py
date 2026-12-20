@@ -134,10 +134,10 @@ if __name__ == "__main__":
         key = lambda x: [x["price"], x["original_price"], bool(x["in_stock"]), int((time.time() + (zlib.crc32(x["sku"].encode()) % 432000)) // 432000)]
         changed = [x for x in items if last.get(x["sku"]) != key(x)]
         print("==", mode, "changed", len(changed), "of", len(items), "shelves", len(only) if only else "all", "secs", round(time.time() - t0), flush=True)
-        if mode == "full" and not os.path.exists("out/ref_v1"):
+        if mode == "full" and not os.path.exists("out/ref_v2"):
             # مرة واحدة بس: نسجّل رقم الرف لكل المنتجات (عشان التأكد من السعر لحظة الضغط)
             rpc(site_items(items), "ingest_products", 50)
-            open("out/ref_v1", "w").write("1")
+            open("out/ref_v2", "w").write("1")
             changed = []
         if changed:
             rpc([{k: v for k, v in x.items() if k != "shelf"} for x in changed])
