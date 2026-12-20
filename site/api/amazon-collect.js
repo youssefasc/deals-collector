@@ -26,8 +26,8 @@ async function fromGitHub(req) {
     return await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, b64u(sig), new TextEncoder().encode(h + '.' + p));
   } catch (e) { return false; }
 }
-const BUDGET = 18000;
-const HOT_EVERY = 10 * 60e3;   // أول صفحة من كل قسم كل ١٠ دقايق
+const BUDGET = 12000;
+const HOT_EVERY = 30 * 60e3;   // أول صفحة من كل قسم كل نص ساعة
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';
 const TAG = '3rodmattfwt4-21';
 const J = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });

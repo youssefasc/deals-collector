@@ -23,7 +23,7 @@ jobs:
             r=$(curl -s -m 40 -H "Authorization: Bearer $T" https://orood-eg.vercel.app/api/amazon-collect || echo '{"ok":false,"err":"net"}')
             n=$((n+1)); [ $((n % 20)) -eq 1 ] && echo "$(date -u +%H:%M) $r"
             w=$(echo "$r" | grep -o '"waiting_sec":[0-9]*' | cut -d: -f2)
-            if [ -n "$w" ]; then sleep $(( w < 300 ? w : 300 )); else sleep 4; fi
+            if [ -n "$w" ]; then sleep $(( w < 300 ? w : 300 )); else sleep 25; fi
           done
       - name: يشغّل نفسه تاني
         if: ${{ !cancelled() }}
