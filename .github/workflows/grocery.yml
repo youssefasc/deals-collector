@@ -1,4 +1,4 @@
-name: جامع البقالة (سبينيس + هايبر وان + طلبات) — لفة مستمرة
+name: جامع البقالة (سبينيس + هايبر وان + طلبات + نون مينتس + كارفور) — لفة مستمرة
 on:
   schedule:
     - cron: '13 */3 * * *'
@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        only: [spinneys, hyperone, talabat]
+        only: [spinneys, hyperone, talabat, noon_minutes, carrefour]
     runs-on: ubuntu-latest
     timeout-minutes: 340
     env:

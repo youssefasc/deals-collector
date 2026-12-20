@@ -1,6 +1,6 @@
 import zlib
 import json
-"""جامع بقالة خفيف (من غير متصفح): جورميه + سبينيس.
+"""جامع بقالة خفيف (من غير متصفح): سبينيس + هايبر وان + طلبات مارت + نون مينتس + كارفور.
 
 - بيقرا الصفحات العامة بس، وبيحترم robots.txt بتاع كل موقع (مفيش /api ولا /graphql).
 - طلب واحد كل GAP ثانية، وبيوقف لو الموقع رفض (403/429) بدل ما يضغط.
@@ -123,41 +123,6 @@ GOURMET_CATS = ["meat-poultry-seafood", "dairy-eggs", "bakery", "beverages", "fr
                 "food-cupboard", "chips-snacks", "chocolates-sweets", "health-beauty"]
 
 
-def gourmet():
-    n = 0
-    for cat in GOURMET_CATS:
-        seen = set()
-        for p in range(1, 80):
-            if left() < 120:
-                return n
-            h = get(f"https://gourmetegypt.com/{cat}?p={p}&product_list_limit=36")
-            if not h:
-                break
-            prods = [x for x in ld_blocks(h) if x.get("@type") == "Product"]
-            new = [x for x in prods if x.get("url") not in seen]
-            if not new:
-                break
-            for x in new:
-                seen.add(x.get("url"))
-                off = (x.get("offers") or [{}])
-                off = off[0] if isinstance(off, list) else off
-                price = off.get("price")
-                if not price or not x.get("sku"):
-                    continue
-                push({"store": "gourmet", "pid": str(x["sku"]), "title": (x.get("name") or "")[:300],
-                      "image": (x.get("image") or "").split("?")[0], "url": x.get("url"),
-                      "price": float(price), "list_price": None, "discount_pct": None,
-                      "category": "beauty" if cat == "health-beauty" else classify(x.get("name")),
-                      "src_category": "deals", "in_stock": "InStock" in (off.get("availability") or "")})
-                n += 1
-        log("gourmet", cat, "done", len(seen))
-    return n
-
-
-# ───────────────────────── سبينيس ─────────────────────────
-_SKIP = re.compile(r"/ar/(brands|c|category|categories|offers|pages|blog|stores|cms|spinneys-products)(/|$)|/ar/?$")
-
-
 def _nuxt_items(h):
     m = re.search(r'<script[^>]*id="__NUXT_DATA__"[^>]*>(.*?)</script>', h, re.S)
     if not m:
@@ -269,43 +234,6 @@ def hyperone():
 _M_CARD = re.compile(r'<div class="product-card card" data-id="(\d+)".*?<a href="([^"]+)".*?data-src="([^"]+)".*?<h5>(.*?)</h5>.*?class="after">\s*([0-9.,]+)\s*LE</p>\s*<p class="before">\s*([0-9.,]*)', re.S)
 
 
-def metro():
-    # نفس طريقة ريبو belalhazem511: البحث الفاضي بيعرض كل المنتجات بالصفحات.
-    base = "https://www.metro-markets.com"
-    seen, n, pages = set(), 0, 1
-    page = 1
-    while page <= pages and left() > 90:
-        h = get(f"{base}/search?key=&page={page}")
-        page += 1
-        if not h:
-            continue
-        nums = [int(x) for x in re.findall(r"[?&]page=(\d+)", h)]
-        if nums:
-            pages = min(max(pages, max(nums)), 1500)
-        rows = [r for r in _M_CARD.findall(h) if r[0] not in seen]
-        for pid, url, img, title, after, before in rows:
-            seen.add(pid)
-            price = float(after.replace(",", ""))
-            b = float(before.replace(",", "")) if before.strip() else 0
-            lst = b if b > price else None
-            t = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", title)).strip()
-            push({"store": "metro", "pid": pid, "title": t[:300], "image": img, "url": url,
-                  "price": price, "list_price": lst, "discount_pct": round((1 - price / lst) * 100) if lst else None,
-                  "category": classify(t), "src_category": "deals" if lst else "all", "in_stock": True})
-            n += 1
-    done = range(page - 1)
-    log("metro cats", len(done))
-    log("metro done", n)
-    return n
-
-
-# ───────────────────────── طلبات مارت ─────────────────────────
-# صفحات المنتجات العامة (/egypt/talabat-mart/product/.../s/<sku>) مفتوحة ومن غير حماية، وrobots.txt بيسمح بكل حاجة.
-# بنقرا كل صفحة مرة: المنتج نفسه + المنتجات المشابهة اللي جوّاها (كده بنكتشف منتجات جديدة من غير تخمين أرقام).
-TAL = "https://www.talabat.com/egypt/talabat-mart/product/"
-TAL_BATCH = int(os.environ.get("TAL_BATCH", "1500"))
-
-
 def _tal_known():
     out, off = [], 0
     while True:
@@ -387,8 +315,143 @@ def talabat():
     return n
 
 
+
+# ─────────────── نون مينتس (صفحات الأقسام العامة فيها JSON-LD بالمنتجات) ───────────────
+NM = "https://minutes.noon.com/egypt-ar"
+
+
+def noon_minutes():
+    h = get(NM + "/categories/")
+    cats = sorted(set(re.findall(r'href="/egypt-ar/category/([A-Za-z0-9_]+)/', h or "")))
+    log("noon_minutes cats", len(cats))
+    n = 0
+    for cat in cats:
+        page, pages = 1, 1
+        while page <= pages and left() > 60:
+            h = get(f"{NM}/category/{cat}/" + (f"?page={page}" if page > 1 else ""))
+            if not h:
+                break
+            m = re.search(r'<script id="catalog-json-ld[^>]*>([\s\S]*?)</script>', h)
+            try:
+                els = json.loads(m.group(1)).get("itemListElement", []) if m else []
+            except Exception:
+                els = []
+            buy = {}
+            for mm in re.finditer(r'sku:"(Z[^"]+)"', h):
+                b = h.find("isBuyable:", mm.end())
+                if b != -1 and b - mm.end() < 4000 and mm.group(1) not in buy:
+                    buy[mm.group(1)] = h[b + 10:b + 12] == "!0"
+            pm = re.search(r"nbPages:(\d+)", h)
+            pages = int(pm.group(1)) if pm else 1
+            got = 0
+            for el in els:
+                it = el.get("item") or {}
+                off = it.get("offers") or {}
+                sku = it.get("sku")
+                try:
+                    price = float(str(off.get("price")).replace(",", ""))
+                except Exception:
+                    continue
+                if not sku or price <= 0:
+                    continue
+                try:
+                    strike = float(str((off.get("priceSpecification") or {}).get("price")).replace(",", ""))
+                except Exception:
+                    strike = None
+                was = strike if strike and strike > price else None
+                img = (it.get("image") or [None])[0]
+                if img:
+                    img = str(img).replace("width=1400", "width=400")
+                title = str(it.get("name") or "")[:300]
+                push({"store": "noon_minutes", "pid": str(sku), "title": title, "image": img, "url": it.get("url"),
+                      "price": price, "list_price": was or price, "discount_pct": round((1 - price / was) * 100) if was else 0,
+                      "in_stock": buy.get(sku, True), "category": classify(title), "src_category": cat})
+                n += 1; got += 1
+            if not got:
+                break
+            page += 1
+    return n
+
+
+# ─────────────── كارفور (صفحات الأقسام العامة فيها بيانات المنتجات) ───────────────
+CF = "https://www.carrefouregypt.com"
+CF_SEED = ["FEGY1500000", "FEGY1660100", "FEGY1660500", "FEGY6000000", "FEGY1200000", "FEGY1610000"]
+CF_RE = re.compile(r'"stock":\{"stockLevelStatus":"(\w+)"\}[^{}]*?"imageUrl":"([^"]*)"[^{}]*?"productId":"(\d+)","productName":"((?:[^"\\]|\\.)*)"'
+                   r'[^{}]*?"sellingPrice":([\d.]+),"markedPrice":([\d.]+)[^{}]*?"productUrl":"([^"]*)"')
+
+
+def _cf_parse(h):
+    h = h.replace('\\"', '"')
+    out, seen = [], set()
+    for m in CF_RE.finditer(h):
+        if m.group(3) in seen:
+            continue
+        seen.add(m.group(3))
+        out.append(m.groups())
+    pg = re.search(r'"pagination":\{"pageSize":\d+,"totalPages":(\d+)', h)
+    cats = list(dict.fromkeys(re.findall(r"/mafegy/ar/(?:[a-z0-9-]+/)?c/(FEGY\d+)", h)))
+    return out, (int(pg.group(1)) if pg else None), cats
+
+
+_CF_STATE = os.path.join("out", "cf_state.json")
+
+
+def carrefour():
+    # بيكمّل من مكان ما وقف المرة اللي فاتت (اللفة الكاملة أطول من تشغيلة واحدة)
+    try:
+        stt = json.load(open(_CF_STATE))
+        queue, done = stt["queue"], set(stt["done"])
+    except Exception:
+        queue, done = [], set()
+    if not queue or len(done) >= 300:
+        home = get(CF + "/mafegy/ar/") or ""
+        queue, done = list(dict.fromkeys(CF_SEED + _cf_parse(home)[2])), set()
+    n, code = 0, None
+    while queue and len(done) < 300 and left() > 60:
+        code = queue.pop(0)
+        if code in done:
+            continue
+        done.add(code)
+        pg, pages = 0, 1
+        while pg < min(pages, 100) and left() > 60:
+            h = get(f"{CF}/mafegy/ar/c/{code}?currentPage={pg}")
+            if not h:
+                break
+            out, tp, cats = _cf_parse(h)
+            if pg == 0:
+                queue += [c for c in cats if c not in done and c not in queue]
+            pages = tp or pages
+            for stock, img, pid, name, sp, mp, url in out:
+                price, marked = float(sp), float(mp)
+                if price <= 0:
+                    continue
+                was = marked if marked > price else None
+                try:
+                    title = json.loads('"%s"' % name)[:300]
+                except Exception:
+                    title = name[:300]
+                push({"store": "carrefour", "pid": pid, "title": title, "image": (img or "").split("?")[0] or None,
+                      "url": CF + url, "price": price, "list_price": was,
+                      "discount_pct": round((1 - price / was) * 100) if was else None,
+                      "category": classify(title), "src_category": "carrefour:" + code, "in_stock": stock == "inStock"})
+                n += 1
+            if not out:
+                break
+            pg += 1
+    if code in done and left() <= 60:
+        queue.insert(0, code); done.discard(code)   # القسم ده ماخلصش → يتعاد من الأول المرة الجاية
+    try:
+        os.makedirs("out", exist_ok=True)
+        json.dump({"queue": queue, "done": sorted(done)}, open(_CF_STATE, "w"))
+    except Exception:
+        pass
+    log("carrefour cats done", len(done), "left in queue", len(queue))
+    return n
+
+
 if __name__ == "__main__":
-    for name, fn in (("spinneys", spinneys), ("hyperone", hyperone), ("talabat", talabat)):
+    for name, fn in (("spinneys", spinneys), ("hyperone", hyperone), ("talabat", talabat),
+                     ("noon_minutes", noon_minutes), ("carrefour", carrefour)):
         if name not in ONLY:
             continue
         try:
