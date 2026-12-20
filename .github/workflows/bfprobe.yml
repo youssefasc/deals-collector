@@ -8,11 +8,8 @@ jobs:
     steps:
       - shell: bash {0}
         run: |
-          B="OroodBot/1.0 (+https://orood-eg.vercel.app)"
-          W="https://www.breadfast.com/warehouses-service/warehouses"
-          LAT=29.955; LNG=31.025
-          for u in "$W" "$W?lat=$LAT&lng=$LNG" "$W/nearest?lat=$LAT&lng=$LNG" "$W/by-location?lat=$LAT&lng=$LNG" "$W/location?latitude=$LAT&longitude=$LNG" "$W/subcategories?screen=Supermarket&serve=now&lat=$LAT&lng=$LNG"; do
-            sleep 2
-            curl -s -o /tmp/o -w "%{http_code} %{size_download}B  $u\n" -m 20 -H "User-Agent: $B" -H "Accept: application/json" "$u"
-            head -c 400 /tmp/o; echo
-          done
+          curl -s -m 20 -H "User-Agent: OroodBot/1.0 (+https://orood-eg.vercel.app)" -H "Accept: application/json" https://www.breadfast.com/warehouses-service/warehouses -o w.json
+          python3 -c "
+          import json; d=json.load(open('w.json')); print('keys', sorted(d[0].keys()))
+          for w in d: print('WH', w['_id'], '|', w.get('name'), '|', {k:v for k,v in w.items() if k not in ('_id','name')})
+          "
