@@ -1,45 +1,20 @@
-// بيسحب منتجات أمازون من الصندوق المؤقت في Supabase ويحطها في Turso (كل دقيقة، Supabase بينادي اللينك ده).
-// مفيهوش أي سر: أي حد ينادي اللينك كل اللي بيحصل إن الصندوق بيتفضّى بدري.
-import { SB, KEY } from './_sb.js';
-import { tursoReady, ensure, run, write, one } from './_turso.js';
-export const config = { runtime: 'edge' };
-
-const J = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
-async function rpc(fn, body) {
-  const r = await fetch(SB + 'rpc/' + fn, { method: 'POST', body: JSON.stringify(body),
-    headers: { apikey: KEY, Authorization: 'Bearer ' + KEY, 'Content-Type': 'application/json' } });
-  if (!r.ok) throw new Error(fn + ' ' + r.status + ' ' + (await r.text()).slice(0, 150));
-  return r.json();
-}
+// قلب أمازون مصر: كتابة المنتجات في Turso + ملخص الرئيسية + انتهاء العروض. مفيش أي علاقة بـ Supabase.
+import { run, write, one } from './_turso.js';
 
 // الكتب ممنوعة نهائياً (نفس قاعدة Supabase)
 const BOOK = /\bpaperback\b|\bhardcover\b|kindle edition|\bisbn\b|student.?s? book|\bworkbook\b|activity book|graphic novel|\bnovel\b|^\s*كتاب\s|^\s*رواية|^\s*الرواية|رواية|للنشر|ترجمات|سلسلة روايات|من ديوان|مجموعة قصصية|قصص الأطفال|قصص اطفال/i;
 const NOT_BOOK = /^\s*(لعبة|فونوغراف|سماع|ساعة)/;
-let blocked = { at: 0, words: [] };
-async function blockedWords() {
-  if (Date.now() - blocked.at < 600e3) return blocked.words;
-  try {
-    const r = await fetch(SB + 'site_config?key=eq.blocked_words&select=value', { headers: { apikey: KEY, Authorization: 'Bearer ' + KEY } });
-    const [row] = await r.json();
-    blocked = { at: Date.now(), words: Array.isArray(row && row.value) ? row.value.filter(x => typeof x === 'string' && x.length > 1).map(x => x.toLowerCase()) : [] };
-  } catch (e) { blocked.at = Date.now(); }
-  return blocked.words;
-}
-
 const DAY = 864e5;
 const TOUCH = 3 * 3600e3;       // المنتج اللي سعره ما اتغيرش بنكتب إنه لسه موجود مرة كل ٣ ساعات بس (عشان نفضل بعيد عن حد الكتابة المجاني في Turso)
 const EXPIRE_H = 7;             // عرض ما ظهرش ٧ ساعات (أكتر من مرتين فترة التأكيد) = العرض خلص → بيختفي من الموقع (من غير مسح)
-async function ingest(items, fts) {
+export async function ingest(items, fts) {
   const now = new Date().toISOString();
-  const words = await blockedWords();
   const byId = new Map();
   for (const it of items) {
     const price = Number(it.price);
     if (!it.pid || !(price > 0)) continue;
     const t = String(it.title || '');
     if (/^[0-9]{9}[0-9X]$/.test(it.pid) || (!NOT_BOOK.test(t) && BOOK.test(t))) continue;
-    const tl = t.toLowerCase();
-    if (words.some(w => tl.includes(w))) continue;
     byId.set('amazon:' + it.pid, { ...it, price });
   }
   const ids = [...byId.keys()];
@@ -102,7 +77,7 @@ const RAILS = ['mobiles', 'laptops', 'tvs', 'appliances', 'audio', 'grocery', 'b
 async function meta(k) { const [r] = await one(`SELECT v FROM meta WHERE k=?`, [k]); return r ? JSON.parse(r.v) : null; }
 
 // ملخص أمازون للصفحة الرئيسية (كل ١٠ دقايق) — الصفحة بتقراه في صف واحد بدل استعلامات كتير
-async function snapshot(force) {
+export async function snapshot(force) {
   const prev = await meta('home');
   if (!force && prev && Date.now() - Date.parse(prev.at) < 10 * 60e3) return false;
   const ago = h => new Date(Date.now() - h * 3600e3).toISOString();
@@ -128,25 +103,10 @@ async function snapshot(force) {
   return true;
 }
 
-export default async function (req) {
-  if (!tursoReady()) return J({ ok: false, reason: 'turso_not_connected' }, 503);
-  const t0 = Date.now();
-  try {
-    const { fts } = await ensure();
-    let total = { batches: 0, items: 0, inserted: 0, changed: 0, touched: 0 };
-    while (Date.now() - t0 < 15000) {
-      const rows = await rpc('amazon_inbox_take', { p_max: 10 });
-      if (!rows.length) break;
-      const r = await ingest(rows.flatMap(x => x.items || []), fts);
-      await rpc('amazon_inbox_done', { p_ids: rows.map(x => x.id) });
-      total.batches += rows.length; for (const k of ['items', 'inserted', 'changed', 'touched']) total[k] += r[k];
-    }
-    // العروض اللي اختفت من صفحات العروض (العرض خلص) بتتشال من الموقع — بنسيبها في القاعدة من غير مسح
-    const cut = new Date(Date.now() - EXPIRE_H * 3600e3).toISOString();
-    const [ex] = await run([[`UPDATE products SET deal=0 WHERE deal=1 AND last_seen < ? RETURNING 1 AS x`, [cut]]]);
-    const snap = await snapshot(false);
-    return J({ ok: true, fts, ...total, expired: ex.length, snapshot: snap, ms: Date.now() - t0 });
-  } catch (e) {
-    return J({ ok: false, error: String(e).slice(0, 300), ms: Date.now() - t0 }, 500);
-  }
+
+// العروض اللي اختفت من صفحات العروض (العرض خلص) بتتشال من الموقع — بنسيبها في القاعدة من غير مسح
+export async function expire() {
+  const cut = new Date(Date.now() - EXPIRE_H * 3600e3).toISOString();
+  const [ex] = await run([[`UPDATE products SET deal=0 WHERE deal=1 AND last_seen < ? RETURNING 1 AS x`, [cut]]]);
+  return ex.length;
 }

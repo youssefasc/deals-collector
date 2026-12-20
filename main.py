@@ -9,6 +9,7 @@
   - المسح الكامل: بيلف على كل صفحات كل مصدر بالراحة (طلب كل SWEEP_DELAY ثانية).
 """
 import asyncio
+import zlib
 import json
 import os
 import random
@@ -164,7 +165,19 @@ class DB:
 
     _sem = None
 
+    _last = {}
+
     async def ingest(self, items: list):
+        # بنكتب المنتج بس لو سعره أو توفره اتغير (أو مرة كل ٥ أيام) — عشان قاعدة البيانات المجانية متتخنقش تاني
+        keep = []
+        for it in items or []:
+            k = f"{it.get('store')}:{it.get('pid')}"
+            v = (it.get("price"), it.get("list_price"), bool(it.get("in_stock", True)),
+                 int((time.time() + zlib.crc32(k.encode()) % 432000) // 432000), bool(it.get("_coupon")))
+            if DB._last.get(k) != v:
+                DB._last[k] = v
+                keep.append(it)
+        items = keep
         if not items:
             return
         # مش أكتر من كتابتين في نفس الوقت — عشان قاعدة البيانات متتخنقش والموقع يفضل سريع

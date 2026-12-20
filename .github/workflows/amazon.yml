@@ -1,0 +1,31 @@
+name: جامع أمازون مصر (Turso بس — بعيد عن Supabase)
+on:
+  schedule:
+    - cron: '21 */3 * * *'
+  workflow_dispatch: {}
+concurrency:
+  group: amazon
+  cancel-in-progress: false
+permissions:
+  contents: read
+  actions: write
+  id-token: write
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - name: لفة مستمرة ~٥ ساعات ونص
+        run: |
+          end=$((SECONDS+19800)); n=0
+          while [ $SECONDS -lt $end ]; do
+            T=$(curl -s -m 15 -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=orood-amazon" | python3 -c "import sys,json;print(json.load(sys.stdin).get('value',''))" 2>/dev/null)
+            r=$(curl -s -m 40 -H "Authorization: Bearer $T" https://orood-eg.vercel.app/api/amazon-collect || echo '{"ok":false,"err":"net"}')
+            n=$((n+1)); [ $((n % 20)) -eq 1 ] && echo "$(date -u +%H:%M) $r"
+            w=$(echo "$r" | grep -o '"waiting_sec":[0-9]*' | cut -d: -f2)
+            if [ -n "$w" ]; then sleep $(( w < 300 ? w : 300 )); else sleep 4; fi
+          done
+      - name: يشغّل نفسه تاني
+        if: ${{ !cancelled() }}
+        env: {GH_TOKEN: '${{ github.token }}'}
+        run: gh workflow run amazon.yml --repo ${{ github.repository }} --ref main

@@ -352,6 +352,8 @@ def talabat():
     # العروض الأول: المنتجات اللي عليها خصم بتتحدث قبل غيرها في كل لفة
     known.sort(key=lambda r: 0 if (r.get("list_price") or 0) > (r.get("price") or 0) else 1)
     queue = [r["url"] for r in known if r.get("url")]
+    if len(queue) < 50:   # بداية نظيفة: نبدأ من صفحات منتجات عامة، و«منتجات مشابهة» في كل صفحة بتوصلنا لباقي المحل
+        queue += [TAL + x for x in ("dolphin-tuna-one-piece-spicy-easy-open-200g/s/926967", "rehana-clove-40-gm/s/912635", "x/s/942088")]
     have = {str(r["pid"]) for r in known}
     log("talabat known", len(queue))
     n, done = 0, 0

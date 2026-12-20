@@ -1,4 +1,4 @@
-name: جامع بريد فاست (لفة مستمرة كل ~٥ د)
+name: جامع بريد فاست (لفة مستمرة كل ~٤ د)
 on:
   schedule:
     - cron: '7 */3 * * *'
@@ -24,12 +24,13 @@ jobs:
           SUPABASE_URL: https://unwzvhdwxmlmknvgvrhp.supabase.co
           SUPABASE_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVud3p2aGR3eG1sbWtudmd2cmhwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTUwMjQ5MzUsImV4cCI6MjExMDYwMDkzNX0.g_500nSaAP5lF6N69ofsvozust1BpzbBU7kZXtooAyM
           INGEST_TOKEN: ${{ secrets.INGEST_TOKEN }}
+          BF_DELAY: '0.6'
         run: |
           end=$((SECONDS+19800))
           while [ $SECONDS -lt $end ]; do
             t=$SECONDS
             timeout 900 python3 breadfast_collect.py | grep -E "== |err" || true
-            s=$((600-(SECONDS-t))); [ $s -gt 0 ] && sleep $s
+            s=$((240-(SECONDS-t))); [ $s -gt 0 ] && sleep $s
           done
       - name: احفظ آخر أسعار
         if: always()
