@@ -1,6 +1,6 @@
 import zlib
 import json
-"""جامع بقالة خفيف (من غير متصفح): سبينيس + هايبر وان + طلبات مارت + نون مينتس + كارفور.
+"""جامع بقالة خفيف (من غير متصفح): سبينيس + هايبر وان + طلبات مارت + نون مينتس.
 
 - بيقرا الصفحات العامة بس، وبيحترم robots.txt بتاع كل موقع (مفيش /api ولا /graphql).
 - طلب واحد كل GAP ثانية، وبيوقف لو الموقع رفض (403/429) بدل ما يضغط.
@@ -381,70 +381,10 @@ def noon_minutes():
     return n
 
 
-# ─────────────── كارفور (فرع كارفور العبور هايبر على طلبات — نفس طريقة انجري شوبر) ───────────────
-# موقع كارفور نفسه بيقفل أي طلب آلي، فبناخد أسعار كارفور من قائمته الرسمية على طلبات (JSON عام، طلب لكل رف).
-TAL_FEED = "https://www.talabat.com/_next/data/manifests/grocery-items.json"
-TAL_HDR = {"User-Agent": "OroodBot/1.0 (+https://orood-eg.vercel.app)", "Accept": "application/json", "Accept-Language": "en"}
-CF_BRANCH = {"id": 743106, "slug": "carrefour-obour-hyper-market", "aid": 8035, "seed": ("electronics", "kitchen-appliances")}
-
-
-def _tal_shelf(br, cat, sub, page):
-    q = {"aid": br["aid"], "countrySlug": "egypt", "vertical": "grocery", "branchId": br["id"], "branchSlug": br["slug"],
-         "categorySlug": cat, "subCategorySlug": sub}
-    if page > 1:
-        q["page"] = page
-    h = get(TAL_FEED + "?" + urllib.parse.urlencode(q), TAL_HDR)
-    try:
-        return json.loads(h)["pageProps"]["initialState"] if h else None
-    except Exception:
-        return None
-
-
-def carrefour():
-    br = CF_BRANCH
-    seed = _tal_shelf(br, *br["seed"], 1)
-    if not seed:
-        log("carrefour: talabat feed gave nothing"); return 0
-    shelves = [(c, sc) for c in (seed.get("categories") or []) for sc in (c.get("subCategories") or []) if sc.get("count")]
-    log("carrefour shelves", len(shelves), "listed", sum(sc.get("count") or 0 for _, sc in shelves))
-    n = 0
-    for c, sc in shelves:
-        if left() <= 60:
-            break
-        url = f"https://www.talabat.com/egypt/grocery/{br['id']}/{br['slug']}/{c['slug']}/{sc['slug']}?aid={br['aid']}"
-        page, pages, first = 1, max(1, -(-(sc.get("count") or 0) // 20)), None
-        while page <= pages and left() > 60:
-            st = _tal_shelf(br, c["slug"], sc["slug"], page)
-            data = (st or {}).get("itemsData") or {}
-            items = data.get("items") or []
-            pages = data.get("pageCount") or pages
-            ids = {i.get("id") for i in items}
-            if not items or (page > 1 and ids == first):
-                break
-            if page == 1:
-                first = ids
-            for it in items:
-                try:
-                    price = float(it["price"]); was = float(it.get("originalPrice") or price)
-                except Exception:
-                    continue
-                if price <= 0 or not it.get("sku"):
-                    continue
-                was = was if was > price else None
-                title = (it.get("title") or "").strip()[:300]
-                push({"store": "carrefour", "pid": str(it["sku"]), "title": title,
-                      "image": it.get("image") or ((it.get("images") or [None])[0]), "url": url,
-                      "price": price, "list_price": was, "discount_pct": round((1 - price / was) * 100) if was else None,
-                      "category": classify(title), "src_category": "carrefour:" + c["slug"] + "/" + sc["slug"],
-                      "in_stock": bool(it.get("inStock"))})
-                n += 1
-            page += 1
-    return n
-
 
 if __name__ == "__main__":
     for name, fn in (("spinneys", spinneys), ("hyperone", hyperone), ("talabat", talabat),
-                     ("noon_minutes", noon_minutes), ("carrefour", carrefour)):
+                     ("noon_minutes", noon_minutes)):
         if name not in ONLY:
             continue
         try:
