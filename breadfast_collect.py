@@ -3,7 +3,7 @@
 بيعتمد على طريقة vendor/angry-shopper/breadfast.py زي ما هي: نفس الـendpoints ونفس التأخير (1.5 ث) ونفس طريقة القراءة.
 الإضافات: الاسم والماركة بالعربي من نفس الرد (من غير ترجمة)، وبيكتب في جدول داخلي breadfast_catalog (RLS مقفول).
 """
-import zlib, sys, types, json, csv, asyncio, os, time, urllib.request
+import zlib, sys, types, json, os, time, urllib.request, urllib.parse, urllib.error
 sys.modules["dotenv"] = types.SimpleNamespace(load_dotenv=lambda: None)
 sys.modules["supabase"] = types.SimpleNamespace(create_client=None)
 sys.modules["store_db"] = types.SimpleNamespace(finish_run=None, save_products=None, start_run=None)
@@ -39,7 +39,7 @@ def site_items(items):
         out.append({"store": "breadfast", "pid": x["sku"], "title": (x["title_ar"] or x["title_en"])[:300], "image": x["image_url"],
                     "url": "https://catalog.breadfast.com/share/products?id=" + x["sku"], "price": x["price"], "list_price": lst,
                     "discount_pct": round((1 - x["price"] / lst) * 100) if lst else None,
-                    "category": BF_CAT.get(x["category"], "grocery"), "src_category": x["subcategory"], "in_stock": x["in_stock"]})
+                    "category": BF_CAT.get(x["category"], "grocery"), "src_category": x["subcategory"], "in_stock": x["in_stock"], "ref": x.get("shelf")})
     return out
 
 
@@ -57,16 +57,75 @@ def rpc(items, fn="ingest_breadfast", step=500):
                 print("ingest err", fn, i, e, flush=True); time.sleep(20)
 
 
+def mark_checked(store="breadfast"):
+    url, key, tok = os.environ.get("SUPABASE_URL"), os.environ.get("SUPABASE_KEY"), os.environ.get("INGEST_TOKEN")
+    if not (url and key and tok):
+        return
+    try:
+        req = urllib.request.Request(f"{url}/rest/v1/rpc/mark_checked", data=json.dumps({"token": tok, "p_store": store}).encode(),
+                                     headers={"apikey": key, "Authorization": "Bearer " + key, "Content-Type": "application/json"})
+        urllib.request.urlopen(req, timeout=30).read()
+    except Exception as e:
+        print("mark err", e, flush=True)
+
+
+def _get(url, params):
+    """طلب واحد لبريد فاست بنفس هوية البوت ونفس التأخير."""
+    time.sleep(bf.REQUEST_DELAY)
+    u = url + "?" + urllib.parse.urlencode(params)
+    for t in range(3):
+        try:
+            r = urllib.request.urlopen(urllib.request.Request(u, headers=bf.HEADERS), timeout=30)
+            return json.loads(r.read())
+        except urllib.error.HTTPError as e:
+            if e.code in (401, 403):
+                raise RuntimeError("breadfast refused (%s)" % e.code)
+            time.sleep(5 * (t + 1))
+        except Exception:
+            time.sleep(5 * (t + 1))
+    return None
+
+
+def fetch(only_shelves=None):
+    """زي fetch_all بتاعة انجري شوبر بالظبط، بس بنحفظ رقم الرف مع كل منتج (عشان نتأكد من سعره لحظة الضغط)
+    ونقدر نلف على رفوف العروض بس."""
+    base = {"serve": "now", "warehouseId": bf.WAREHOUSE_ID}
+    tree = (_get(f"{bf.BASE}/subcategories", {**base, "screen": "Supermarket"}) or {}).get("data") or {}
+    shelves = [(c, sc) for c in tree.get("categories") or [] for sc in c.get("subcategories") or []]
+    if only_shelves is not None:
+        shelves = [x for x in shelves if str(x[1]["id"]) in only_shelves]
+    products, deal_shelves = {}, set()
+    for c, sc in shelves:
+        items = _get(f"{bf.BASE}/subcategories/{sc['id']}", base)
+        for item in items if isinstance(items, list) else []:
+            p = parse_item(item, c["name"], sc["name"])
+            if p:
+                p["shelf"] = str(sc["id"])
+                products.setdefault(p["sku"], p)
+                if p["price"] < p["original_price"]:
+                    deal_shelves.add(str(sc["id"]))
+    return list(products.values()), deal_shelves
+
+
 if __name__ == "__main__":
-    mx = int(sys.argv[1]) if len(sys.argv) > 1 and sys.argv[1] != "0" else None
+    import urllib.parse, urllib.error
+    mode = sys.argv[1] if len(sys.argv) > 1 else "full"
     t0 = time.time()
-    items = asyncio.run(bf.fetch_all(mx))
     os.makedirs("out", exist_ok=True)
-    json.dump(items, open("out/breadfast.json", "w"), ensure_ascii=False, indent=1)
+    only = None
+    if mode == "deals":
+        try:
+            only = set(json.load(open("out/deal_shelves.json")))
+        except Exception:
+            only = None
+        if not only:
+            print("== no deal shelves yet", flush=True); sys.exit(0)
+    items, deal_shelves = fetch(only)
+    if mode == "full" and items:
+        json.dump(sorted(deal_shelves), open("out/deal_shelves.json", "w"))
+        json.dump(items, open("out/breadfast.json", "w"), ensure_ascii=False, indent=1)
     if items:
-        with open("out/breadfast.csv", "w", newline="", encoding="utf-8-sig") as f:
-            w = csv.DictWriter(f, fieldnames=list(items[0].keys())); w.writeheader(); w.writerows(items)
-        # اكتب اللي اتغير بس (توفير كتابة Supabase): نقارن بآخر لفة في نفس التشغيل
+        # اكتب اللي اتغير بس (توفير كتابة Supabase)
         last = {}
         try:
             last = json.load(open("out/last.json"))
@@ -74,12 +133,16 @@ if __name__ == "__main__":
             pass
         key = lambda x: [x["price"], x["original_price"], bool(x["in_stock"]), int((time.time() + (zlib.crc32(x["sku"].encode()) % 432000)) // 432000)]
         changed = [x for x in items if last.get(x["sku"]) != key(x)]
-        print("== changed", len(changed), "of", len(items), flush=True)
+        print("==", mode, "changed", len(changed), "of", len(items), "shelves", len(only) if only else "all", "secs", round(time.time() - t0), flush=True)
+        if mode == "full" and not os.path.exists("out/ref_v1"):
+            # مرة واحدة بس: نسجّل رقم الرف لكل المنتجات (عشان التأكد من السعر لحظة الضغط)
+            rpc(site_items(items), "ingest_products", 50)
+            open("out/ref_v1", "w").write("1")
+            changed = []
         if changed:
-            rpc(changed)
+            rpc([{k: v for k, v in x.items() if k != "shelf"} for x in changed])
             rpc(site_items(changed), "ingest_products", 50)
-        json.dump({x["sku"]: key(x) for x in items}, open("out/last.json", "w"))
-    print("== total", len(items), "priced", sum(1 for x in items if x["price"]), "images", sum(1 for x in items if x["image_url"]),
-          "arabic", sum(1 for x in items if x["title_ar"]), "on_sale", sum(1 for x in items if x["price"] < x["original_price"]),
-          "in_stock", sum(1 for x in items if x["in_stock"]), "secs", round(time.time() - t0))
+        last.update({x["sku"]: key(x) for x in items})
+        json.dump(last, open("out/last.json", "w"))
+        mark_checked()
     sys.exit(0 if items else 1)

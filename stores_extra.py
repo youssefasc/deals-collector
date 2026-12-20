@@ -620,6 +620,11 @@ async def carrefour_loop(ctx, db, log, stats, gate, cfg):
                 pg += 1
                 await asyncio.sleep(cfg("carrefour_delay", 2.0) + random.uniform(0, 1.0))
         log(f"carrefour done: {total} products from {len(done)} categories in {int(time.time() - t0)}s")
+        try:
+            await db.client.post(f"{os.environ.get('SUPABASE_URL')}/rest/v1/rpc/mark_checked",
+                                 json={"token": os.environ.get("INGEST_TOKEN"), "p_store": "carrefour"})
+        except Exception:
+            pass
         await asyncio.sleep(600)
 
 
