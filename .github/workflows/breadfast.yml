@@ -26,9 +26,9 @@ jobs:
           while [ $SECONDS -lt $end ]; do
             t=$SECONDS
             timeout 900 python3 breadfast_collect.py | grep -E "== |err" || true
-            s=$((300-(SECONDS-t))); [ $s -gt 0 ] && sleep $s
+            s=$((600-(SECONDS-t))); [ $s -gt 0 ] && sleep $s
           done
       - name: يشغّل نفسه تاني
-        if: always()
+        if: ${{ !cancelled() }}
         env: {GH_TOKEN: '${{ github.token }}'}
         run: gh workflow run breadfast.yml --repo ${{ github.repository }} --ref main

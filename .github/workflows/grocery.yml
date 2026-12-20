@@ -37,7 +37,7 @@ jobs:
           done
   again:
     needs: collect
-    if: always()
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
       - env: {GH_TOKEN: '${{ github.token }}'}

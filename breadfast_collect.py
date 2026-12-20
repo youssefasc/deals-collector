@@ -66,8 +66,19 @@ if __name__ == "__main__":
     if items:
         with open("out/breadfast.csv", "w", newline="", encoding="utf-8-sig") as f:
             w = csv.DictWriter(f, fieldnames=list(items[0].keys())); w.writeheader(); w.writerows(items)
-        rpc(items)
-        rpc(site_items(items), "ingest_products", 50)
+        # اكتب اللي اتغير بس (توفير كتابة Supabase): نقارن بآخر لفة في نفس التشغيل
+        last = {}
+        try:
+            last = json.load(open("out/last.json"))
+        except Exception:
+            pass
+        key = lambda x: [x["price"], x["original_price"], bool(x["in_stock"])]
+        changed = [x for x in items if last.get(x["sku"]) != key(x)]
+        print("== changed", len(changed), "of", len(items), flush=True)
+        if changed:
+            rpc(changed)
+            rpc(site_items(changed), "ingest_products", 50)
+        json.dump({x["sku"]: key(x) for x in items}, open("out/last.json", "w"))
     print("== total", len(items), "priced", sum(1 for x in items if x["price"]), "images", sum(1 for x in items if x["image_url"]),
           "arabic", sum(1 for x in items if x["title_ar"]), "on_sale", sum(1 for x in items if x["price"] < x["original_price"]),
           "in_stock", sum(1 for x in items if x["in_stock"]), "secs", round(time.time() - t0))
