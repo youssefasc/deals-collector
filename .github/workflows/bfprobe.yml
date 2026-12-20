@@ -4,12 +4,24 @@ permissions: {contents: read}
 jobs:
   p:
     runs-on: ubuntu-latest
-    timeout-minutes: 6
+    timeout-minutes: 8
     steps:
       - shell: bash {0}
         run: |
-          curl -s -m 20 -H "User-Agent: OroodBot/1.0 (+https://orood-eg.vercel.app)" -H "Accept: application/json" https://www.breadfast.com/warehouses-service/warehouses -o w.json
-          python3 -c "
-          import json; d=json.load(open('w.json')); print('keys', sorted(d[0].keys()))
-          for w in d: print('WH', w['_id'], '|', w.get('name'), '|', {k:v for k,v in w.items() if k not in ('_id','name')})
-          "
+          H='User-Agent: OroodBot/1.0 (+https://orood-eg.vercel.app)'
+          curl -s -m 20 -H "$H" https://www.breadfast.com/warehouses-service/warehouses -o w.json
+          python3 - <<'PY'
+          import json, time, urllib.request
+          d = json.load(open('w.json')); print('total', len(d))
+          for w in d:
+              n = w.get('name') or ''
+              if not any(k in n.lower() for k in ('octob', 'zayed', 'hadayek', 'ahram', 'dokki', 'giza', 'haram', 'faisal', 'mohandes')): continue
+              time.sleep(1.5)
+              u = f"https://www.breadfast.com/warehouses-service/warehouses/subcategories?screen=Supermarket&serve=now&warehouseId={w['_id']}"
+              try:
+                  j = json.loads(urllib.request.urlopen(urllib.request.Request(u, headers={'User-Agent': 'OroodBot/1.0 (+https://orood-eg.vercel.app)'}), timeout=20).read())
+                  cats = (j.get('data') or {}).get('categories') or []
+                  print('WH', w['_id'], '|', n, '| cats', len(cats), '| shelves', sum(len(c.get('subcategories') or []) for c in cats), '|', str({k: v for k, v in (j.get('data') or {}).items() if k != 'categories'})[:200])
+              except Exception as e:
+                  print('WH', w['_id'], '|', n, '| ERR', str(e)[:80])
+          PY
