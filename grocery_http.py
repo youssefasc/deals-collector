@@ -82,7 +82,7 @@ def _save_last():
 def push(item, force=False):
     if item:
         k = item["store"] + ":" + str(item["pid"])
-        v = [item.get("price"), item.get("list_price"), bool(item.get("in_stock"))]
+        v = [item.get("price"), item.get("list_price"), bool(item.get("in_stock")), int(time.time() // 432000)]  # + إعادة كتابة كل ٥ أيام عشان المنتج مايتخفاش
         if _LAST.get(k) == v:
             item = None
         else:

@@ -72,7 +72,7 @@ if __name__ == "__main__":
             last = json.load(open("out/last.json"))
         except Exception:
             pass
-        key = lambda x: [x["price"], x["original_price"], bool(x["in_stock"])]
+        key = lambda x: [x["price"], x["original_price"], bool(x["in_stock"]), int(time.time() // 432000)]
         changed = [x for x in items if last.get(x["sku"]) != key(x)]
         print("== changed", len(changed), "of", len(items), flush=True)
         if changed:

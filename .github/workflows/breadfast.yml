@@ -16,6 +16,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: pip install httpx==0.28.1
+      - name: افتكر آخر أسعار (عشان نكتب اللي اتغير بس)
+        uses: actions/cache/restore@v4
+        with: {path: out, key: 'bf-last-${{ github.run_id }}', restore-keys: 'bf-last-'}
       - name: لفة مستمرة ~٥ ساعات ونص
         env:
           SUPABASE_URL: https://unwzvhdwxmlmknvgvrhp.supabase.co
@@ -28,6 +31,10 @@ jobs:
             timeout 900 python3 breadfast_collect.py | grep -E "== |err" || true
             s=$((600-(SECONDS-t))); [ $s -gt 0 ] && sleep $s
           done
+      - name: احفظ آخر أسعار
+        if: always()
+        uses: actions/cache/save@v4
+        with: {path: out, key: 'bf-last-${{ github.run_id }}'}
       - name: يشغّل نفسه تاني
         if: ${{ !cancelled() }}
         env: {GH_TOKEN: '${{ github.token }}'}

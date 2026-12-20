@@ -27,6 +27,9 @@ jobs:
       PYTHONUNBUFFERED: '1'
     steps:
       - uses: actions/checkout@v4
+      - name: افتكر آخر أسعار
+        uses: actions/cache/restore@v4
+        with: {path: out, key: 'gr-${{ matrix.only }}-${{ github.run_id }}', restore-keys: 'gr-${{ matrix.only }}-'}
       - name: لفة مستمرة كل ~٢٠ د لمدة ٥ ساعات ونص
         run: |
           end=$((SECONDS+19800))
@@ -35,6 +38,10 @@ jobs:
             timeout 1500 python3 grocery_http.py | grep -vE "http 404" | tail -3 || true
             s=$((1200-(SECONDS-t))); [ $s -gt 0 ] && sleep $s
           done
+      - name: احفظ آخر أسعار
+        if: always()
+        uses: actions/cache/save@v4
+        with: {path: out, key: 'gr-${{ matrix.only }}-${{ github.run_id }}'}
   again:
     needs: collect
     if: ${{ !cancelled() }}
