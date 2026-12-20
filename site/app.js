@@ -190,15 +190,16 @@ function feed(){setNav(st.type==='drop'?'drop':'deals');document.body.classList.
   <div class="bar"><div class="chips" id="typeChips"></div>
   <div class="row2"><label class="sortl"><span>ترتيب حسب</span><select id="sortSel">${SORTS.map(([v,t])=>`<option value="${v}" ${st.sort===v?'selected':''}>${t}</option>`).join('')}</select></label>
   <button class="chip flt" id="fltBtn">⚙️ فلترة${activeFilters()?`<b>${activeFilters()}</b>`:''}</button></div>
-  <div class="fgrid"><label><span>المتجر</span><select id="stSel"><option value="">كل المتاجر</option>${visibleStores().filter(x=>x[3]).map(([k,n])=>`<option value="${k}" ${st.store===k?'selected':''}>${esc(n)}</option>`).join('')}</select></label>
-  <label><span>القسم</span><select id="ctSel">${visibleCats().map(([v,i,t])=>`<option value="${v}" ${st.cat===v?'selected':''}>${v?t:'كل الأقسام'}</option>`).join('')}</select></label></div></div>
+  <div class="ftl">المتجر</div><div class="tgrid" id="stTiles"><button class="tile ${st.store?'':'on'}" data-v=""><i class="all">🛒</i><b>الكل</b></button>${visibleStores().filter(x=>x[3]).map(([k,n,dom])=>`<button class="tile ${st.store===k?'on':''}" data-v="${k}"><img src="${storeLogo(k,dom,64)}" alt="" width="34" height="34" loading="lazy"><b>${esc(n)}</b></button>`).join('')}</div>
+  <div class="ftl">القسم</div><div class="tgrid cats ${st.cat||st.catsOpen?'open':''}" id="ctTiles">${visibleCats().map(([v,i,t])=>`<button class="tile ${st.cat===v?'on':''}" data-v="${v}"><i>${i}</i><b>${v?t:'الكل'}</b></button>`).join('')}</div><button class="more" id="ctMore">${st.cat||st.catsOpen?'أقل ▴':'كل الأقسام ▾'}</button></div>
   ${st.store&&stale(st.store)?`<div class="notice">⏸ أسعار ${esc(sn)} متحدثة آخر مرة ${ago(stale(st.store))} — بنحدّثها على فترات، فاتأكد من السعر في المتجر قبل ما تشتري.</div>`:''}<section class="grid" id="grid"></section><div class="sentinel" id="sent"></div>`;
   $('typeChips').innerHTML=TYPES.map(([v,t])=>`<button class="chip ${st.type===v?'on':''}" data-v="${v}">${t}</button>`).join('');
   $('typeChips').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;st.type=b.dataset.v;rerender()};
   $('sortSel').onchange=e=>{st.sort=e.target.value;loadPage(true)};
   $('fltBtn').onclick=openSheet;
-  $('stSel').onchange=e=>{st.store=e.target.value;st.stores=[];rerender()};
-  $('ctSel').onchange=e=>{st.cat=e.target.value;rerender()};
+  $('stTiles').onclick=e=>{const b=e.target.closest('.tile');if(!b)return;st.store=b.dataset.v;st.stores=[];rerender()};
+  $('ctTiles').onclick=e=>{const b=e.target.closest('.tile');if(!b)return;st.cat=b.dataset.v;rerender()};
+  $('ctMore').onclick=()=>{st.catsOpen=!$('ctTiles').classList.contains('open');$('ctTiles').classList.toggle('open',st.catsOpen);$('ctMore').textContent=st.catsOpen?'أقل ▴':'كل الأقسام ▾'};
   st.first=true;st.seen.clear();loadPage(true);
   if(io)io.disconnect();io=new IntersectionObserver(es=>{if(es[0].isIntersecting&&!st.loading&&!st.done&&st.offset)loadPage(false)},{rootMargin:'900px'});io.observe($('sent'));
   timer=setInterval(liveTop,15000);
