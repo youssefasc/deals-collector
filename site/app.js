@@ -3,7 +3,7 @@ const KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6
 const H={apikey:KEY,Authorization:'Bearer '+KEY};
 const CATS=[['','🛍️','الكل'],['dairy','🥛','ألبان وبيض وجبن'],['meat','🍗','لحوم وفراخ وسمك'],['fresh','🥬','خضار وفاكهة'],['pantry','🍚','بقالة وزيوت ورز'],['bakery','🍞','مخبوزات وفطار'],['drinks','🥤','مشروبات وقهوة وشاي'],['snacks','🍫','سناكس وحلويات'],['frozen','🧊','مجمدات وآيس كريم'],['cleaning','🧽','منظفات ومستلزمات البيت'],['personal','🧴','عناية شخصية وتجميل'],['baby','🍼','أطفال'],['pets','🐾','حيوانات أليفة'],['other','📦','أخرى']];
 const RAILS=[['mobiles','📱 موبايلات بخصم'],['laptops','💻 لابتوبات'],['tvs','📺 شاشات'],['appliances','🧺 أجهزة منزلية'],['audio','🎧 سماعات'],['gaming','🎮 جيمنج'],['grocery','🛒 سوبرماركت'],['beauty','💄 جمال وعناية'],['home','🏠 البيت والمطبخ'],['fashion','👟 موضة']];
-const SORTS=[['new','🆕 الأحدث'],['score','🔥 أقوى لقطة'],['pct','٪ أعلى خصم'],['drop','📉 أكبر نزول'],['low','⭐ أقل سعر في تاريخه'],['cheap','💸 الأرخص'],['exp','💎 الأغلى']];
+const SORTS=[['new','الأحدث'],['score','الأكثر تميزاً'],['pct','الأعلى خصماً'],['drop','الأكبر انخفاضاً في السعر'],['low','أقل سعر مسجّل'],['cheap','السعر: من الأقل للأعلى'],['exp','السعر: من الأعلى للأقل']];
 const TYPES=[['','كل العروض'],['fresh','🆕 وصل حالاً'],['drop','📉 نزل سعره'],['lowest','⭐ أقل سعر تاريخي'],['disc','🏷 عليه خصم']];
 const SINCE=[[0,'أي وقت'],[1,'آخر ساعة'],[24,'آخر 24 ساعة'],[168,'آخر أسبوع']];
 const PCTS=[[0,'أي خصم'],[20,'+20%'],[40,'+40%'],[60,'+60%'],[80,'+80%']];
@@ -188,17 +188,17 @@ function feed(){setNav(st.type==='drop'?'drop':'deals');document.body.classList.
   const cnt=st.store&&HOME&&HOME.counts?HOME.counts[st.store]:HOME&&HOME.total;const cntAll=st.store&&HOME&&HOME.all_counts?HOME.all_counts[st.store]:HOME&&HOME.all_total;
   app.innerHTML=`<div class="fhead"><h1>${title}</h1><p>${cntAll?fmt(cntAll)+' منتج بنتابعه · ':''}${cnt?fmt(cnt)+' منهم عليه عرض · ':''}بيتحدث لحظياً ⚡</p></div>
   <div class="bar"><div class="chips" id="typeChips"></div>
-  <div class="row2"><select id="sortSel">${SORTS.map(([v,t])=>`<option value="${v}" ${st.sort===v?'selected':''}>${t}</option>`).join('')}</select>
+  <div class="row2"><label class="sortl"><span>ترتيب حسب</span><select id="sortSel">${SORTS.map(([v,t])=>`<option value="${v}" ${st.sort===v?'selected':''}>${t}</option>`).join('')}</select></label>
   <button class="chip flt" id="fltBtn">⚙️ فلترة${activeFilters()?`<b>${activeFilters()}</b>`:''}</button></div>
-  <div class="chips scr" id="stChips"><button class="chip ${st.store?'':'on'}" data-v="">كل المتاجر</button>${visibleStores().filter(x=>x[3]).map(([k,n,dom])=>`<button class="chip ${st.store===k?'on':''}" data-v="${k}"><img src="${storeLogo(k,dom,32)}" alt="" width="18" height="18">${esc(n)}</button>`).join('')}</div>
-  <div class="chips scr" id="ctChips">${visibleCats().map(([v,i,t])=>`<button class="chip ${st.cat===v?'on':''}" data-v="${v}">${i} ${t}</button>`).join('')}</div></div>
+  <div class="fgrid"><label><span>المتجر</span><select id="stSel"><option value="">كل المتاجر</option>${visibleStores().filter(x=>x[3]).map(([k,n])=>`<option value="${k}" ${st.store===k?'selected':''}>${esc(n)}</option>`).join('')}</select></label>
+  <label><span>القسم</span><select id="ctSel">${visibleCats().map(([v,i,t])=>`<option value="${v}" ${st.cat===v?'selected':''}>${v?t:'كل الأقسام'}</option>`).join('')}</select></label></div></div>
   ${st.store&&stale(st.store)?`<div class="notice">⏸ أسعار ${esc(sn)} متحدثة آخر مرة ${ago(stale(st.store))} — بنحدّثها على فترات، فاتأكد من السعر في المتجر قبل ما تشتري.</div>`:''}<section class="grid" id="grid"></section><div class="sentinel" id="sent"></div>`;
   $('typeChips').innerHTML=TYPES.map(([v,t])=>`<button class="chip ${st.type===v?'on':''}" data-v="${v}">${t}</button>`).join('');
   $('typeChips').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;st.type=b.dataset.v;rerender()};
   $('sortSel').onchange=e=>{st.sort=e.target.value;loadPage(true)};
   $('fltBtn').onclick=openSheet;
-  $('stChips').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;st.store=b.dataset.v;st.stores=[];rerender()};
-  $('ctChips').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;st.cat=b.dataset.v;rerender()};
+  $('stSel').onchange=e=>{st.store=e.target.value;st.stores=[];rerender()};
+  $('ctSel').onchange=e=>{st.cat=e.target.value;rerender()};
   st.first=true;st.seen.clear();loadPage(true);
   if(io)io.disconnect();io=new IntersectionObserver(es=>{if(es[0].isIntersecting&&!st.loading&&!st.done&&st.offset)loadPage(false)},{rootMargin:'900px'});io.observe($('sent'));
   timer=setInterval(liveTop,15000);
@@ -308,7 +308,7 @@ $('topSearch').onsubmit=e=>{e.preventDefault();const v=$('topQ').value.trim();$(
 document.addEventListener('click',e=>{if(e.target.closest('#searchBtn')){e.preventDefault();scrollTo({top:0,behavior:'smooth'});setTimeout(()=>$('topQ').focus(),250)}});
 function go(o){const p=new URLSearchParams();for(const k of ['q','store','cat','type','sort'])if(o[k])p.set(k,o[k]);const h='#/deals'+(p.toString()?'?'+p:'');if(location.hash===h)route();else location.hash=h}
 let SUPER=null,SUPER_ST='',SUPER_SORT='pct';
-const SUPER_SORTS=[['pct','٪ أعلى خصم'],['cheap','💸 الأرخص'],['exp','💎 الأغلى'],['save','💰 أكبر توفير']];
+const SUPER_SORTS=[['pct','الأعلى خصماً'],['cheap','السعر: من الأقل للأعلى'],['exp','السعر: من الأعلى للأقل'],['save','الأكبر توفيراً']];
 function superChips(rows,id){const ks=[...new Set(rows.map(p=>p.store))];const o=visibleStores().filter(x=>ks.includes(x[0]));
   return `<div class="chips" id="${id}"><button class="chip ${SUPER_ST?'':'on'}" data-v="">الكل</button>${o.map(([k,n])=>`<button class="chip ${SUPER_ST===k?'on':''}" data-v="${k}">${esc(n)}</button>`).join('')}</div>`}
 const superFilt=r=>{r=SUPER_ST?r.filter(p=>p.store===SUPER_ST):r.slice();const sv=p=>(+p.list_price||0)-(+p.price||0);
