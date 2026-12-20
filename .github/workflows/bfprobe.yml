@@ -4,24 +4,34 @@ permissions: {contents: read}
 jobs:
   p:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 10
     steps:
       - shell: bash {0}
         run: |
-          H='User-Agent: OroodBot/1.0 (+https://orood-eg.vercel.app)'
-          curl -s -m 20 -H "$H" https://www.breadfast.com/warehouses-service/warehouses -o w.json
           python3 - <<'PY'
           import json, time, urllib.request
-          d = json.load(open('w.json')); print('total', len(d))
-          for w in d:
-              n = w.get('name') or ''
-              if not any(k in n.lower() for k in ('octob', 'zayed', 'hadayek', 'ahram', 'dokki', 'giza', 'haram', 'faisal', 'mohandes')): continue
-              time.sleep(1.5)
-              u = f"https://www.breadfast.com/warehouses-service/warehouses/subcategories?screen=Supermarket&serve=now&warehouseId={w['_id']}"
-              try:
-                  j = json.loads(urllib.request.urlopen(urllib.request.Request(u, headers={'User-Agent': 'OroodBot/1.0 (+https://orood-eg.vercel.app)'}), timeout=20).read())
-                  cats = (j.get('data') or {}).get('categories') or []
-                  print('WH', w['_id'], '|', n, '| cats', len(cats), '| shelves', sum(len(c.get('subcategories') or []) for c in cats), '|', str({k: v for k, v in (j.get('data') or {}).items() if k != 'categories'})[:200])
-              except Exception as e:
-                  print('WH', w['_id'], '|', n, '| ERR', str(e)[:80])
+          H = {'User-Agent': 'OroodBot/1.0 (+https://orood-eg.vercel.app)'}
+          B = 'https://www.breadfast.com/warehouses-service/warehouses/subcategories'
+          W = {'Oct1': '5ef1c129e5f99b1a4645fbdc', 'Oct2': '602b98444710515e15af0e38', 'Oct3': '65b10d0f03c6cc000dcb93d2', 'Oct4': '66b8aaf786fa78095abb0106',
+               'Oct5': '69a03df5757201b9bafddd67', 'Oct6': '68e4f9bfb2b660d5c7d97147', 'Oct7': '69d65fb9db78304b7f7a580d', 'Dokki': '69de2061d0d4df1b5bd3f5e5'}
+          def g(u):
+              time.sleep(1.2); return json.loads(urllib.request.urlopen(urllib.request.Request(u, headers=H), timeout=25).read())
+          tree = g(f'{B}?screen=Supermarket&serve=now&warehouseId={W["Oct1"]}')['data']['categories']
+          shelves = [s for c in tree for s in c.get('subcategories') or []][:6]
+          res = {}
+          for k, wid in W.items():
+              m = {}
+              for s in shelves:
+                  try:
+                      for it in g(f'{B}/{s["id"]}?serve=now&warehouseId={wid}') or []:
+                          p = it.get('price') or 0; sp = it.get('salePrice') or 0
+                          m[it['id']] = (round(sp if 0 < sp < p else p, 2), (it.get('stock') or 0) > 0)
+                  except Exception as e: print(k, 'err', e)
+              res[k] = m
+          base = res['Oct1']
+          for k, m in res.items():
+              common = set(base) & set(m)
+              pd = sum(1 for i in common if base[i][0] != m[i][0]); sd = sum(1 for i in common if base[i][1] != m[i][1])
+              print(f'CMP {k}: items {len(m)} common {len(common)} price_diff {pd} stock_diff {sd} instock {sum(1 for v in m.values() if v[1])}')
+          print('KEYS', sorted((g(f'{B}/{shelves[0]["id"]}?serve=now&warehouseId={W["Oct1"]}') or [{}])[0].keys()))
           PY
