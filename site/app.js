@@ -1,7 +1,7 @@
 const SB='https://unwzvhdwxmlmknvgvrhp.supabase.co/rest/v1/';
 const KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVud3p2aGR3eG1sbWtudmd2cmhwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTUwMjQ5MzUsImV4cCI6MjExMDYwMDkzNX0.g_500nSaAP5lF6N69ofsvozust1BpzbBU7kZXtooAyM';
 const H={apikey:KEY,Authorization:'Bearer '+KEY};
-const CATS=[['','🛍️','الكل'],['mobiles','📱','موبايلات'],['laptops','💻','لابتوب'],['tvs','📺','شاشات'],['appliances','🧺','أجهزة منزلية'],['audio','🎧','سماعات'],['smartwatches','⌚','ساعات ذكية'],['tablets','📲','تابلت'],['gaming','🎮','ألعاب فيديو'],['grocery','🛒','سوبرماركت'],['beauty','💄','جمال'],['health','🧴','صحة ونظافة'],['home','🏠','البيت والمطبخ'],['fashion','👟','موضة'],['kids','🧸','أطفال'],['sports','⚽','رياضة'],['electronics','🔌','إلكترونيات'],['computer_acc','🖱️','إكسسوارات كمبيوتر'],['mobile_acc','🔋','إكسسوارات موبايل'],['auto','🚗','عربيات'],['books_office','✏️','أدوات مكتبية'],['other','📦','أخرى']];
+const CATS=[['','🛍️','الكل'],['dairy','🥛','ألبان وبيض وجبن'],['meat','🍗','لحوم وفراخ وسمك'],['fresh','🥬','خضار وفاكهة'],['pantry','🍚','بقالة وزيوت ورز'],['bakery','🍞','مخبوزات وفطار'],['drinks','🥤','مشروبات وقهوة وشاي'],['snacks','🍫','سناكس وحلويات'],['frozen','🧊','مجمدات وآيس كريم'],['cleaning','🧽','منظفات ومستلزمات البيت'],['personal','🧴','عناية شخصية وتجميل'],['baby','🍼','أطفال'],['pets','🐾','حيوانات أليفة'],['other','📦','أخرى']];
 const RAILS=[['mobiles','📱 موبايلات بخصم'],['laptops','💻 لابتوبات'],['tvs','📺 شاشات'],['appliances','🧺 أجهزة منزلية'],['audio','🎧 سماعات'],['gaming','🎮 جيمنج'],['grocery','🛒 سوبرماركت'],['beauty','💄 جمال وعناية'],['home','🏠 البيت والمطبخ'],['fashion','👟 موضة']];
 const SORTS=[['new','🆕 الأحدث'],['score','🔥 أقوى لقطة'],['pct','٪ أعلى خصم'],['drop','📉 أكبر نزول'],['low','⭐ أقل سعر في تاريخه'],['cheap','💸 الأرخص'],['exp','💎 الأغلى']];
 const TYPES=[['','كل العروض'],['fresh','🆕 وصل حالاً'],['drop','📉 نزل سعره'],['lowest','⭐ أقل سعر تاريخي'],['disc','🏷 عليه خصم']];
@@ -191,7 +191,7 @@ function feed(){setNav(st.type==='drop'?'drop':'deals');document.body.classList.
   <div class="row2"><select id="sortSel">${SORTS.map(([v,t])=>`<option value="${v}" ${st.sort===v?'selected':''}>${t}</option>`).join('')}</select>
   <button class="chip flt" id="fltBtn">⚙️ فلترة${activeFilters()?`<b>${activeFilters()}</b>`:''}</button></div>
   <div class="chips scr" id="stChips"><button class="chip ${st.store?'':'on'}" data-v="">كل المتاجر</button>${visibleStores().filter(x=>x[3]).map(([k,n,dom])=>`<button class="chip ${st.store===k?'on':''}" data-v="${k}"><img src="${storeLogo(k,dom,32)}" alt="" width="18" height="18">${esc(n)}</button>`).join('')}</div>
-  <div class="chips scr" id="ctChips">${visibleCats().slice(0,14).map(([v,i,t])=>`<button class="chip ${st.cat===v?'on':''}" data-v="${v}">${i} ${t}</button>`).join('')}</div></div>
+  <div class="chips scr" id="ctChips">${visibleCats().map(([v,i,t])=>`<button class="chip ${st.cat===v?'on':''}" data-v="${v}">${i} ${t}</button>`).join('')}</div></div>
   ${st.store&&stale(st.store)?`<div class="notice">⏸ أسعار ${esc(sn)} متحدثة آخر مرة ${ago(stale(st.store))} — بنحدّثها على فترات، فاتأكد من السعر في المتجر قبل ما تشتري.</div>`:''}<section class="grid" id="grid"></section><div class="sentinel" id="sent"></div>`;
   $('typeChips').innerHTML=TYPES.map(([v,t])=>`<button class="chip ${st.type===v?'on':''}" data-v="${v}">${t}</button>`).join('');
   $('typeChips').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;st.type=b.dataset.v;rerender()};
