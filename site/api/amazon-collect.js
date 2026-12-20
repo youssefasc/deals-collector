@@ -134,6 +134,11 @@ async function getState() {
 const putState = st => run([[`INSERT INTO meta(k,v) VALUES('collector',?) ON CONFLICT(k) DO UPDATE SET v=excluded.v`, [JSON.stringify(st)]]]);
 
 export default async function (req) {
+  // حالة الجامع (من غير أي أسرار): ?status=1
+  if (new URL(req.url).searchParams.get('status') && tursoReady()) {
+    const st = await getState();
+    return J({ last: st.last, fails: st.fails, waiting_sec: Math.max(0, Math.round((st.wait_until - Date.now()) / 1000)), full: { s: st.full.s, page: st.full.page, items: st.full.items, prev: st.full.prev || null } });
+  }
   if (!(await fromGitHub(req))) return J({ ok: false }, 403);
   if (!tursoReady()) return J({ ok: false, reason: 'turso_not_connected' }, 503);
   const t0 = Date.now();
