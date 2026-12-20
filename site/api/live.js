@@ -1,6 +1,6 @@
 // التأكد من السعر لحظة فتح المنتج: طلب واحد لبريد فاست (نفس الرف اللي المنتج عليه) — من غير أي كتابة في القاعدة.
 import { SB, KEY, pass } from './_sb.js';
-export const config = { runtime: 'edge' };
+export const config = { runtime: 'edge', regions: ['fra1'] };   // فرانكفورت: أقرب لمصر، وبريد فاست بيرد عليه
 const WH = '69de2061d0d4df1b5bd3f5e5';   // نفس فرع الجامع (أسعار بريد فاست واحدة في كل الفروع)
 const J = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { 'content-type': 'application/json', 'cache-control': 'public, s-maxage=30' } });
 export default async function (req) {
