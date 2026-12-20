@@ -4,7 +4,7 @@ on:
     - cron: '7 */3 * * *'
   workflow_dispatch: {}
 concurrency:
-  group: breadfast
+  group: breadfast-v2
   cancel-in-progress: false
 permissions:
   contents: read
