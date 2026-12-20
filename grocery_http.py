@@ -381,79 +381,63 @@ def noon_minutes():
     return n
 
 
-# ─────────────── كارفور (صفحات الأقسام العامة فيها بيانات المنتجات) ───────────────
-CF = "https://www.carrefouregypt.com"
-CF_SEED = ["FEGY1500000", "FEGY1660100", "FEGY1660500", "FEGY6000000", "FEGY1200000", "FEGY1610000"]
-CF_RE = re.compile(r'"stock":\{"stockLevelStatus":"(\w+)"\}[^{}]*?"imageUrl":"([^"]*)"[^{}]*?"productId":"(\d+)","productName":"((?:[^"\\]|\\.)*)"'
-                   r'[^{}]*?"sellingPrice":([\d.]+),"markedPrice":([\d.]+)[^{}]*?"productUrl":"([^"]*)"')
+# ─────────────── كارفور (فرع كارفور العبور هايبر على طلبات — نفس طريقة انجري شوبر) ───────────────
+# موقع كارفور نفسه بيقفل أي طلب آلي، فبناخد أسعار كارفور من قائمته الرسمية على طلبات (JSON عام، طلب لكل رف).
+TAL_FEED = "https://www.talabat.com/_next/data/manifests/grocery-items.json"
+CF_BRANCH = {"id": 743106, "slug": "carrefour-obour-hyper-market", "aid": 8035, "seed": ("electronics", "kitchen-appliances")}
 
 
-def _cf_parse(h):
-    h = h.replace('\\"', '"')
-    out, seen = [], set()
-    for m in CF_RE.finditer(h):
-        if m.group(3) in seen:
-            continue
-        seen.add(m.group(3))
-        out.append(m.groups())
-    pg = re.search(r'"pagination":\{"pageSize":\d+,"totalPages":(\d+)', h)
-    cats = list(dict.fromkeys(re.findall(r"/mafegy/ar/(?:[a-z0-9-]+/)?c/(FEGY\d+)", h)))
-    return out, (int(pg.group(1)) if pg else None), cats
-
-
-_CF_STATE = os.path.join("out", "cf_state.json")
+def _tal_shelf(br, cat, sub, page):
+    q = {"aid": br["aid"], "countrySlug": "egypt", "vertical": "grocery", "branchId": br["id"], "branchSlug": br["slug"],
+         "categorySlug": cat, "subCategorySlug": sub}
+    if page > 1:
+        q["page"] = page
+    h = get(TAL_FEED + "?" + urllib.parse.urlencode(q))
+    try:
+        return json.loads(h)["pageProps"]["initialState"] if h else None
+    except Exception:
+        return None
 
 
 def carrefour():
-    # بيكمّل من مكان ما وقف المرة اللي فاتت (اللفة الكاملة أطول من تشغيلة واحدة)
-    try:
-        stt = json.load(open(_CF_STATE))
-        queue, done = stt["queue"], set(stt["done"])
-    except Exception:
-        queue, done = [], set()
-    if not queue or len(done) >= 300:
-        home = get(CF + "/mafegy/ar/") or ""
-        queue, done = list(dict.fromkeys(CF_SEED + _cf_parse(home)[2])), set()
-    n, code = 0, None
-    while queue and len(done) < 300 and left() > 60:
-        code = queue.pop(0)
-        if code in done:
-            continue
-        done.add(code)
-        pg, pages = 0, 1
-        while pg < min(pages, 100) and left() > 60:
-            h = get(f"{CF}/mafegy/ar/c/{code}?currentPage={pg}")
-            if not h:
+    br = CF_BRANCH
+    seed = _tal_shelf(br, *br["seed"], 1)
+    if not seed:
+        log("carrefour: talabat feed gave nothing"); return 0
+    shelves = [(c, sc) for c in (seed.get("categories") or []) for sc in (c.get("subCategories") or []) if sc.get("count")]
+    log("carrefour shelves", len(shelves), "listed", sum(sc.get("count") or 0 for _, sc in shelves))
+    n = 0
+    for c, sc in shelves:
+        if left() <= 60:
+            break
+        url = f"https://www.talabat.com/egypt/grocery/{br['id']}/{br['slug']}/{c['slug']}/{sc['slug']}?aid={br['aid']}"
+        page, pages, first = 1, max(1, -(-(sc.get("count") or 0) // 20)), None
+        while page <= pages and left() > 60:
+            st = _tal_shelf(br, c["slug"], sc["slug"], page)
+            data = (st or {}).get("itemsData") or {}
+            items = data.get("items") or []
+            pages = data.get("pageCount") or pages
+            ids = {i.get("id") for i in items}
+            if not items or (page > 1 and ids == first):
                 break
-            out, tp, cats = _cf_parse(h)
-            if pg == 0:
-                queue += [c for c in cats if c not in done and c not in queue]
-            pages = tp or pages
-            for stock, img, pid, name, sp, mp, url in out:
-                price, marked = float(sp), float(mp)
-                if price <= 0:
-                    continue
-                was = marked if marked > price else None
+            if page == 1:
+                first = ids
+            for it in items:
                 try:
-                    title = json.loads('"%s"' % name)[:300]
+                    price = float(it["price"]); was = float(it.get("originalPrice") or price)
                 except Exception:
-                    title = name[:300]
-                push({"store": "carrefour", "pid": pid, "title": title, "image": (img or "").split("?")[0] or None,
-                      "url": CF + url, "price": price, "list_price": was,
-                      "discount_pct": round((1 - price / was) * 100) if was else None,
-                      "category": classify(title), "src_category": "carrefour:" + code, "in_stock": stock == "inStock"})
+                    continue
+                if price <= 0 or not it.get("sku"):
+                    continue
+                was = was if was > price else None
+                title = (it.get("title") or "").strip()[:300]
+                push({"store": "carrefour", "pid": str(it["sku"]), "title": title,
+                      "image": it.get("image") or ((it.get("images") or [None])[0]), "url": url,
+                      "price": price, "list_price": was, "discount_pct": round((1 - price / was) * 100) if was else None,
+                      "category": classify(title), "src_category": "carrefour:" + c["slug"] + "/" + sc["slug"],
+                      "in_stock": bool(it.get("inStock"))})
                 n += 1
-            if not out:
-                break
-            pg += 1
-    if code in done and left() <= 60:
-        queue.insert(0, code); done.discard(code)   # القسم ده ماخلصش → يتعاد من الأول المرة الجاية
-    try:
-        os.makedirs("out", exist_ok=True)
-        json.dump({"queue": queue, "done": sorted(done)}, open(_CF_STATE, "w"))
-    except Exception:
-        pass
-    log("carrefour cats done", len(done), "left in queue", len(queue))
+            page += 1
     return n
 
 

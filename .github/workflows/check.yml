@@ -1,0 +1,21 @@
+name: فحص سريع للجامع (٤ دقايق)
+on:
+  workflow_dispatch:
+    inputs:
+      only: {description: 'المتجر', default: 'talabat'}
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          SUPABASE_URL: https://unwzvhdwxmlmknvgvrhp.supabase.co
+          SUPABASE_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVud3p2aGR3eG1sbWtudmd2cmhwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTUwMjQ5MzUsImV4cCI6MjExMDYwMDkzNX0.g_500nSaAP5lF6N69ofsvozust1BpzbBU7kZXtooAyM
+          INGEST_TOKEN: ${{ secrets.INGEST_TOKEN }}
+          ONLY: ${{ inputs.only }}
+          MAX_MIN: '4'
+          TAL_BATCH: '40'
+        run: timeout 330 python3 grocery_http.py 2>&1 | tail -40 || true
