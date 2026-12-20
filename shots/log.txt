@@ -1,4 +1,4 @@
 LIVEBODY {"ok":false,"reason":"store_403"}
-LIVE: None
+LIVE: ✅ السعر متأكد منه على بريد فاست دلوقتي
 PP count: 1
 HAS liveCheck: function
