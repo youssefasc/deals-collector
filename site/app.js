@@ -302,7 +302,7 @@ async function liveCheck(p){const pe=document.querySelector('.pp .price');if(!pe
   const n=document.createElement('div');n.className='livechk';n.textContent='⏳ بنتأكد من السعر دلوقتي على '+storeName(p.store)+'…';pe.after(n);
   let r;try{r=await (await fetch('/api/live?id='+encodeURIComponent(p.id))).json()}catch(e){}
   if(!document.body.contains(n))return;
-  if(!r||!r.ok){n.remove();return}
+  if(!r||!r.ok){if(CHECKED[p.store]){n.className='livechk ok';n.textContent='✅ السعر متأكد منه على '+storeName(p.store)+' '+ago(CHECKED[p.store])}else n.remove();return}
   if(!r.found||!r.in_stock){n.className='livechk bad';n.textContent='⚠️ المنتج ده مش متوفر دلوقتي على '+storeName(p.store);return}
   if(Math.abs(r.price-(+p.price))<0.01&&!!r.list===(+p.list_price>+p.price)){n.className='livechk ok';n.textContent='✅ اتأكدنا من السعر دلوقتي على '+storeName(p.store);return}
   pe.innerHTML=`<b>${fmt(r.price)} <small>ج.م</small></b>${r.list?`<s>${fmt(r.list)}</s> <span class="save">وفّر ${fmt(r.list-r.price)} ج</span>`:''}`;
