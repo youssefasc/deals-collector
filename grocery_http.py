@@ -31,11 +31,11 @@ class Blocked(Exception):
     pass
 
 
-def get(u):
+def get(u, headers=None):
     time.sleep(GAP)
     try:
         u = urllib.parse.quote(u, safe=":/?&=%#+,;@~")   # روابط فيها عربي (زي طلبات) لازم تتشفّر
-        req = urllib.request.Request(u, headers={"User-Agent": UA, "Accept-Language": "ar,en;q=0.8"})
+        req = urllib.request.Request(u, headers=headers or {"User-Agent": UA, "Accept-Language": "ar,en;q=0.8"})
         return urllib.request.urlopen(req, timeout=40).read().decode("utf-8", "ignore")
     except urllib.error.HTTPError as e:
         if e.code in (403, 429):
@@ -384,6 +384,7 @@ def noon_minutes():
 # ─────────────── كارفور (فرع كارفور العبور هايبر على طلبات — نفس طريقة انجري شوبر) ───────────────
 # موقع كارفور نفسه بيقفل أي طلب آلي، فبناخد أسعار كارفور من قائمته الرسمية على طلبات (JSON عام، طلب لكل رف).
 TAL_FEED = "https://www.talabat.com/_next/data/manifests/grocery-items.json"
+TAL_HDR = {"User-Agent": "OroodBot/1.0 (+https://orood-eg.vercel.app)", "Accept": "application/json", "Accept-Language": "en"}
 CF_BRANCH = {"id": 743106, "slug": "carrefour-obour-hyper-market", "aid": 8035, "seed": ("electronics", "kitchen-appliances")}
 
 
@@ -392,7 +393,7 @@ def _tal_shelf(br, cat, sub, page):
          "categorySlug": cat, "subCategorySlug": sub}
     if page > 1:
         q["page"] = page
-    h = get(TAL_FEED + "?" + urllib.parse.urlencode(q))
+    h = get(TAL_FEED + "?" + urllib.parse.urlencode(q), TAL_HDR)
     try:
         return json.loads(h)["pageProps"]["initialState"] if h else None
     except Exception:
