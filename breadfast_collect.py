@@ -3,7 +3,7 @@
 بيعتمد على طريقة vendor/angry-shopper/breadfast.py زي ما هي: نفس الـendpoints ونفس التأخير (1.5 ث) ونفس طريقة القراءة.
 الإضافات: الاسم والماركة بالعربي من نفس الرد (من غير ترجمة)، وبيكتب في جدول داخلي breadfast_catalog (RLS مقفول).
 """
-import sys, types, json, csv, asyncio, os, time, urllib.request
+import zlib, sys, types, json, csv, asyncio, os, time, urllib.request
 sys.modules["dotenv"] = types.SimpleNamespace(load_dotenv=lambda: None)
 sys.modules["supabase"] = types.SimpleNamespace(create_client=None)
 sys.modules["store_db"] = types.SimpleNamespace(finish_run=None, save_products=None, start_run=None)
@@ -72,7 +72,7 @@ if __name__ == "__main__":
             last = json.load(open("out/last.json"))
         except Exception:
             pass
-        key = lambda x: [x["price"], x["original_price"], bool(x["in_stock"]), int(time.time() // 432000)]
+        key = lambda x: [x["price"], x["original_price"], bool(x["in_stock"]), int((time.time() + (zlib.crc32(x["sku"].encode()) % 432000)) // 432000)]
         changed = [x for x in items if last.get(x["sku"]) != key(x)]
         print("== changed", len(changed), "of", len(items), flush=True)
         if changed:
