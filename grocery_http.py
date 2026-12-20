@@ -123,6 +123,9 @@ GOURMET_CATS = ["meat-poultry-seafood", "dairy-eggs", "bakery", "beverages", "fr
                 "food-cupboard", "chips-snacks", "chocolates-sweets", "health-beauty"]
 
 
+_SKIP = re.compile(r"/ar/(brands|c|category|categories|offers|pages|blog|stores|cms|spinneys-products)(/|$)|/ar/?$")
+
+
 def _nuxt_items(h):
     m = re.search(r'<script[^>]*id="__NUXT_DATA__"[^>]*>(.*?)</script>', h, re.S)
     if not m:
@@ -232,6 +235,10 @@ def hyperone():
 # ───────────────────────── مترو ─────────────────────────
 # robots.txt بيسمح بكل حاجة. صفحات الأقسام HTML عادية فيها السعر والسعر قبل الخصم.
 _M_CARD = re.compile(r'<div class="product-card card" data-id="(\d+)".*?<a href="([^"]+)".*?data-src="([^"]+)".*?<h5>(.*?)</h5>.*?class="after">\s*([0-9.,]+)\s*LE</p>\s*<p class="before">\s*([0-9.,]*)', re.S)
+
+
+TAL = "https://www.talabat.com/egypt/talabat-mart/product/"
+TAL_BATCH = int(os.environ.get("TAL_BATCH", "1500"))
 
 
 def _tal_known():
