@@ -78,7 +78,7 @@ def _get(url, params):
             r = urllib.request.urlopen(urllib.request.Request(u, headers=bf.HEADERS), timeout=30)
             return json.loads(r.read())
         except urllib.error.HTTPError as e:
-            if e.code in (401, 403):
+            if e.code in (401, 403, 429):
                 raise RuntimeError("breadfast refused (%s)" % e.code)
             time.sleep(5 * (t + 1))
         except Exception:
