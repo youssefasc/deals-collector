@@ -6,7 +6,7 @@ import json
 - طلب واحد كل GAP ثانية، وبيوقف لو الموقع رفض (403/429) بدل ما يضغط.
 - سبينيس: بيلف على المنتجات من خريطة الموقع على دفعات، وبيكمّل من مكان ما وقف المرة اللي فاتت.
 """
-import json, os, re, sys, time, urllib.request, urllib.error
+import json, os, re, sys, time, urllib.request, urllib.error, urllib.parse
 
 SUPABASE_URL = os.environ["SUPABASE_URL"]
 SUPABASE_KEY = os.environ["SUPABASE_KEY"]
@@ -34,6 +34,7 @@ class Blocked(Exception):
 def get(u):
     time.sleep(GAP)
     try:
+        u = urllib.parse.quote(u, safe=":/?&=%#+,;@~")   # روابط فيها عربي (زي طلبات) لازم تتشفّر
         req = urllib.request.Request(u, headers={"User-Agent": UA, "Accept-Language": "ar,en;q=0.8"})
         return urllib.request.urlopen(req, timeout=40).read().decode("utf-8", "ignore")
     except urllib.error.HTTPError as e:
