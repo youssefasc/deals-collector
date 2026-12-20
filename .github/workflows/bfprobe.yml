@@ -1,0 +1,18 @@
+name: فحص فروع بريد فاست (مؤقت)
+on: {workflow_dispatch: {}}
+permissions: {contents: read}
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - shell: bash {0}
+        run: |
+          B="OroodBot/1.0 (+https://orood-eg.vercel.app)"
+          curl -s -m 20 -H "User-Agent: $B" https://www.breadfast.com/robots.txt | head -20
+          curl -s -m 20 -H "User-Agent: $B" https://www.breadfast.com/ -o /tmp/h; echo "home $(wc -c </tmp/h)"
+          grep -o 'src="[^"]*\.js[^"]*"' /tmp/h | head -20
+          for js in $(grep -o 'src="[^"]*\.js[^"]*"' /tmp/h | sed 's/src="//;s/"$//' | head -25); do
+            case $js in http*) u=$js;; *) u="https://www.breadfast.com$js";; esac
+            curl -s -m 20 -H "User-Agent: $B" "$u" | grep -o '[a-zA-Z/_-]*warehouse[a-zA-Z/_?=&{}.$-]*\|[a-zA-Z/_-]*coverage[a-zA-Z/_?=&-]*\|[a-zA-Z/_-]*zones\?[a-zA-Z/_?=&-]*' | sort -u | head -15
+          done
