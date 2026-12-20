@@ -1,3 +1,4 @@
+import json
 """جامع بقالة خفيف (من غير متصفح): جورميه + سبينيس.
 
 - بيقرا الصفحات العامة بس، وبيحترم robots.txt بتاع كل موقع (مفيش /api ولا /graphql).
@@ -62,13 +63,37 @@ def rpc(fn, body):
 BUF = []
 
 
+# نكتب اللي اتغير بس (زي أمازون): نفتكر آخر سعر/توفر لكل منتج بين اللفات في نفس التشغيل
+_LAST_F = os.path.join("out", "last_%s.json" % (os.environ.get("ONLY") or "all"))
+try:
+    _LAST = json.load(open(_LAST_F))
+except Exception:
+    _LAST = {}
+
+
+def _save_last():
+    try:
+        os.makedirs("out", exist_ok=True)
+        json.dump(_LAST, open(_LAST_F, "w"))
+    except Exception:
+        pass
+
+
 def push(item, force=False):
+    if item:
+        k = item["store"] + ":" + str(item["pid"])
+        v = [item.get("price"), item.get("list_price"), bool(item.get("in_stock"))]
+        if _LAST.get(k) == v:
+            item = None
+        else:
+            _LAST[k] = v
     if item:
         BUF.append(item)
     if BUF and (force or len(BUF) >= 50):
         r = rpc("ingest_products", {"token": TOKEN, "items": BUF})
         log("ingest", len(BUF), r)
         BUF.clear()
+        _save_last()
         time.sleep(3)
 
 
