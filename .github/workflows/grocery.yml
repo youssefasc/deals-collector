@@ -29,7 +29,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: افتكر آخر أسعار
         uses: actions/cache/restore@v4
-        with: {path: out, key: 'gr-${{ matrix.only }}-${{ github.run_id }}', restore-keys: 'gr-${{ matrix.only }}-'}
+        with: {path: out, key: 'gr2-${{ matrix.only }}-${{ github.run_id }}', restore-keys: 'gr2-${{ matrix.only }}-'}
       - name: لفة مستمرة كل ~٢٠ د لمدة ٥ ساعات ونص
         run: |
           end=$((SECONDS+19800))
@@ -41,7 +41,7 @@ jobs:
       - name: احفظ آخر أسعار
         if: always()
         uses: actions/cache/save@v4
-        with: {path: out, key: 'gr-${{ matrix.only }}-${{ github.run_id }}'}
+        with: {path: out, key: 'gr2-${{ matrix.only }}-${{ github.run_id }}'}
   again:
     needs: collect
     if: ${{ !cancelled() }}

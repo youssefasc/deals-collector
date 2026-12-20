@@ -941,7 +941,7 @@ async def main():
             "Chrome/120.0.0.0 Safari/537.36"))
         await ctx2.route(re.compile(r".*\.(png|jpe?g|gif|webp|svg|woff2?|ttf|mp4|css)(\?.*)?$"), lambda r: r.abort())
         main_on = os.environ.get("AMAZON_MAIN", "1") != "0"   # أمازون العادي (أتقل حاجة على قاعدة البيانات)
-        loops = ([search_loop(amz, db), top_loop(amz, db)] if main_on else []) + [amazon_now_loop(amz, db),  # أمازون ناو: للبوت بس (مخفي من الموقع)
+        loops = ([search_loop(amz, db), top_loop(amz, db)] if main_on else []) + [  # أمازون ناو اتشال نهائياً
                  stats_loop(db), refresh_loop(amz), config_loop(db),
                  stores_extra.talabat_loop(ctx2, db, store_log, stats, gate, cfg),
                  stores_extra.twob_loop(ctx2, db, store_log, stats, gate, cfg),
