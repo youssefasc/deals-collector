@@ -17,7 +17,7 @@ jobs:
           def g(u):
               time.sleep(1.2); return json.loads(urllib.request.urlopen(urllib.request.Request(u, headers=H), timeout=25).read())
           tree = g(f'{B}?screen=Supermarket&serve=now&warehouseId={W["Oct1"]}')['data']['categories']
-          shelves = [s for c in tree for s in c.get('subcategories') or []][:6]
+          shelves = [s for c in tree for s in c.get('subcategories') or []][:12]
           res = {}
           for k, wid in W.items():
               m = {}
@@ -28,10 +28,22 @@ jobs:
                           m[it['id']] = (round(sp if 0 < sp < p else p, 2), (it.get('stock') or 0) > 0)
                   except Exception as e: print(k, 'err', e)
               res[k] = m
-          base = res['Oct1']
-          for k, m in res.items():
-              common = set(base) & set(m)
-              pd = sum(1 for i in common if base[i][0] != m[i][0]); sd = sum(1 for i in common if base[i][1] != m[i][1])
-              print(f'CMP {k}: items {len(m)} common {len(common)} price_diff {pd} stock_diff {sd} instock {sum(1 for v in m.values() if v[1])}')
-          print('KEYS', sorted((g(f'{B}/{shelves[0]["id"]}?serve=now&warehouseId={W["Oct1"]}') or [{}])[0].keys()))
+          import itertools
+          ks = [k for k in W if k.startswith('Oct')]
+          names = {}
+          for s_ in shelves:
+              for it in g(f'{B}/{s_["id"]}?serve=now&warehouseId={W["Oct1"]}') or []:
+                  names[it['id']] = (it.get('name') or {}).get('ar') or (it.get('name') or {}).get('en')
+          ids = set().union(*[set(res[k]) for k in ks])
+          pat = {i: tuple(res[k].get(i, (0, False))[1] for k in ks) for i in ids}
+          useful = [i for i in ids if 0 < sum(pat[i]) < len(ks) and i in names]
+          best = None
+          for r in range(1, 6):
+              for combo in itertools.combinations(useful[:60], r):
+                  sig = [tuple(pat[i][j] for i in combo) for j in range(len(ks))]
+                  if len(set(sig)) == len(ks): best = combo; break
+              if best: break
+          print('SET', best)
+          for i in best or []:
+              print('ITEM', names.get(i), '|', ' '.join(f"{k}:{'Y' if pat[i][j] else 'N'}" for j, k in enumerate(ks)))
           PY
