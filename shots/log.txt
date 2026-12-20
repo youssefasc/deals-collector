@@ -1,0 +1,6 @@
+RESP 200 https://orood-eg.vercel.app/api/home
+RESP 200 https://orood-eg.vercel.app/api/live?checked=1
+RESP 200 https://orood-eg.vercel.app/api/live?id=breadfast%3A10900814
+RESP 200 https://orood-eg.vercel.app/api/feed?p=deals_feed%3Fselect%3Did%2Cstore%2Ctitle%2Cimage%2C
+LIVE: None
+HAS liveCheck: function
