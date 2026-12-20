@@ -52,7 +52,7 @@ def rpc(items, fn="ingest_breadfast", step=500):
                                      headers={"apikey": key, "Authorization": "Bearer " + key, "Content-Type": "application/json"})
         for t in range(3):
             try:
-                print("ingest", fn, i, urllib.request.urlopen(req, timeout=120).read().decode()[:120], flush=True); break
+                print("ingest", fn, i, urllib.request.urlopen(req, timeout=120).read().decode()[:120], flush=True); time.sleep(1.5); break
             except Exception as e:
                 print("ingest err", fn, i, e, flush=True); time.sleep(20)
 
