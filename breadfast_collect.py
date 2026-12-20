@@ -120,7 +120,11 @@ if __name__ == "__main__":
             only = None
         if not only:
             print("== no deal shelves yet", flush=True); sys.exit(0)
-    items, deal_shelves = fetch(only)
+    try:
+        items, deal_shelves = fetch(only)
+    except RuntimeError as e:
+        # بريد فاست رفض → نقف فوراً، والورك فلو هيستنى نص ساعة قبل ما يحاول تاني (من غير أي إصرار)
+        print("== refused", e, flush=True); sys.exit(3)
     if mode == "full" and items:
         json.dump(sorted(deal_shelves), open("out/deal_shelves.json", "w"))
         json.dump(items, open("out/breadfast.json", "w"), ensure_ascii=False, indent=1)
