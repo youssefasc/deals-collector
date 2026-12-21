@@ -20,8 +20,15 @@ def rpc(fn, body):
     raise SystemExit(1)
 
 
-inp = rpc("match_input", {"token": TOK})
-P = [{"id": a, "store": b, "title": c, "price": d, "list_price": e, "image": f, "url": g} for a, b, c, d, e, f, g in inp["products"]]
+inp = rpc("match_input_meta", {"token": TOK})
+rows, after = [], ""
+while True:   # على صفحات عشان مفيش طلب واحد ياخد وقت طويل على القاعدة
+    page = rpc("match_input_page", {"token": TOK, "p_after": after, "p_limit": 8000}) or []
+    rows += page
+    if len(page) < 8000:
+        break
+    after = page[-1][0]
+P = [{"id": a, "store": b, "title": c, "price": d, "list_price": e, "image": f, "url": g} for a, b, c, d, e, f, g in rows]
 A = [{"id": a, "title_en": b, "brand_en": c, "brand_ar": d, "title": e} for a, b, c, d, e in inp["aliases"]]
 dec = {tuple(sorted((a, b))): ok for a, b, ok in inp["decisions"]}
 print("products", len(P), "aliases", len(A), "decisions", len(dec), flush=True)
