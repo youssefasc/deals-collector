@@ -1,0 +1,31 @@
+name: صور التصميمات (مؤقت)
+on: {workflow_dispatch: {}}
+permissions: {contents: write}
+jobs:
+  a:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - shell: bash {0}
+        run: |
+          mkdir -p design_assets && cd design_assets
+          W="https://wsrv.nl/?trim=10&w=360&h=360&fit=contain&cbg=ffffff&output=webp&q=78&url="
+          i=0
+          for u in \
+            https://mcprod.hyperone.com.eg/media/catalog/product/cache/8d4e6327d79fd11192282459179cc69e/6/2/6221078769574d250ml.jpg \
+            https://cdn.breadfast.com/wp-content/uploads/2024/12/En_Roumy_500G1.png \
+            https://mcprod.hyperone.com.eg/media/catalog/product/cache/8d4e6327d79fd11192282459179cc69e/6/2/6224002536099.jpg \
+            https://mcprod.spinneys-egypt.com/media/catalog/product/cache/74c1057f7991b4edb2bc7bdaa94de933/3/8/388534_1.jpg \
+            https://mcprod.hyperone.com.eg/media/catalog/product/cache/8d4e6327d79fd11192282459179cc69e/6/2/6223000663639_el_matba5.jpg \
+            https://mcprod.spinneys-egypt.com/media/catalog/product/cache/74c1057f7991b4edb2bc7bdaa94de933/4/4/444604_xcp27fjqsj4yqztt.jpg \
+            https://mcprod.hyperone.com.eg/media/catalog/product/cache/8d4e6327d79fd11192282459179cc69e/6/2/6222014335532.png \
+            https://talabat.dhmedia.io/image/product-information-management/664c995f70cb7d7c40ae386e.jpg ; do
+            i=$((i+1)); curl -s -m 30 -o p$i.webp "$W$(python3 -c "import urllib.parse,sys;print(urllib.parse.quote(sys.argv[1],safe=''))" "$u")"; sleep 1
+          done
+          for d in breadfast.com talabat.com carrefouregypt.com spinneys-egypt.com minutes.noon.com hyperone.com.eg; do
+            curl -s -m 30 -o "l_$d.png" "https://www.google.com/s2/favicons?domain=$d&sz=128"; sleep 1
+          done
+          curl -s -m 30 -o l_hyper.jpg "https://wsrv.nl/?w=128&url=https%3A%2F%2Fis1-ssl.mzstatic.com%2Fimage%2Fthumb%2FPurple211%2Fv4%2F23%2F52%2F94%2F235294ce-30d5-b629-815d-ae54ec5ba526%2FAppIcon-0-0-1x_U007emarketing-0-11-0-0-85-220.png%2F512x512bb.jpg"
+          ls -la
+          cd .. && git config user.name bot && git config user.email bot@users.noreply.github.com && git add design_assets && git commit -m "صور التصميمات" && git push
