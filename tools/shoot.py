@@ -25,11 +25,13 @@ async def main():
         await go(S);await shot("n1");await go("#/deals?cat=snacks&store=spinneys");await shot("n2")
         await go("#/deals?store=noon_minutes&q="+quote("الملكة"));await shot("n3");await go("#/super");await shot("n4")
         await go("#/");await shot("n5");await pg.evaluate("document.querySelector('#smRail').scrollIntoView({block:'center'})");await shot("n6")
-        await go("#/super");await pg.evaluate("[...document.querySelectorAll('#spChips .tile')].pop().click()");await shot("f1")
-        await pg.evaluate("location.hash='#/'");await pg.wait_for_timeout(3000);res["home_after_filter"]=await pg.evaluate("({chips:!!document.querySelector('#smChips'),stores:[...new Set([...document.querySelectorAll('#smRail .store-name')].map(x=>x.innerText))]})")
-        await pg.evaluate("scrollTo(0,0)");await shot("f2");await pg.evaluate("scrollTo(0,420)");await shot("f3")
-        await go("#/deals");await pg.evaluate("scrollTo(0,900)");await shot("f4")
-        await pg.set_viewport_size({"width":1200,"height":844});await go("#/");await shot("f5")
+        N={}
+        for i,x in enumerate(["لبن جهينه","فراخ","جبنه بيضا","شيبسي","شمابو"]):
+            await pg.goto(U+"#/");await pg.wait_for_timeout(1500);await pg.fill("#topQ",x);await pg.press("#topQ","Enter");await pg.wait_for_timeout(3500);await shot(f"q{i}")
+            N[x]=await pg.evaluate("({n:document.querySelectorAll('#grid .card').length,first:[...document.querySelectorAll('#grid .card .title')].slice(0,4).map(e=>e.innerText),sort:document.querySelector('#sortSel').value})")
+        await go("#/deals?store=noon_minutes&q="+quote("لبن جهينه"));N["noon"]=await pg.evaluate("[...new Set([...document.querySelectorAll('#grid .store-name')].map(e=>e.innerText))].join()+' '+document.querySelectorAll('#grid .card').length")
+        await go("#/deals?cat=dairy&sort=cheap&q="+quote("لبن"));N["cheap"]=await pg.evaluate("[...document.querySelectorAll('#grid .price b')].slice(0,8).map(e=>e.innerText)")
+        res["newsearch"]=N
         open("shots/log.txt","w").write(json.dumps(res,ensure_ascii=False,indent=1)+"\n"+"\n".join(errs))
         await b.close()
 asyncio.run(main())

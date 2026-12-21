@@ -50,7 +50,7 @@ async function q(path){const r=await fetch(SB+path,{headers:H});if(!r.ok)throw n
 const HIDE_ST=['amazon','amazon_resale','amazon_now'];
 function liveStores(){try{return visibleStores().filter(x=>x[3]).map(x=>x[0])}catch(e){return []}}
 function noAmz(p){if(!/^(deals_feed|products)\?select=/.test(p)||/[?&]store=(eq|in)\./.test(p)||/[?&]id=eq\./.test(p))return p;const l=liveStores();return l.length?p+'&store=in.('+l.join(',')+')':p+'&store=not.in.('+HIDE_ST.join(',')+')'}
-async function cdn(path,signal){path=noAmz(path);const r=await fetch('/api/feed?p='+encodeURIComponent(path),{signal});if(!r.ok)throw new Error(r.status);return r.json()}
+async function cdn(path,signal){if(path.startsWith('search?')){const r=await fetch('/api/'+path,{signal});if(!r.ok)throw new Error(r.status);return r.json()}path=noAmz(path);const r=await fetch('/api/feed?p='+encodeURIComponent(path),{signal});if(!r.ok)throw new Error(r.status);return r.json()}
 
 /* ---------- stores ---------- */
 function allStores(){const o=SITE.stores||{};const extra=Object.keys(o).filter(k=>!STORES.some(s=>s[0]===k)).map(k=>[k,o[k].name||k,o[k].domain||'',o[k].on?1:0]);return STORES.concat(extra)}
@@ -166,20 +166,11 @@ function freshQuery(off,limit){
 }
 function buildQuery(off){
   if(st.type==='fresh'&&!st.q)return freshQuery(off);
-  if(st.q){ // البحث بيدوّر في كل المنتجات، وكل كلمة لوحدها (مش الجملة لازقة)
-    const words=st.q.replace(/[*,()%.]/g,' ').split(/\s+/).filter(w=>w.length>0).slice(0,6);
-    let q='products?select=id,store,title,image,price,list_price,prev_price,discount_pct,drop_pct,low_price,score,fake_discount,last_change&hidden=is.false&in_stock=is.true';
-    // كل كلمة بنبحث بيها بالعربي والإنجليزي (سامسونج = samsung)
-    const SYN=[['samsung','سامسونج','سامسونغ'],['apple','ابل','أبل'],['iphone','ايفون','آيفون'],['ultra','الترا','ألترا'],['pro','برو'],['max','ماكس'],['plus','بلس'],['galaxy','جالاكسي','جالكسي','غالاكسي'],['xiaomi','شاومي'],['redmi','ريدمي'],['oppo','اوبو','أوبو'],['realme','ريلمي'],['honor','هونر','اونر'],['huawei','هواوي'],['infinix','انفينكس'],['tecno','تكنو'],['vivo','فيفو'],['nokia','نوكيا'],['lenovo','لينوفو'],['hp','اتش بي'],['dell','ديل'],['asus','اسوس','أسوس'],['acer','ايسر'],['sony','سوني'],['lg','ال جي'],['laptop','لابتوب'],['tablet','تابلت'],['airpods','ايربودز'],['watch','ساعة'],['tv','شاشة','تلفزيون'],['charger','شاحن'],['cable','كابل'],['case','جراب'],['headphones','سماعة'],['playstation','بلايستيشن'],['ps5','بلايستيشن 5'],['mobile','موبايل'],['phone','موبايل','هاتف']];
-    const alts=w=>{const l=w.toLowerCase();const g=SYN.find(s=>s.includes(l));return g?g:[w]};
-    const cond=w=>{const v=alts(w);return v.length===1?'title.ilike.*'+encodeURIComponent(v[0])+'*':'or('+v.map(x=>'title.ilike.*'+encodeURIComponent(x)+'*').join(',')+')'};
-    q+='&and=('+words.map(cond).join(',')+')';
-    if(st.store)q+='&store=eq.'+st.store;else if(st.stores&&st.stores.length)q+='&store=in.('+st.stores.join(',')+')';
-    if(st.cat)q+='&category=eq.'+st.cat;
-    if(st.type==='drop')q+='&drop_pct=gt.0';else if(st.type==='disc')q+='&discount_pct=gt.0';
-    if(st.pct)q+='&discount_pct=gte.'+st.pct;
-    const so={cheap:'price.asc',exp:'price.desc',new:'last_change.desc',drop:'drop_pct.desc.nullslast'}[st.sort]||'discount_pct.desc.nullslast,last_change.desc';
-    return q+'&order='+so+'&limit='+PAGE+'&offset='+off;
+  if(st.q){ // البحث بيفهم الأسامي المختلفة لنفس الحاجة (لبن = حليب = milk) وبأسامي نفس المنتج في المتاجر التانية
+    const p=new URLSearchParams({q:st.q,sort:st.sort,limit:PAGE,offset:off});
+    const ss=st.store?[st.store]:(st.stores||[]);if(ss.length)p.set('stores',ss.join(','));
+    for(const k of ['cat','type','pct','since'])if(st[k])p.set(k,st[k]);
+    return 'search?'+p;
   }
   if(st.all&&st.store){ // كل منتجات المتجر (مش العروض بس)
     let q='products?select=id,store,title,image,price,list_price,prev_price,discount_pct,drop_pct,low_price,score,fake_discount,last_change&store=eq.'+st.store+'&hidden=is.false&in_stock=is.true';
@@ -241,7 +232,7 @@ function feed(){setNav(st.type==='drop'?'drop':'deals');document.body.classList.
   const cnt=st.store&&HOME&&HOME.counts?HOME.counts[st.store]:HOME&&HOME.total;const cntAll=st.store&&HOME&&HOME.all_counts?HOME.all_counts[st.store]:HOME&&HOME.all_total;
   app.innerHTML=`<div class="fhead"><h1>${title}</h1><p>${cntAll?fmt(cntAll)+' منتج بنتابعه · ':''}${cnt?fmt(cnt)+' منهم عليه عرض · ':''}بيتحدث لحظياً ⚡</p></div>
   <div class="bar"><div class="chips" id="typeChips"></div>
-  <div class="row2"><label class="sortl"><span>ترتيب حسب</span><select id="sortSel">${SORTS.map(([v,t])=>`<option value="${v}" ${st.sort===v?'selected':''}>${t}</option>`).join('')}</select></label>
+  <div class="row2"><label class="sortl"><span>ترتيب حسب</span><select id="sortSel">${(st.q?[['rel','الأقرب لبحثك'],...SORTS]:SORTS).map(([v,t])=>`<option value="${v}" ${st.sort===v?'selected':''}>${t}</option>`).join('')}</select></label>
   <button class="chip flt" id="fltBtn">⚙️ فلترة${activeFilters()?`<b>${activeFilters()}</b>`:''}</button></div>
   <div class="ftl">المتجر</div><div class="tgrid" id="stTiles"><button class="tile ${st.store?'':'on'}" data-v=""><i class="all">🛒</i><b>كل المتاجر</b></button>${visibleStores().filter(x=>x[3]).map(([k,n,dom])=>`<button class="tile ${st.store===k?'on':''}" data-v="${k}"><img src="${storeLogo(k,dom,64)}" alt="" width="34" height="34" loading="lazy"><b>${esc(n)}</b></button>`).join('')}</div>
   <div class="ftl">القسم</div><div class="tgrid cats ${st.cat||st.catsOpen?'open':''}" id="ctTiles">${visibleCats().map(([v,i,t])=>`<button class="tile ${st.cat===v?'on':''}" data-v="${v}"><i>${i}</i><b>${v?t:'كل الأقسام'}</b></button>`).join('')}</div><button class="more" id="ctMore">${st.cat||st.catsOpen?'أقل ▴':'كل الأقسام ▾'}</button></div>
@@ -404,7 +395,7 @@ function route(){const hsh=location.hash;
   const m=hsh.match(/^#\/p\/(.+)/);if(m)return product(decodeURIComponent(m[1]));
   if(hsh==='#stores'){if(!$('storeGrid'))home();setNav('stores');setTimeout(()=>$('stores').scrollIntoView({behavior:'smooth',block:'start'}),30);return}
   if(hsh.startsWith('#/deals')){const p=new URLSearchParams(hsh.split('?')[1]||'');
-    Object.assign(st,{stores:(p.get('stores')||'').split(',').filter(Boolean),store:p.get('store')||'',type:p.get('type')||'',cat:p.get('cat')||'',q:p.get('q')||'',pct:+p.get('pct')||0,since:+p.get('since')||0,all:false,autoAll:false,sort:p.get('sort')||SITE.default_sort||'new'});
+    Object.assign(st,{stores:(p.get('stores')||'').split(',').filter(Boolean),store:p.get('store')||'',type:p.get('type')||'',cat:p.get('cat')||'',q:p.get('q')||'',pct:+p.get('pct')||0,since:+p.get('since')||0,all:false,autoAll:false,sort:(p.get('sort')&&(p.get('q')||p.get('sort')!=='rel')?p.get('sort'):p.get('q')?'rel':SITE.default_sort||'new')});
     $('topQ').value=st.q;feed();document.title=(st.q||'العروض')+' — عروض متتفوتش';scrollTo(0,0);return}
   home()}
 addEventListener('hashchange',route);
