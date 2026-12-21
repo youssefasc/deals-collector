@@ -1,12 +1,15 @@
-name: dev dump (مؤقت)
+name: dev probe (مؤقت)
 on: {workflow_dispatch: {}}
 permissions: {contents: read}
 jobs:
   d:
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/cache/restore@v4
         with: {path: out, key: 'bf2-last-x', restore-keys: 'bf2-last-'}
-      - run: ls -la out; python3 -c "import json;d=json.load(open('out/breadfast.json'));print(len(d));json.dump([{k:x.get(k) for k in ('sku','title_en','title_ar','brand_en','brand_ar')} for x in d],open('bf_names.json','w'),ensure_ascii=False)"
-      - uses: actions/upload-artifact@v4
-        with: {name: bfnames, path: bf_names.json, retention-days: 1}
+      - env:
+          SUPABASE_URL: https://unwzvhdwxmlmknvgvrhp.supabase.co
+          SUPABASE_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVud3p2aGR3eG1sbWtudmd2cmhwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTUwMjQ5MzUsImV4cCI6MjExMDYwMDkzNX0.g_500nSaAP5lF6N69ofsvozust1BpzbBU7kZXtooAyM
+          INGEST_TOKEN: ${{ secrets.INGEST_TOKEN }}
+        run: python3 tools/devprobe.py
