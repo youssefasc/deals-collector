@@ -1,0 +1,26 @@
+name: تجربة أمازون من GitHub (مؤقت — قراءة بس)
+on: {workflow_dispatch: {}}
+permissions: {contents: read}
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - shell: bash {0}
+        run: |
+          python3 - <<'PY'
+          import urllib.request, time, re
+          UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36'
+          DEAL = 'p_n_deal_type%3A26901036031'
+          for i, part in enumerate([f'rh=n%3A21832868031%2C{DEAL}&fs=true', f'i=grocery&rh={DEAL}', f'rh=n%3A18018103031%2C{DEAL}']):
+              if i: time.sleep(3)
+              u = f'https://www.amazon.eg/s?{part}&language=ar_AE&page=1'
+              try:
+                  r = urllib.request.urlopen(urllib.request.Request(u, headers={'User-Agent': UA, 'Accept-Language': 'ar-EG,ar;q=0.9,en;q=0.8', 'Accept': 'text/html,*/*;q=0.8'}), timeout=20)
+                  h = r.read().decode('utf-8', 'ignore'); s = r.status
+              except urllib.error.HTTPError as e:
+                  h = e.read().decode('utf-8', 'ignore'); s = e.code
+              except Exception as e:
+                  print('ERR', e); continue
+              print('PAGE', i, 'status', s, 'bytes', len(h), 'results', h.count('data-component-type="s-search-result"'), 'captcha', bool(re.search('captcha', h[:5000], re.I)))
+          PY
