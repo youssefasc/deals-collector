@@ -295,7 +295,9 @@ async function cmpBox(p){let g=[];try{g=await (await fetch('/api/cmp?id='+encode
   pe.after(d);
   // لو صورة المنتج في متجره ضعيفة (صغيرة/مش واضحة)، بنعرض صورة نفس المنتج من متجر تاني صورته أوضح
   const im=document.querySelector('.pp .pimg img'),alt=g.filter(x=>x.id!==p.id&&x.image).sort((a,b)=>['hyperone','talabat','spinneys','carrefour','breadfast'].indexOf(a.store)-['hyperone','talabat','spinneys','carrefour','breadfast'].indexOf(b.store));
-  const fix=()=>{if(im&&im.naturalWidth&&im.naturalWidth<360&&alt.length){const t=new Image();t.onload=()=>{if(t.naturalWidth>im.naturalWidth)im.src=t.src};t.src=alt[0].image}};
+  // صور هايبر وان صور منتج نضيفة (خلفية بيضا والمنتج كامل) — بنفضّلها لو متاحة
+  const ho=p.store!=='hyperone'&&alt.find(x=>x.store==='hyperone');
+  const fix=()=>{if(!im||!alt.length)return;if(ho||(im.naturalWidth&&im.naturalWidth<360)){const t=new Image();t.onload=()=>{if(ho||t.naturalWidth>im.naturalWidth)im.src=t.src};t.src=(ho||alt[0]).image}};
   if(im){if(im.complete)fix();else im.addEventListener('load',fix,{once:true})}}
 
 /* ---------- misc ---------- */
