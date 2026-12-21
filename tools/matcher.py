@@ -201,7 +201,7 @@ MANUAL_TR = {
     "chocolate": "شيكولاته", "vanilla": "فانيليا", "banana": "موز", "caramel": "كراميل", "full": "كامل", "skimmed": "خالي", "skim": "خالي",
     "cream": "كريمه", "white": "ابيض", "brown": "بني", "basmati": "بسمتي", "egyptian": "مصري", "penne": "قلم", "spaghetti": "اسباجتي",
     "vermicelli": "شعريه", "macaroni": "مكرونه", "lactose": "لاكتوز", "free": "خالي", "light": "لايت", "lite": "لايت", "low": "قليل",
-    "fat": "الدسم", "rayeb": "رايب", "labneh": "لبنه", "feta": "فيتا", "cheddar": "شيدر", "mozzarella": "موتزاريلا", "roumy": "رومي",
+    "fat": "دسم", "rayeb": "رايب", "labneh": "لبنه", "feta": "فيتا", "cheddar": "شيدر", "mozzarella": "موتزاريلا", "roumy": "رومي",
     "romy": "رومي", "istanbouli": "اسطنبولي", "spread": "قابله", "slices": "شرائح", "olive": "زيتون", "olives": "زيتون", "green": "اخضر",
     "black": "اسود", "mayonnaise": "مايونيز", "ketchup": "كاتشب", "tomato": "طماطم", "paste": "صلصه", "sauce": "صوص", "cubes": "مكعبات",
     "powder": "بودره", "instant": "سريع", "classic": "كلاسيك", "original": "اصلي", "natural": "طبيعي", "plain": "ساده",
@@ -285,8 +285,6 @@ def crit(ws):
             if v and re.search(r"(^| )" + re.escape(k) + r"( |$)", j):
                 s.add(g + ":" + v)
     s |= {"f:" + w for w in ws if w in FLAVORS}
-    if "light" in s and "fat:light" in s:
-        pass
     return frozenset(s)
 
 
@@ -309,10 +307,26 @@ def prep(products, D):
         ws = toks(strip_size(rest))
         ws = [D.tr.get(w, w) for w in ws]
         ws = [SYN.get(w, w) for w in ws]
+        cr = crit(ws)
+        if any(c.startswith("fat:") for c in cr):
+            # «كامل الدسم» = «Full Cream»: نسبة الدسم بتتقارن في crit، فالكلمات دي مش لازم تتطابق حرفيا
+            ws = [w for w in ws if w not in ("دسم", "كريمه", "نسبه")]
         if not ws:
             continue
-        out.append({**p, "brand": bid, "size": sz, "ws": ws, "crit": crit(ws)})
+        out.append({**p, "brand": bid, "size": sz, "ws": ws, "crit": cr})
     return out
+
+
+EAN_IMG = re.compile(r"(?:EGY_|(?<![0-9]))(62[0-9]{11})(?![0-9])")
+
+
+def ean_of(p):
+    """باركود المنتج: هايبر وان رقم المنتج نفسه باركود، وطلبات وغيرها أحيانا اسم الصورة بيكون الباركود."""
+    pid = p["id"].split(":", 1)[1]
+    if p["store"] == "hyperone" and re.fullmatch(r"[0-9]{12,14}", pid):
+        return pid.lstrip("0")
+    m = EAN_IMG.search(p.get("image") or "")
+    return m.group(1) if m else None
 
 
 def match(products, D, decisions=None):
@@ -384,7 +398,7 @@ def match(products, D, decisions=None):
                     edges.append((s, pid, q["id"]))
                 elif s >= REVIEW:
                     review.append((round(s, 3), pid, q["id"]))
-    price = {p["id"]: float(p.get("price") or 0) for p in P}
+    price = {p["id"]: regular(p) for p in P}
     ok_edges = []
     for s_, a, b in edges:
         lo, hi = sorted((price[a], price[b]))
@@ -392,8 +406,31 @@ def match(products, D, decisions=None):
             ok_edges.append((s_, a, b))
         else:
             review.append((round(s_, 3), a, b))   # فرق سعر كبير = غالبا حجم/نوع مختلف → مراجعة
-    groups = union(ok_edges, {p["id"]: p["store"] for p in P}, price)
+    # باركود: نفس الباركود + نفس الحجم (لو الاتنين مكتوب حجمهم) = نفس المنتج
+    byean = collections.defaultdict(list)
+    for p in products:
+        e = ean_of(p)
+        if e:
+            byean[e].append(p)
+    for e, ps in byean.items():
+        for i, a in enumerate(ps):
+            for b in ps[i + 1:]:
+                if a["store"] == b["store"] or decisions.get(tuple(sorted((a["id"], b["id"])))) is False:
+                    continue
+                sa, sb = size_of(norm(a["title"])), size_of(norm(b["title"]))
+                if sa and sb and sa[:3] != sb[:3]:
+                    continue
+                ok_edges.append((2.0, a["id"], b["id"]))
+    store_of = {p["id"]: p["store"] for p in products}
+    base = {p["id"]: regular(p) for p in products}
+    groups = union(ok_edges, store_of, base)
     return groups, review, P
+
+
+def regular(p):
+    """السعر العادي (قبل الخصم لو فيه خصم): حارس السعر بيقارن ده، عشان العروض اللقطة متتشالش."""
+    pr, lp = float(p.get("price") or 0), float(p.get("list_price") or 0)
+    return lp if lp > pr else pr
 
 
 MAX_RATIO = 1.6

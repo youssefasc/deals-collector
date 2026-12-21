@@ -152,7 +152,9 @@ def _nuxt_items(h):
 
 def spinneys():
     st = rpc("collector_get_state", {"token": TOKEN, "k": "spinneys_cursor"}) or {}
-    pos = int((st or {}).get("pos", 0)) if isinstance(st, dict) else 0
+    st = st if isinstance(st, dict) else {}
+    pos = int(st.get("pos", 0))
+    start = float(st.get("start") or 0) or time.time()
     sm = get("https://mcprod.spinneys-egypt.com/media/ar-sitemap.xml")
     if not sm:
         return 0
@@ -160,6 +162,8 @@ def spinneys():
     log("spinneys urls", len(urls), "from", pos)
     if pos >= len(urls):
         pos = 0
+    if pos == 0:
+        start = time.time()
     n = 0
     for i in range(pos, min(len(urls), pos + SPIN_BATCH)):
         if left() < 90:
@@ -191,7 +195,9 @@ def spinneys():
               "category": classify(it.get("name")), "src_category": "deals" if lst else "all",
               "in_stock": bool(it.get("inStock")) or it.get("stock_status") == "IN_STOCK" or (isinstance(it.get("stock"), (int, float)) and it.get("stock") > 0)})
         n += 1
-    rpc("collector_set_state", {"token": TOKEN, "k": "spinneys_cursor", "v": {"pos": pos, "total": len(urls)}})
+    if pos >= len(urls):
+        push(None, force=True); mark("spinneys", start)
+    rpc("collector_set_state", {"token": TOKEN, "k": "spinneys_cursor", "v": {"pos": pos, "total": len(urls), "start": start}})
     log("spinneys done", n, "pos", pos)
     return n
 
@@ -230,6 +236,8 @@ def hyperone():
                   "in_stock": it.get("stock_status") == "IN_STOCK"})
             n += 1
     log("hyperone done", n, "pages", page - 1, "/", pages)
+    if page > pages and n:
+        push(None, force=True); mark("hyperone", T0)
     return n
 
 
@@ -285,9 +293,22 @@ def _tal_items(h):
 
 def talabat():
     known = _tal_known()
-    # العروض الأول: المنتجات اللي عليها خصم بتتحدث قبل غيرها في كل لفة
-    known.sort(key=lambda r: 0 if (r.get("list_price") or 0) > (r.get("price") or 0) else 1)
-    queue = [r["url"] for r in known if r.get("url")]
+    st = rpc("collector_get_state", {"token": TOKEN, "k": "talabat_cursor"}) or {}
+    st = st if isinstance(st, dict) else {}
+    pos, dpos = int(st.get("pos", 0)), int(st.get("dpos", 0))
+    start = float(st.get("start") or 0) or time.time()
+    # كل المنتجات بترتيب ثابت وبنكمّل من مكان ما وقفنا (عشان كله يتراجع ونعرف إمتى اللفة الكاملة خلصت)،
+    # وقبلها حتة من العروض في كل تشغيل (بالدور) عشان العروض تتحدث أسرع
+    allu = [r["url"] for r in sorted(known, key=lambda r: str(r["pid"])) if r.get("url")]
+    deals = [r["url"] for r in sorted(known, key=lambda r: str(r["pid"])) if r.get("url") and (r.get("list_price") or 0) > (r.get("price") or 0)]
+    if pos >= len(allu):
+        pos = 0
+    if pos == 0:
+        start = time.time()
+    if dpos >= len(deals):
+        dpos = 0
+    dslice = (deals[dpos:] + deals[:dpos])[:150]
+    queue = dslice + allu[pos:]
     if len(queue) < 50:   # بداية نظيفة: نبدأ من صفحات منتجات عامة، و«منتجات مشابهة» في كل صفحة بتوصلنا لباقي المحل
         queue += [TAL + x for x in ("dolphin-tuna-one-piece-spicy-easy-open-200g/s/926967", "rehana-clove-40-gm/s/912635", "x/s/942088")]
     have = {str(r["pid"]) for r in known}
@@ -320,6 +341,12 @@ def talabat():
                 have.add(sku)
                 queue.append(f"{TAL}{slug}/s/{sku}")
     log("talabat pages", done, "items", n, "new total", len(have))
+    if allu:
+        pos += max(0, min(done - len(dslice), len(allu) - pos))
+        if pos >= len(allu):
+            push(None, force=True); mark("talabat", start)
+        rpc("collector_set_state", {"token": TOKEN, "k": "talabat_cursor",
+                                    "v": {"pos": pos, "total": len(allu), "start": start, "dpos": dpos + len(dslice)}})
     return n
 
 
@@ -332,9 +359,11 @@ def noon_minutes():
     h = get(NM + "/categories/")
     cats = sorted(set(re.findall(r'href="/egypt-ar/category/([A-Za-z0-9_]+)/', h or "")))
     log("noon_minutes cats", len(cats))
-    n = 0
+    n, full = 0, bool(cats)
     for cat in cats:
         page, pages = 1, 1
+        if left() <= 60:
+            full = False
         while page <= pages and left() > 60:
             h = get(f"{NM}/category/{cat}/" + (f"?page={page}" if page > 1 else ""))
             if not h:
@@ -378,8 +407,18 @@ def noon_minutes():
             if not got:
                 break
             page += 1
+        if page <= pages and left() <= 60:
+            full = False
+    if full and n:
+        push(None, force=True); mark("noon_minutes", T0)
     return n
 
+
+
+def mark(store, at):
+    """كل منتجات المتجر اتراجعت من الوقت ده (بداية اللفة الكاملة) — بيظهر في الموقع كـ«اتحدّث من …»."""
+    rpc("mark_checked", {"token": TOKEN, "p_store": store, "p_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(at))})
+    log(store, "لفة كاملة خلصت — اتسجل وقت التحديث")
 
 
 def stopped(store):

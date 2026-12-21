@@ -21,7 +21,7 @@ def rpc(fn, body):
 
 
 inp = rpc("match_input", {"token": TOK})
-P = [{"id": a, "store": b, "title": c, "price": d} for a, b, c, d in inp["products"]]
+P = [{"id": a, "store": b, "title": c, "price": d, "list_price": e, "image": f} for a, b, c, d, e, f in inp["products"]]
 A = [{"id": a, "title_en": b, "brand_en": c, "brand_ar": d, "title": e} for a, b, c, d, e in inp["aliases"]]
 dec = {tuple(sorted((a, b))): ok for a, b, ok in inp["decisions"]}
 print("products", len(P), "aliases", len(A), "decisions", len(dec), flush=True)
