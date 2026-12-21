@@ -346,6 +346,16 @@ def match(products, D, decisions=None):
     N = len(P) or 1
     idf = lambda w: math.log(N / (1 + df[w])) + 1
 
+    def conflict(a, b):
+        """الطرفين فيهم كلمات معروفة المعنى مش موجودة في التاني، أو نكهة/نوع مختلف."""
+        if a["crit"] and b["crit"] and not crit_ok(a["crit"], b["crit"]):
+            return True
+        A, B = set(a["ws"]), set(b["ws"])
+        xA = {w for w in A if not any(same_word(w, x) for x in B)} - GENERIC
+        xB = {w for w in B if not any(same_word(w, x) for x in A)} - GENERIC
+        ar = lambda ws: any(re.search("[\u0621-\u064a]", w) for w in ws)
+        return ar(xA) and ar(xB)
+
     def sim(a, b):
         """1 = كل الكلمات المهمة متطابقة. 0.5 = طرف واحد فيه كلمة زيادة (للمراجعة). 0 = الطرفين فيهم كلمات مختلفة."""
         A, B = set(a["ws"]), set(b["ws"])
@@ -430,6 +440,9 @@ def match(products, D, decisions=None):
                 sa, sb = size_of(norm(a["title"])), size_of(norm(b["title"]))
                 if sa and sb and sa[:3] != sb[:3]:
                     continue
+                A, B = prepped.get(a["id"]), prepped.get(b["id"])
+                if A and B and conflict(A, B):
+                    continue   # حتى الباركود القوي: لو الاسمين بيقولوا حاجتين مختلفين (Sweet Chili ≠ ريليش) → لا
                 if not (sa_ and sb_):
                     # باركود ضعيف: لازم كمان الاسمين مايتعارضوش (نفس النوع/النكهة/الريحة)
                     A, B = prepped.get(a["id"]), prepped.get(b["id"])
