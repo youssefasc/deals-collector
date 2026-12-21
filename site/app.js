@@ -290,7 +290,7 @@ async function cmpBox(p){let g=[];try{g=await (await fetch('/api/cmp?id='+encode
   g=g.filter(x=>x.in_stock&&+x.price>0);if(g.length<2||!g.some(x=>x.store!==p.store))return;
   g.sort((a,b)=>a.price-b.price);const mn=+g[0].price;
   const d=document.createElement('div');d.className='cmpbox';
-  d.innerHTML=`<div class="cmph">نفس المنتج في ${g.length} متاجر</div>`+g.map(x=>`<a class="cmpr${x.id===p.id?' me':''}" href="#/p/${encodeURIComponent(x.id)}">${storeTag(x.store)}<b>${fmt(+x.price)} <small>ج</small></b>${+x.price<=mn+0.009?'<span class="cmpbest">الأرخص</span>':`<span class="cmpdiff">+${fmt(x.price-mn)} ج</span>`}<em>${x.id===p.id?'إنت هنا':'اتحدّث '+ago(x.last_seen)}</em></a>`).join('')+
+  d.innerHTML=`<div class="cmph">نفس المنتج في ${g.length} متاجر</div>`+g.map(x=>`<a class="cmpr${x.id===p.id?' me':''}" href="#/p/${encodeURIComponent(x.id)}">${storeTag(x.store)}<b>${fmt(+x.price)} <small>ج</small></b>${+x.price<=mn+0.009?'<span class="cmpbest">الأرخص</span>':`<span class="cmpdiff">+${fmt(x.price-mn)} ج</span>`}<em>${x.id===p.id?'إنت هنا':'اتحدّث '+ago(CHECKED[x.store]&&new Date(CHECKED[x.store])>new Date(x.last_seen)?CHECKED[x.store]:x.last_seen)}</em></a>`).join('')+
     (g.some(x=>x.store==='talabat')?'<div class="cmpn">أسعار طلبات ممكن تختلف شوية حسب منطقتك</div>':'');
   pe.after(d)}
 
