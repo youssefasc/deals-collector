@@ -298,3 +298,16 @@ body.is-home .top-in{padding-bottom:58px}
 .card .save,.card .hotbar{display:none}
 .price s{color:#a9b2c0}
 body.is-home .top{position:relative}
+/* مقارنة الأسعار */
+.cmpl{font-size:12px;font-weight:700;color:#0f7a3d;margin-top:3px;line-height:1.4}
+.cmpl:empty{display:none}
+.cmpbox{margin:10px 0 4px;border:1px solid #eceef2;border-radius:14px;overflow:hidden;background:#fff}
+.cmph{font-size:13px;font-weight:800;padding:9px 12px;background:#fafbfc;border-bottom:1px solid #eceef2}
+.cmpr{display:flex;align-items:center;gap:8px;padding:9px 12px;border-top:1px solid #f2f3f5;color:inherit;text-decoration:none}
+.cmpr:first-of-type{border-top:0}
+.cmpr b{margin-inline-start:auto;font-size:15px}
+.cmpr em{font-style:normal;font-size:11px;color:#8a909c;min-width:72px;text-align:left}
+.cmpr.me{background:#fff7f2}
+.cmpbest{font-size:11px;font-weight:800;color:#fff;background:#0f9d58;border-radius:20px;padding:2px 8px}
+.cmpdiff{font-size:11px;font-weight:700;color:#b42318}
+.cmpn{font-size:11px;color:#8a909c;padding:7px 12px;background:#fafbfc;border-top:1px solid #f2f3f5}

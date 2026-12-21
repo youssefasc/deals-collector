@@ -10,6 +10,14 @@ const PCTS=[[0,'أي خصم'],[20,'+20%'],[40,'+40%'],[60,'+60%'],[80,'+80%']];
 const PAGE=30;
 let BOT_URL='https://t.me/AmazonEGOffersBot';
 let SITE={},HOME=null,CHECKED={};
+// مقارنة الأسعار — لسه في التجربة: بتظهر بس للي فاتح الموقع بـ ?cmp=1 (ويقفلها بـ ?cmp=0)
+const CMPON=(()=>{const h=location.href;if(/[?&#]cmp=1/.test(h))localStorage.setItem('cmp_preview','1');if(/[?&#]cmp=0/.test(h))localStorage.removeItem('cmp_preview');return localStorage.getItem('cmp_preview')==='1'})();
+let CMP=(CMPON&&ls_get('cmp_v1'))||{};
+function ls_get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}}
+function cmpLine(p){const e=CMP[p.id];if(!e)return '';const [n,mn,mst]=e;
+  return (+p.price)<=(+mn)+0.009?`🏷️ أرخص سعر بين ${n} متاجر`:`💡 أرخص في ${esc(storeName(mst))} بـ ${fmt(mn)} ج`}
+async function loadCmp(){if(!CMPON)return;try{const [r]=await (await fetch('/api/cmp')).json();CMP=(r&&r.v)||{};localStorage.setItem('cmp_v1',JSON.stringify(CMP));
+  document.querySelectorAll('.cmpl').forEach(d=>{const p=SEEN.get(d.dataset.i);d.innerHTML=p?cmpLine(p):''})}catch(e){}}
 async function loadChecked(){try{const r=await (await fetch('/api/live?checked=1')).json();CHECKED={};(r||[]).forEach(x=>CHECKED[x.store]=x.at)}catch(e){}}
 loadChecked();setInterval(loadChecked,60000);
 const STORES=[['carrefour','كارفور','carrefouregypt.com',1],['talabat','طلبات مارت','talabat.com',1],['noon_minutes','نون مينتس','noon.com',1],['spinneys','سبينيس','spinneys-egypt.com',1],['hyperone','هايبر وان','hyperone.com.eg',1],['breadfast','بريد فاست','breadfast.com',1]];
@@ -53,6 +61,7 @@ function card(p,live){
   <div class="body"><div class="ctop">${storeTag(p.store)}</div><div class="title">${esc(p.title)}</div>
   <div class="price"><b>${fmt(pr)} <small>ج.م</small></b>${was?`<s>${fmt(was)}</s>`:''}</div>
   ${was&&was-pr>=1?`<div class="save">وفّر ${fmt(was-pr)} ج</div>`:''}
+  ${CMPON?`<div class="cmpl" data-i="${esc(p.id)}">${cmpLine(p)}</div>`:''}
   ${CHECKED[p.store]?`<div class="chk">✓ السعر متأكد منه ${ago(CHECKED[p.store])}</div>`:''}
   <div class="hotbar" title="قوة اللقطة ${sc}"><i style="width:${Math.max(4,sc)}%"></i></div>
   <div class="cfoot"><span title="آخر مرة السعر اتغير — الجامع بيتابع المنتج باستمرار">${Date.now()-new Date(p.last_change)<36e5?'🔥 السعر اتغير '+ago(p.last_change):'✅ نفس السعر من '+ago(p.last_change).replace(/^من /,'')}</span></div></div></a>`;
@@ -270,9 +279,20 @@ async function product(id){
   {const row=SEEN.get(id)||{id:p.id,store:p.store,title:p.title,image:p.image,price:p.price,list_price:p.list_price,discount_pct:p.discount_pct,drop_pct:p.drop_pct,score:p.score,last_change:p.last_change};const rv=(ls.get('rv')||[]).filter(x=>x.id!==id);rv.unshift(row);ls.set('rv',rv.slice(0,15))}
   const bb=$('buyBtn');if(bb)bb.onclick=e=>{e.preventDefault();if(bb.dataset.ready!=='1')return;const w=window.open(bb.href,'_blank');if(w){try{w.opener=null}catch(_){}}else location.href=bb.href};
   if(p.store==='breadfast')liveCheck(p);
+  if(CMPON)cmpBox(p);
   $('share').onclick=()=>{const u=location.href;navigator.share?navigator.share({title:p.title,url:u}).catch(()=>{}):navigator.clipboard.writeText(u).then(()=>toast('اتنسخ اللينك ✅'))};
   if(p.category)cdn(`deals_feed?select=id,store,title,image,price,list_price,prev_price,discount_pct,drop_pct,low_price,score,fake_discount,last_change&category=eq.${p.category}&discount_pct=gte.15&order=score.desc.nullslast&limit=12`).then(r=>{r=r.filter(x=>x.id!==p.id);if(r.length&&$('simRail')){$('simSec').hidden=false;$('simRail').innerHTML=r.map(x=>card(x)).join('')}}).catch(()=>{});
 }
+
+/* ---------- مقارنة الأسعار في صفحة المنتج ---------- */
+async function cmpBox(p){let g=[];try{g=await (await fetch('/api/cmp?id='+encodeURIComponent(p.id))).json()}catch(e){}
+  const pe=document.querySelector('.pp .price');if(!pe||!Array.isArray(g))return;
+  g=g.filter(x=>x.in_stock&&+x.price>0);if(g.length<2||!g.some(x=>x.store!==p.store))return;
+  g.sort((a,b)=>a.price-b.price);const mn=+g[0].price;
+  const d=document.createElement('div');d.className='cmpbox';
+  d.innerHTML=`<div class="cmph">نفس المنتج في ${g.length} متاجر</div>`+g.map(x=>`<a class="cmpr${x.id===p.id?' me':''}" href="#/p/${encodeURIComponent(x.id)}">${storeTag(x.store)}<b>${fmt(+x.price)} <small>ج</small></b>${+x.price<=mn+0.009?'<span class="cmpbest">الأرخص</span>':`<span class="cmpdiff">+${fmt(x.price-mn)} ج</span>`}<em>${x.id===p.id?'إنت هنا':'اتحدّث '+ago(x.last_seen)}</em></a>`).join('')+
+    (g.some(x=>x.store==='talabat')?'<div class="cmpn">أسعار طلبات ممكن تختلف شوية حسب منطقتك</div>':'');
+  pe.after(d)}
 
 /* ---------- misc ---------- */
 // التأكد من السعر لحظة فتح المنتج (بريد فاست): لو اتغير بنوريك السعر الجديد على طول
@@ -339,6 +359,6 @@ clock();setInterval(clock,1000);
 (async()=>{const c=ls.get('home_v2');if(c&&c.config){Object.assign(SITE,c.config);HOME=c}
   applySite();
   if(!c){try{await Promise.race([getHome(),new Promise((_,rj)=>setTimeout(rj,3000))])}catch(e){}}
-  applySite();route();
+  applySite();route();loadCmp();
   if(c)getHome().then(()=>applySite()).catch(()=>{});
 })();

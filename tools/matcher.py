@@ -260,7 +260,7 @@ def same_word(a, b):
     return False
 
 
-GENERIC = set("""فاخر فاخره ممتاز ممتازه سهل سهله الفتح فتح مجانا مجاني مجانًا بلاستيك زجاج عبوه لبن مكرونه premium easy open plastic glass
+GENERIC = set("""فاخر فاخره سهل سهله الفتح فتح مجانا مجاني مجانًا بلاستيك زجاج عبوه لبن مكرونه premium easy open plastic glass
 bottle jar can tin flavored flavor نكهه بطعم طعم طازج fresh egypt egyptian مصر original اصلي classic كلاسيك""".split())
 
 
