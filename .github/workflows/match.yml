@@ -2,7 +2,7 @@ name: مقارنة الأسعار (مطابقة المنتجات بين المت
 on:
   schedule:
     - cron: '41 2 * * *'
-  workflow_dispatch: {}
+  workflow_dispatch: {inputs: {only: {default: all, type: choice, options: [all, search]}}}
 concurrency: {group: match, cancel-in-progress: false}
 permissions: {contents: read}
 jobs:
@@ -11,8 +11,15 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - env:
+      - if: inputs.only != 'search'
+        env:
           SUPABASE_URL: https://unwzvhdwxmlmknvgvrhp.supabase.co
           SUPABASE_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVud3p2aGR3eG1sbWtudmd2cmhwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTUwMjQ5MzUsImV4cCI6MjExMDYwMDkzNX0.g_500nSaAP5lF6N69ofsvozust1BpzbBU7kZXtooAyM
           INGEST_TOKEN: ${{ secrets.INGEST_TOKEN }}
         run: python3 tools/match_job.py
+      - if: always()
+        env:
+          SUPABASE_URL: https://unwzvhdwxmlmknvgvrhp.supabase.co
+          SUPABASE_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVud3p2aGR3eG1sbWtudmd2cmhwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTUwMjQ5MzUsImV4cCI6MjExMDYwMDkzNX0.g_500nSaAP5lF6N69ofsvozust1BpzbBU7kZXtooAyM
+          INGEST_TOKEN: ${{ secrets.INGEST_TOKEN }}
+        run: python3 tools/search_job.py
