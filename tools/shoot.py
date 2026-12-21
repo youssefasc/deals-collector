@@ -2,7 +2,7 @@ import asyncio, json
 from urllib.parse import quote
 from playwright.async_api import async_playwright
 U = "https://orood-eg.vercel.app/"
-JS = """()=>{const c=[...document.querySelectorAll('#grid .card, .rail .card')];const g=[...document.querySelectorAll('#grid .card')].map(x=>x.getAttribute('href'));
+JS = """()=>{const c=[...document.querySelectorAll('a.card')];const g=[...(document.querySelector('#grid')?document.querySelectorAll('#grid .card'):document.querySelectorAll('.grid .card'))].map(x=>x.getAttribute('href'));
 return {cards:c.length,grid:g.length,dup:g.length-new Set(g).size,cheaper_elsewhere:c.filter(x=>/أرخص في/.test(x.innerText)).length,sample:c.filter(x=>/أرخص في/.test(x.innerText)).slice(0,4).map(x=>x.innerText.replace(/\\n/g,' ').slice(0,110)),sent:(document.querySelector('#sent')||{}).textContent}}"""
 async def main():
     async with async_playwright() as p:
@@ -14,8 +14,9 @@ async def main():
             for _ in range(3):
                 await pg.evaluate("scrollTo(0,document.body.scrollHeight)");await pg.wait_for_timeout(1500)
             res[k]=await pg.evaluate(JS)
-            if k in("search","super"):
-                await pg.evaluate("document.querySelector('#grid').scrollIntoView()");await pg.wait_for_timeout(1500);await pg.screenshot(path=f"shots/{k}.jpg",type="jpeg",quality=60)
+            if k in("search","super","home","deals"):
+                await pg.evaluate("scrollTo(0,0)");await pg.wait_for_timeout(500);await pg.screenshot(path=f"shots/{k}_top.jpg",type="jpeg",quality=60)
+                await pg.evaluate("scrollTo(0,750)");await pg.wait_for_timeout(1500);await pg.screenshot(path=f"shots/{k}.jpg",type="jpeg",quality=60)
         open("shots/log.txt","w").write(json.dumps(res,ensure_ascii=False,indent=1)+"\n"+"\n".join(errs))
         await b.close()
 asyncio.run(main())
