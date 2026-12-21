@@ -13,8 +13,19 @@ let SITE={},HOME=null,CHECKED={};
 const CMPON=true;   // مقارنة الأسعار شغالة للكل
 let CMP=(CMPON&&ls_get('cmp_v1'))||{};
 function ls_get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}}
-function cmpLine(p){const e=CMP[p.id];if(!e)return '';const [n,mn,mst]=e;
+// باقي المتاجر بأسعارها على الكارت. الأسعار بتيجي أول ما الكارت يقرب من الشاشة، ولحد ما تيجي بيبان السطر المختصر
+const GRP=new Map();   // id -> {t,rows}
+function cmpLine(p){const e=CMP[p.id];if(!e)return '';const [n,mn,mst]=e,g=GRP.get(p.id);
+  if(g&&g.rows){const vis=visibleStores().filter(x=>x[3]),o=g.rows.filter(x=>x.store!==p.store&&vis.some(a=>a[0]===x.store));
+    if(o.length)return `<div class="oth">${o.map(x=>{const s=vis.find(a=>a[0]===x.store);return `<span class="${+x.price<+p.price-0.009?'lo':''}"><img src="${storeLogo(s[0],s[2],64)}" alt="${esc(s[1])}" title="${esc(s[1])}" width="18" height="18" loading="lazy">${fmt(x.price)} ج</span>`}).join('')}</div>`}
   return (+p.price)<=(+mn)+0.009||mst===p.store?`🏷️ أرخص سعر بين ${n==2?'متجرين':n+' متاجر'}`:`💡 أرخص في ${esc(storeName(mst))} بـ ${fmt(mn)} ج`}
+const cmpIO=new IntersectionObserver(es=>es.forEach(async x=>{if(!x.isIntersecting)return;const d=x.target,id=d.dataset.i;cmpIO.unobserve(d);const g=GRP.get(id);
+  if(!g||Date.now()-g.t>3e5){const job=(g&&g.job)||fetch('/api/cmp?id='+encodeURIComponent(id)).then(r=>r.ok?r.json():null).catch(()=>null);GRP.set(id,{t:Date.now(),rows:g&&g.rows,job});
+    const v=await job;if(Array.isArray(v))GRP.set(id,{t:Date.now(),rows:v.filter(y=>y.in_stock&&+y.price>0&&Date.now()-new Date(y.last_seen)<6*864e5)})}
+  else if(g.job)await g.job;
+  const p=SEEN.get(id);if(p)d.innerHTML=cmpLine(p)}),{rootMargin:'500px'});
+let cmpT=0;function cmpScan(){cmpT=0;document.querySelectorAll('.cmpl[data-i]:not([data-w])').forEach(d=>{if(CMP[d.dataset.i]){d.dataset.w=1;cmpIO.observe(d)}})}
+new MutationObserver(()=>{if(!cmpT)cmpT=setTimeout(cmpScan,60)}).observe(document.getElementById('app'),{childList:true,subtree:true});
 // الأرخص هو الأساسي: لو نفس المنتج أرخص في متجر تاني بنعرض الأرخص مكانه، ومن غير تكرار في نفس القايمة.
 // ok = شرط القايمة (مثلا «نزل سعره»): لو الأرخص مش محققه مابنعرضش المنتج هناك بدل ما نقول معلومة غلط
 function cheapTop(rows,ok,shown){shown=shown||new Set();const out=[];for(const p of rows||[]){const b=p.best||p;if(p.best&&ok&&!ok(b))continue;if(shown.has(b.id))continue;shown.add(b.id);out.push(b)}return out}
@@ -55,7 +66,7 @@ function visibleCats(){const h=SITE.hidden_cats||[];return CATS.filter(c=>!h.inc
 const SZ_U={'كجم':['كجم'],'كيلوجرام':['كجم'],'كيلو جرام':['كجم'],'كيلو':['كجم'],'ك':['كجم'],'kilo':['كجم'],'kg':['كجم'],'kgs':['كجم'],'k':['كجم'],'جم':['جم'],'جرام':['جم'],'جرامات':['جم'],'غرام':['جم'],'غ':['جم'],'ج':['جم'],'g':['جم'],'gm':['جم'],'gms':['جم'],'gr':['جم'],'gram':['جم'],'grams':['جم'],'مل':['مل'],'ملي':['مل'],'مللي':['مل'],'ملل':['مل'],'ml':['مل'],'لتر':['لتر'],'ل':['لتر'],'l':['لتر'],'lt':['لتر'],'ltr':['لتر'],'liter':['لتر'],'litre':['لتر'],'liters':['لتر']};
 const SZ_RE=new RegExp('(^|[^\\d.,/\\\\+a-z\\u0621-\\u064a])(\\d+(?:[.,]\\d+)?)\\s*-?\\s*('+Object.keys(SZ_U).sort((a,b)=>b.length-a.length).join('|')+')(?![\\da-z\\u0621-\\u064a])','g');
 const SZ_ONE='(?:جم|جرام|مللي|ملي|مل|لتر|كجم|كيلو|gm|g|ml|l|kg)';
-function sizeOf(t){t=String(t||'').toLowerCase().replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[\u200e\u200f\u0640]/g,'');
+function sizeOf(t){t=String(t||'').toLowerCase().replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/٫/g,'.').replace(/[\u200e\u200f\u0640]/g,'');
   const all=[...t.matchAll(SZ_RE)].map(m=>[+m[2].replace(',','.'),SZ_U[m[3]][0]]).filter(x=>x[0]>0&&x[0]<10000);if(!all.length)return null;
   const base=([q,u])=>u==='كجم'||u==='لتر'?[q*1000,u==='كجم'?'جم':'مل']:[q,u];
   if(new Set(all.map(x=>base(x).join(''))).size>1||/\d\s*\+\s*\d/.test(t))return null;
@@ -63,6 +74,11 @@ function sizeOf(t){t=String(t||'').toLowerCase().replace(/[٠-٩]/g,d=>'٠١٢٣
   const cm=/سم|cm|inch|بوصة|مخدة|فوطة|فوطه|منشفة|كيس|اكياس|أكياس/.test(t),m=cm?null:t.match(new RegExp('(?:^|[^\\d.])(\\d{1,2})\\s*[x×*]\\s*\\d+(?:[.,]\\d+)?\\s*'+SZ_ONE))||t.match(new RegExp('\\d\\s*'+SZ_ONE+'\\s*[x×*]\\s*(\\d{1,2})(?![\\d.])'));
   if(!cm&&/\d\s*[x×*]\s*1(?!\d)/.test(t))return null;const n=m&&+m[1]>1?+m[1]:1;
   const lb=q>=1000?+(q/1000).toFixed(2)+' '+(u==='جم'?'كجم':'لتر'):+q.toFixed(1)+' '+u;return {q,u,n,label:n>1?n+' × '+lb:lb}}
+
+/* سعر الكيلو/اللتر: للحاجات اللي بتتوزن بس (مش أجهزة ولا شنط ولا علب) */
+const UP_NO=/\d\s*(?:w|watt|وات|v|فولت)(?![a-z\u0621-\u064a])|washing machine|washer|dryer|inverter|chopper|كبة|مكواة|iron\b|ميكروويف|سخان|غلاي|خلاط|عجان|قلاي|شنط|حقيب|سلة|باسكت|ترمس|تيرمس|مج |كوب|علبة ثلاجة|علبه ثلاجه|طقم|حل[ةه] |طنجر|فرن|ثلاج|غسال|مكنس|كيس|أكياس|اكياس|مخد|فوط|منشف|لحاف|بطاني|سجاد|برفان|بارفان|عطر|سيروم|مكياج|روج|كونسيلر|ماسكارا|microwave|heater|kettle|blender|mixer|kitchen machine|fryer|oven|fridge|refrigerator|freezer|mini bar|minibar|backpack|\bbags?\b|\bbin\b|basket|container|thermos|flask|\bmug\b|\bcup\b|\bjug\b|\bpot\b|cooker|vacuum|pillow|towel|duvet|perfume|parfum|\bedp\b|\bedt\b|serum|mascara|concealer|lipstick/i;
+function unitPrice(p){const z=sizeOf(p.title);if(!z||!(+p.price>0)||(z.u!=='جم'&&z.u!=='مل')||UP_NO.test(p.title))return '';const q=z.q*z.n,u=p.price/q*1000;if(q<50||z.q>=20000||u>3000||+p.price>2500)return '';
+  return `<div class="unitp">${z.u==='جم'?'الكيلو':'اللتر'} بـ ${u>=20?fmt(u):+u.toFixed(1)} ج</div>`}
 
 /* ---------- card ---------- */
 function card(p,live){
@@ -78,6 +94,7 @@ function card(p,live){
   ${pct>0?`<span class="off">-${pct}%</span>`:''}${p.fake_discount?'<span class="fakeb">⚠️ خصم مشكوك</span>':atLow?'<span class="lowb">⭐ أقل سعر</span>':''}${p.drop_pct>0?`<span class="dropb">↓ نزل ${p.drop_pct}%</span>`:''}${p.first_seen&&Date.now()-new Date(p.first_seen)<864e5?`<span class="newb">🆕 ${ago(p.first_seen)}</span>`:''}${(z=>z?`<span class="szb">${z.label}</span>`:'')(sizeOf(p.title))}</div>
   <div class="body"><div class="ctop">${storeTag(p.store)}</div><div class="title">${esc(p.title)}</div>
   <div class="price"><b>${fmt(pr)} <small>ج.م</small></b>${was?`<s>${fmt(was)}</s>`:''}</div>
+  ${unitPrice(p)}
   ${was&&was-pr>=1&&!p.fake_discount?`<div class="save">وفّر ${fmt(was-pr)} جنيه</div>`:''}
   ${CMPON?`<div class="cmpl" data-i="${esc(p.id)}">${cmpLine(p)}</div>`:''}
   ${CHECKED[p.store]?`<div class="chk">✓ السعر متأكد منه ${ago(CHECKED[p.store])}</div>`:''}
@@ -102,7 +119,6 @@ function home(){setNav('home');document.body.classList.remove('pp-open');clearIn
   <section class="sec"><div class="sec-h"><div><h2>🔥 أفضل عروض النهارده</h2><p>أقوى اللقطات النهارده من كل متجر</p></div><a href="#/deals?type=disc">شوف الكل ←</a></div><div class="rail" id="bestRail">${skel(6)}</div></section>
   <section class="sec"><div class="sec-h"><div><h2>🏷️ أعلى الخصومات</h2><p>أكبر نسبة خصم دلوقتي من كل المتاجر</p></div><a href="#/deals?type=disc">شوف الكل ←</a></div><div class="rail" id="discRail">${skel(6)}</div></section>
   <section class="sec"><div class="sec-h"><div><h2>💸 أرخص المنتجات</h2><p>منتجات سعرها دلوقتي أقل سعر سجلناه ليها</p></div><a href="#/deals?type=lowest">شوف الكل ←</a></div><div class="rail" id="lowRail">${skel(6)}</div></section>
-  <section class="sec" id="rankSec" hidden></section>
   <a class="tgban" href="https://t.me/offer_egypt" data-chan target="_blank" rel="noopener"><span>📢</span><div><b>انضم لقناة التليجرام — أهم حاجة!</b><small>أقوى اللقطات بتوصلك أول بأول قبل ما تخلص</small></div><i>انضم ←</i></a>
   <section class="sec"><div class="sec-h"><h2>إزاي بنشتغل؟</h2></div><div class="howc">
    <div><i>⏰</i><b>بنتابع على طول</b><span>بنقرا أسعار آلاف المنتجات من المتاجر المصرية كذا مرة في اليوم.</span></div>
@@ -125,8 +141,6 @@ function home(){setNav('home');document.body.classList.remove('pp-open');clearIn
   const sm=()=>superRows().then(r=>{const e=$('smRail');if(!e)return;const c=$('smChips');if(c){c.outerHTML=superChips(r,'smChips');$('smChips').onclick=ev=>{const b=ev.target.closest('.chip');if(b){SUPER_ST=b.dataset.v;sm()}}}
     const f=superFilt(r);e.innerHTML=f.length?f.slice(0,24).map(p=>card(p)).join(''):'<div class="empty">مفيش عروض دلوقتي في المتجر ده</div>'}).catch(()=>{});
   const disc=()=>cdn('deals_feed?select=id,store,title,image,price,list_price,prev_price,discount_pct,drop_pct,low_price,score,fake_discount,last_change&image=not.is.null&fake_discount=is.false&discount_pct=gte.10&order=discount_pct.desc&limit=20').then(r=>{const e=$('discRail');if(e&&r.length)e.innerHTML=cheapTop(r,okDisc).sort((a,b)=>b.discount_pct-a.discount_pct).map(p=>card(p)).join('')}).catch(()=>{});
-  const rank=()=>fetch('/api/cmp?rank=1').then(r=>r.json()).then(([x])=>{const e=$('rankSec'),v=x&&x.v;if(!e||!v||!v.rows||v.rows.length<2)return;const vis=visibleStores().filter(a=>a[3]).map(a=>a[0]);
-    e.innerHTML=`<div class="sec-h"><div><h2>🏆 مين الأرخص؟</h2><p>كل متجر بيطلع الأرخص في كام % من المنتجات اللي بيبيعها هو ومتاجر تانية</p></div></div><div class="rank">${v.rows.filter(a=>vis.includes(a[0])).map(([k,pc,ov],i)=>{const s=allStores().find(a=>a[0]===k);return `<a href="#/deals?store=${k}"><i>${i+1}</i><img src="${storeLogo(k,s[2],64)}" alt="" width="26" height="26" loading="lazy"><b>${esc(storeName(k))}</b><small>أغلى من الأرخص بـ ${ov}% في المتوسط</small><em>${pc}%</em><u><s style="width:${pc}%;background:${scol(k)[1]}"></s></u></a>`}).join('')}</div><p class="ranknote">محسوبة على ${fmt(v.groups)} منتج متطابق بين المتاجر، وبتتحدث كل نص ساعة. لو متجرين بنفس السعر بيتحسبوا الاتنين.</p>`;e.hidden=false}).catch(()=>{});rank();
   const refresh=()=>{getHome().then(drawHome).catch(()=>{});secs();disc();sm()};refresh();
   timer=setInterval(()=>{if(!document.hidden)refresh()},30000);
   document.title='عروض متتفوتش — أفضل عروض المتاجر المصرية في مكان واحد';
@@ -220,6 +234,7 @@ async function liveTop(){ // refresh first page silently, prepend new items
     g.insertAdjacentHTML('afterbegin',fresh.map(p=>card(p,1)).join(''));st.offset+=fresh.length;
   }catch(e){}
 }
+function tileView(){document.querySelectorAll('.tgrid').forEach(g=>{const t=g.querySelector('.tile.on');if(t)g.scrollLeft+=t.getBoundingClientRect().right-g.getBoundingClientRect().right+(g.clientWidth-t.offsetWidth)/2*(t===g.firstElementChild?0:1)})}
 function activeFilters(){return (st.cat?1:0)+(st.pct?1:0)+(st.since?1:0)+((st.stores||[]).length?1:0)}
 function feed(){setNav(st.type==='drop'?'drop':'deals');document.body.classList.remove('pp-open');clearInterval(timer);
   const app=$('app');const sn=st.store?storeName(st.store):'';const cn=st.cat?(CATS.find(c=>c[0]===st.cat)||[])[2]:'';
@@ -239,7 +254,7 @@ function feed(){setNav(st.type==='drop'?'drop':'deals');document.body.classList.
   $('stTiles').onclick=e=>{const b=e.target.closest('.tile');if(!b)return;st.store=b.dataset.v;st.stores=[];rerender()};
   $('ctTiles').onclick=e=>{const b=e.target.closest('.tile');if(!b)return;st.cat=b.dataset.v;rerender()};
   $('ctMore').onclick=()=>{st.catsOpen=!$('ctTiles').classList.contains('open');$('ctTiles').classList.toggle('open',st.catsOpen);$('ctMore').textContent=st.catsOpen?'أقل ▴':'كل الأقسام ▾'};
-  syncUrl();st.first=true;st.seen.clear();loadPage(true);
+  tileView();syncUrl();st.first=true;st.seen.clear();loadPage(true);
   if(io)io.disconnect();io=new IntersectionObserver(es=>{if(es[0].isIntersecting&&!st.loading&&!st.done&&st.offset)loadPage(false)},{rootMargin:'900px'});io.observe($('sent'));
   timer=setInterval(liveTop,15000);
 }
