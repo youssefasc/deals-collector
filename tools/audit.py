@@ -29,6 +29,7 @@ async def main():
                 res[f"{n}@{W}"]=await g.evaluate(JS)
                 if W==390:
                     await g.screenshot(path=f"shots/a_{n}.jpg",type="jpeg",quality=70)
+                    if n=="prod":await g.evaluate("scrollTo(0,330)");await g.wait_for_timeout(500);await g.screenshot(path="shots/a_prodm.jpg",type="jpeg",quality=70)
                     if n in("home","prod"):
                         await g.evaluate("document.querySelector('.botnav,.bnav,nav.bot')?.remove()")
                         for i in range(1,5):

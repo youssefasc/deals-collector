@@ -342,3 +342,14 @@ body.is-home .top{position:relative}
 .topsearch{background:#fff;box-shadow:none;border:1.5px solid #e6ddd1}.topsearch:focus-within{border-color:var(--brand)}
 .statcard2{box-shadow:none;border:1px solid #ece5da}
 .top .topnav a{color:#14130f}
+/* مسافات موحدة */
+.top-in{padding-top:14px}
+.brand small{margin-top:5px}
+body.is-home .top-in{padding-bottom:64px}
+.bar .row2{margin-top:10px;gap:8px}
+.bar .chip.flt{height:44px;border-radius:12px;padding:0 14px;font-size:13.5px;display:inline-flex;align-items:center;gap:4px}
+.bar .tgrid{margin-top:12px}.bar .tgrid+.ftl+.tgrid{margin-top:9px}
+.bar{padding-bottom:12px}
+.catgrid b{display:block;line-height:1.4}.catgrid i{margin-bottom:8px}
+.pp .store-name{width:fit-content}
+.pp .price{align-items:center}.pp .price .save{align-self:center}
