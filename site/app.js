@@ -81,7 +81,7 @@ function home(){setNav('home');document.body.classList.remove('pp-open');clearIn
   </div></section>
   <section class="hfoot"><div class="hf-b"><img src="logo.jpg" alt="" width="40" height="40"><b>عروض متتفوتش</b></div>
    <p>أسعار وعروض أهم المتاجر المصرية في مكان واحد، بتتحدث على طول عشان متدفعش أكتر من اللازم.</p>
-   <h4>تصفّح</h4><a href="#/deals">عروض النهارده</a><a href="#/cats">كل الأقسام</a><a href="#/deals?type=drop">نزل سعره دلوقتي</a><a href="#/coupons">الكوبونات</a>
+   <h4>تصفّح</h4><a href="#/deals">عروض النهارده</a><a href="#/cats">كل الأقسام</a><a href="#/deals?type=drop">نزل سعره دلوقتي</a>
    <h4>المتاجر اللي بنتابعها</h4><div id="hfStores"></div>
    <small>الأسعار متاخدة من موقع أو تطبيق كل متجر، وممكن تختلف حسب الفرع أو تتغير خلال اليوم. عروض متتفوتش مش تابع لأي متجر. اتأكد دايماً من السعر قبل ما تدفع.</small>
   </section>
@@ -269,33 +269,6 @@ async function product(id){
   if(p.category)cdn(`deals_feed?select=id,store,title,image,price,list_price,prev_price,discount_pct,drop_pct,low_price,score,fake_discount,last_change&category=eq.${p.category}&discount_pct=gte.15&order=score.desc.nullslast&limit=12`).then(r=>{r=r.filter(x=>x.id!==p.id);if(r.length&&$('simRail')){$('simSec').hidden=false;$('simRail').innerHTML=r.map(x=>card(x)).join('')}}).catch(()=>{});
 }
 
-/* ---------- coupons ---------- */
-async function coupons(){
-  setNav('coupons');clearInterval(timer);document.body.classList.remove('pp-open');const app=$('app');
-  app.innerHTML=`<div class="fhead"><h1>🎟 <span>الكوبونات</span></h1><p>اضغط على أي كود وهيتنسخ على طول.</p></div><div class="bar"><div class="chips" id="cpStores"></div></div><div id="cpList"><section class="grid">${skel(6)}</section></div>`;
-  let rows=[];try{rows=await q('coupons?select=*&order=source.desc,last_seen.desc&limit=400')}catch(e){}
-  const stores=[...new Set(rows.map(r=>r.store))];let cur='';
-  const draw=()=>{const list=rows.filter(r=>!cur||r.store===cur);
-    $('cpStores').innerHTML=[['','الكل'],...stores.map(s=>[s,storeName(s)])].map(([k,n])=>`<button class="chip ${k===cur?'on':''}" data-s="${k}">${esc(n)}</button>`).join('');
-    const codes=list.filter(r=>r.code),clip=list.filter(r=>!r.code);
-    $('cpList').innerHTML=(codes.length?`<div class="cp-codes">${codes.map(r=>`<div class="cp"><div class="cp-h">${storeTag(r.store)||esc(storeName(r.store))}${r.discount?`<span class="b pct">${esc(r.discount)}</span>`:''}</div>${r.title?`<p>${esc(r.title)}</p>`:''}<button class="cp-code" data-code="${esc(r.code)}">${esc(r.code)} <small>📋 نسخ</small></button>${r.url?`<a class="cp-go" href="${esc(affLink(r.url))}" target="_blank" rel="noopener">روح للمتجر ←</a>`:''}${r.expires_at?`<small class="mute">ينتهي ${new Date(r.expires_at).toLocaleDateString('ar-EG')}</small>`:''}</div>`).join('')}</div>`:'')+
-    (clip.length?`<div class="sec-h" style="margin-top:24px"><div><h2>✂️ منتجات عليها كوبون خصم</h2><p>الكوبون بيتفعّل من صفحة المنتج نفسها بدوسة.</p></div></div><section class="grid">${clip.map(r=>`<a class="card" href="${r.product_id?'#/p/'+encodeURIComponent(r.product_id):esc(affLink(r.url))}"><div class="img"><img loading="lazy" src="${esc(thumb(r.image))}" alt="" onload="this.classList.add('ok')"><span class="off">✂️ ${esc(r.discount)}</span></div><div class="body"><div class="title">${esc(r.title)}</div><div class="cfoot">${storeTag(r.store)}</div></div></a>`).join('')}</section>`:'')||'<div class="empty">مفيش كوبونات دلوقتي</div>'};
-  draw();$('cpStores').onclick=e=>{const b=e.target.closest('.chip');if(b){cur=b.dataset.s;draw()}};
-  $('cpList').onclick=e=>{const b=e.target.closest('.cp-code');if(!b)return;navigator.clipboard.writeText(b.dataset.code).then(()=>toast('اتنسخ الكود '+b.dataset.code+' ✅'))};
-  document.title='الكوبونات — عروض متتفوتش';scrollTo(0,0);
-}
-
-function catsPage(){setNav('cats');clearInterval(timer);document.body.classList.remove('pp-open');
-  $('app').innerHTML=`<div class="fhead"><h1>🗂 <span>الأقسام</span></h1><p>اختار القسم اللي يهمك</p></div><div class="catgrid">${visibleCats().slice(1).map(([k,i,n])=>`<a href="#/deals?cat=${k}"><i>${i}</i><b>${n}</b></a>`).join('')}</div>`;
-  document.title='الأقسام — عروض متتفوتش';scrollTo(0,0)}
-const COLS=[['top100','🏆 أفضل 100 عرض','أقوى العروض دلوقتي حسب قوة اللقطة'],['save','💰 أكبر توفير بالجنيه','الفرق الأكبر بين السعر قبل وبعد'],['pct','٪ أعلى نسبة خصم','خصومات 30% وأكتر على منتجات حقيقية'],['bundles','🎁 اشتري واحصل / باكدجات','عروض الهدية والقطعتين والباكدجات'],['lowest','⭐ أقل سعر في تاريخه','السعر دلوقتي هو الأقل من ساعة ما بدأنا نتابعه'],['drops','📉 نزل سعره فعلاً','سعره نزل عن آخر سعر سجلناه في آخر أسبوع'],['stockup','📦 يستاهل التخزين','منظفات وبقالة وحفاضات ومناديل بخصم 15% وأكتر'],['inflated','⚠️ خصم مشكوك فيه','السعر كان أقل قبل كده — الخصم متضخم، خلي بالك']];
-let COLD=null;
-async function collections(){setNav('cols');clearInterval(timer);document.body.classList.remove('pp-open');const app=$('app');
-  const cur=(location.hash.split('?k=')[1])||'top100';const meta=COLS.find(c=>c[0]===cur)||COLS[0];
-  app.innerHTML=`<div class="fhead"><h1>🔥 <span>عروض نوفمبر</span></h1><p>مجموعات بتتحدث تلقائياً كل نص ساعة من كل المتاجر</p></div><div class="bar"><div class="chips">${COLS.map(([k,t])=>`<a class="chip ${k===meta[0]?'on':''}" href="#/collections?k=${k}">${t}</a>`).join('')}</div></div><p class="sub">${meta[2]}</p><section class="grid" id="grid">${skel(12)}</section>`;
-  try{if(!COLD){const r=await fetch('/api/collections');COLD=await r.json()}}catch(e){}
-  const rows=(COLD&&COLD[meta[0]])||[];$('grid').innerHTML=rows.length?rows.map(p=>card(p)).join(''):'<div class="empty">مفيش عروض في المجموعة دي دلوقتي</div>';
-  document.title=meta[1]+' — عروض متتفوتش';scrollTo(0,0)}
 /* ---------- misc ---------- */
 // التأكد من السعر لحظة فتح المنتج (بريد فاست): لو اتغير بنوريك السعر الجديد على طول
 async function liveCheck(p){const pe=document.querySelector('.pp .price');if(!pe)return;
@@ -341,7 +314,7 @@ async function superPage(){setNav('deals');clearInterval(timer);document.title='
   try{paint(SUPER||await superRows())}catch(e){$('grid').innerHTML='<div class="empty">حصلت مشكلة، جرب تاني</div>'}}
 function route(){const hsh=location.hash;
   if(SITE.maintenance&&SITE.maintenance.on){$('app').innerHTML=`<div class="empty" style="padding:80px 16px;font-size:18px">🛠 ${esc(SITE.maintenance.text||'الموقع تحت الصيانة — راجعين قريب جداً')}</div>`;return}
-  if(hsh.startsWith('#/coupons'))return coupons();
+  if(hsh.startsWith('#/coupons')){location.hash='#/';return}
   if(hsh.startsWith('#/cats'))return catsPage();
   if(hsh.startsWith('#/super'))return superPage();
   if(hsh.startsWith('#/collections'))return collections();

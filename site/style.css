@@ -255,3 +255,12 @@ main{max-width:1240px;margin:0 auto;padding:0 16px 30px;min-height:70vh}
 .chk{font-size:11px;color:#16a34a;font-weight:600;margin:2px 0 4px}
 .livechk{margin:8px 0;padding:8px 12px;border-radius:10px;background:#f3f4f6;color:#374151;font-size:14px;font-weight:600}
 .livechk.ok{background:#ecfdf5;color:#15803d}.livechk.bad{background:#fef2f2;color:#b91c1c}
+
+/* البار اللي تحت — شكل جديد */
+.bnav{left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom));inset:auto 12px calc(10px + env(safe-area-inset-bottom)) 12px;border:1px solid rgba(0,0,0,.06);border-radius:22px;padding:6px;background:rgba(255,255,255,.92);box-shadow:0 8px 28px rgba(17,24,39,.12);gap:4px}
+.bnav a{gap:3px;padding:7px 0 6px;border-radius:16px;font-size:11.5px;font-weight:700;color:#8a8f98;transition:background .15s,color .15s}
+.bnav a i{display:block;width:24px;height:24px}.bnav a i svg{width:24px;height:24px}
+.bnav a b{font-weight:700}
+.bnav a.on{color:var(--brand);background:rgba(249,115,22,.10)}.bnav a.on b{font-weight:800}
+.bnav a.on i svg{stroke-width:2.4}
+@media(max-width:900px){body{padding-bottom:96px}}
