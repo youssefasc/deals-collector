@@ -335,3 +335,4 @@ body.is-home .top{position:relative}
 .tile{flex:0 0 auto;flex-direction:row;min-height:0;padding:7px 12px;border-radius:999px;gap:6px}
 .tile img{width:20px;height:20px;border-radius:6px}.tile i,.tile i.all{font-size:16px}.tile b{display:block;font-size:13px;white-space:nowrap}
 .tile.on{background:#14161c;border-color:#14161c;box-shadow:none}.tile.on b{color:#fff}
+#smChips .tile{flex:0 0 auto}

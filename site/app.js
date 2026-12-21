@@ -138,7 +138,7 @@ function home(){setNav('home');document.body.classList.remove('pp-open');clearIn
   const cached=HOME||ls.get('home_v2');if(cached)drawHome(cached);
   const fresh=()=>cdn(freshQuery(0,20).replace(/&store=[^&]*|&category=[^&]*|&discount_pct=[^&]*/g,'')).then(r=>{const el=$('freshRail');if(el&&r.length)el.innerHTML=cheapTop(r).map(p=>card(p)).join('')}).catch(()=>{});
   const secs=()=>fetch('/api/sections').then(r=>r.json()).then(([x])=>{const v=(x&&x.v)||{};const put=(id,rows,ok)=>{const e=$(id);rows=cheapTop(rows,ok);if(e&&rows.length)e.innerHTML=rows.map(p=>card(p.list_price||!p.high_price?p:{...p,list_price:p.high_price})).join('')};put('bestRail',v.best,okDisc);put('lowRail',v.lowest,okLow)}).catch(()=>{});
-  const sm=()=>superRows().then(r=>{const e=$('smRail');if(!e)return;const c=$('smChips');if(c){c.outerHTML=superChips(r,'smChips');$('smChips').onclick=ev=>{const b=ev.target.closest('.chip');if(b){SUPER_ST=b.dataset.v;sm()}}}
+  const sm=()=>superRows().then(r=>{const e=$('smRail');if(!e)return;const c=$('smChips');if(c){const x=c.scrollLeft;c.outerHTML=superTiles(r,'smChips');const n=$('smChips');n.scrollLeft=x;n.onclick=ev=>{const b=ev.target.closest('.tile');if(b){SUPER_ST=b.dataset.v;sm()}}}
     const f=superFilt(r);e.innerHTML=f.length?f.slice(0,24).map(p=>card(p)).join(''):'<div class="empty">مفيش عروض دلوقتي في المتجر ده</div>'}).catch(()=>{});
   const disc=()=>cdn('deals_feed?select=id,store,title,image,price,list_price,prev_price,discount_pct,drop_pct,low_price,score,fake_discount,last_change&image=not.is.null&fake_discount=is.false&discount_pct=gte.10&order=discount_pct.desc&limit=20').then(r=>{const e=$('discRail');if(e&&r.length)e.innerHTML=cheapTop(r,okDisc).sort((a,b)=>b.discount_pct-a.discount_pct).map(p=>card(p)).join('')}).catch(()=>{});
   const refresh=()=>{getHome().then(drawHome).catch(()=>{});secs();disc();sm()};refresh();
@@ -383,8 +383,6 @@ let SUPER=null,SUPER_ST='',SUPER_SORT='pct';
 const SUPER_SORTS=SORTS;   // نفس ترتيب كل صفحات الموقع
 function superTiles(rows,id){const ks=[...new Set(rows.map(p=>p.store))];const o=visibleStores().filter(x=>ks.includes(x[0]));
   return `<div class="tgrid" id="${id}"><button class="tile ${SUPER_ST?'':'on'}" data-v=""><i class="all">🛒</i><b>كل المتاجر</b></button>${o.map(([k,n,dom])=>`<button class="tile ${SUPER_ST===k?'on':''}" data-v="${k}"><img src="${storeLogo(k,dom,64)}" alt="" width="34" height="34" loading="lazy"><b>${esc(n)}</b></button>`).join('')}</div>`}
-function superChips(rows,id){const ks=[...new Set(rows.map(p=>p.store))];const o=visibleStores().filter(x=>ks.includes(x[0]));
-  return `<div class="chips" id="${id}"><button class="chip ${SUPER_ST?'':'on'}" data-v="">الكل</button>${o.map(([k,n])=>`<button class="chip ${SUPER_ST===k?'on':''}" data-v="${k}">${esc(n)}</button>`).join('')}</div>`}
 const superFilt=r=>{r=SUPER_ST?r.filter(p=>p.store===SUPER_ST):cheapTop(r);const sv=p=>(+p.list_price||0)-(+p.price||0);
   const T=x=>new Date(x.last_change||0).getTime(),atLow=x=>x.low_price&&+x.price<=+x.low_price?1:0;
   const by={new:(a,b)=>T(b)-T(a),score:(a,b)=>(b.score||0)-(a.score||0),drop:(a,b)=>(b.drop_pct||0)-(a.drop_pct||0),
@@ -393,7 +391,7 @@ const superFilt=r=>{r=SUPER_ST?r.filter(p=>p.store===SUPER_ST):cheapTop(r);const
 async function superRows(){const r=await fetch('/api/super');const j=await r.json();SUPER=((j&&j[0]&&j[0].v)||[]);return SUPER}
 async function superPage(){setNav('deals');clearInterval(timer);document.title='عروض سوبر ماركت متتفوتش';
   const app=$('app');app.innerHTML=`<div class="fhead"><h1>🛒 <span>عروض سوبر ماركت متتفوتش</span></h1><p>الألبان والجبن والبيض، الزيوت والسمن، الرز، السكر، الملح، الدقيق، الشاي، المكرونة، جهينة، المراعي، مكرونة الملكة، مولفيكس — من كل المتاجر</p></div><div class="bar"><div class="row2"><label class="sortl"><span>ترتيب حسب</span><select id="spSort">${SUPER_SORTS.map(([v,t])=>`<option value="${v}" ${SUPER_SORT===v?'selected':''}>${t}</option>`).join('')}</select></label></div><div class="ftl">المتجر</div><div id="spChips"></div></div><section class="grid" id="grid">${skel(12)}</section>`;scrollTo(0,0);
-  const paint=r=>{const g=$('grid');if(!g||!location.hash.startsWith('#/super'))return;const c=$('spChips');if(c){c.outerHTML=superTiles(r,'spChips');$('spChips').onclick=ev=>{const b=ev.target.closest('.tile');if(b){SUPER_ST=b.dataset.v;paint(SUPER||[])}}}
+  const paint=r=>{const g=$('grid');if(!g||!location.hash.startsWith('#/super'))return;const c=$('spChips');if(c){const x=c.scrollLeft;c.outerHTML=superTiles(r,'spChips');$('spChips').scrollLeft=x;$('spChips').onclick=ev=>{const b=ev.target.closest('.tile');if(b){SUPER_ST=b.dataset.v;paint(SUPER||[])}}}
     const f=superFilt(r);g.innerHTML=f.length?f.map(p=>card(p)).join(''):'<div class="empty">مفيش عروض دلوقتي في المتجر ده</div>'};
   const draw=()=>superRows().then(paint).catch(()=>{});
   $('spSort').onchange=e=>{SUPER_SORT=e.target.value;paint(SUPER||[])};timer=setInterval(()=>{if(!document.hidden)draw()},30000);
