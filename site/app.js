@@ -292,7 +292,11 @@ async function cmpBox(p){let g=[];try{g=await (await fetch('/api/cmp?id='+encode
   const d=document.createElement('div');d.className='cmpbox';
   d.innerHTML=`<div class="cmph">نفس المنتج في ${g.length} متاجر</div>`+g.map(x=>`<a class="cmpr${x.id===p.id?' me':''}" href="#/p/${encodeURIComponent(x.id)}">${storeTag(x.store)}<b>${fmt(+x.price)} <small>ج</small></b>${+x.price<=mn+0.009?'<span class="cmpbest">الأرخص</span>':`<span class="cmpdiff">+${fmt(x.price-mn)} ج</span>`}<em>${x.id===p.id?'إنت هنا':'اتحدّث '+ago(CHECKED[x.store]&&new Date(CHECKED[x.store])>new Date(x.last_seen)?CHECKED[x.store]:x.last_seen)}</em></a>`).join('')+
     (g.some(x=>x.store==='talabat')?'<div class="cmpn">أسعار طلبات ممكن تختلف شوية حسب منطقتك</div>':'');
-  pe.after(d)}
+  pe.after(d);
+  // لو صورة المنتج في متجره ضعيفة (صغيرة/مش واضحة)، بنعرض صورة نفس المنتج من متجر تاني صورته أوضح
+  const im=document.querySelector('.pp .pimg img'),alt=g.filter(x=>x.id!==p.id&&x.image).sort((a,b)=>['hyperone','talabat','spinneys','carrefour','breadfast'].indexOf(a.store)-['hyperone','talabat','spinneys','carrefour','breadfast'].indexOf(b.store));
+  const fix=()=>{if(im&&im.naturalWidth&&im.naturalWidth<360&&alt.length){const t=new Image();t.onload=()=>{if(t.naturalWidth>im.naturalWidth)im.src=t.src};t.src=alt[0].image}};
+  if(im){if(im.complete)fix();else im.addEventListener('load',fix,{once:true})}}
 
 /* ---------- misc ---------- */
 // التأكد من السعر لحظة فتح المنتج (بريد فاست): لو اتغير بنوريك السعر الجديد على طول
