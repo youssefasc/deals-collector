@@ -1,0 +1,34 @@
+"""مقارنة الأسعار: بيطابق نفس المنتج بين المتاجر ويكتب النتيجة (مرة في اليوم).
+مفيش ولا طلب لأي متجر — الشغل كله على الداتا اللي عندنا."""
+import json, os, sys, time, urllib.request
+sys.path.insert(0, os.path.dirname(__file__))
+from matcher import Dict, match
+
+URL, KEY, TOK = os.environ["SUPABASE_URL"], os.environ["SUPABASE_KEY"], os.environ["INGEST_TOKEN"]
+
+
+def rpc(fn, body):
+    req = urllib.request.Request(f"{URL}/rest/v1/rpc/{fn}", data=json.dumps(body).encode(),
+                                 headers={"apikey": KEY, "Authorization": "Bearer " + KEY, "Content-Type": "application/json"})
+    for i in range(3):
+        try:
+            return json.loads(urllib.request.urlopen(req, timeout=180).read() or "null")
+        except Exception as e:
+            print("rpc err", fn, e, flush=True); time.sleep(30)
+    raise SystemExit(1)
+
+
+inp = rpc("match_input", {"token": TOK})
+P = [{"id": a, "store": b, "title": c, "price": d} for a, b, c, d in inp["products"]]
+A = [{"id": a, "title_en": b, "brand_en": c, "brand_ar": d, "title": e} for a, b, c, d, e in inp["aliases"]]
+dec = {tuple(sorted((a, b))): ok for a, b, ok in inp["decisions"]}
+print("products", len(P), "aliases", len(A), "decisions", len(dec), flush=True)
+if len(P) < 1000 or len(A) < 1000:
+    print("داتا قليلة بشكل غريب — مش هنكتب حاجة"); raise SystemExit(1)
+D = Dict(A)
+D.learn([p["title"] for p in P])
+groups, review, _ = match(P, D, dec)
+G = [sorted(g) for g in groups.values()]
+R = [[s, *sorted((a, b))] for s, a, b in sorted(review, reverse=True)[:2000]]
+print("groups", len(G), "in groups", sum(map(len, G)), "review", len(R), flush=True)
+print("written", rpc("ingest_matches", {"token": TOK, "groups": G, "review": R}))

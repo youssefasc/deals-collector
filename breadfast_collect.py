@@ -157,6 +157,11 @@ if __name__ == "__main__":
         if changed:
             rpc([{k: v for k, v in x.items() if k != "shelf"} for x in changed])
             rpc(site_items(changed), "ingest_products", 50)
+        if mode == "full" and (not os.path.exists("out/alias_day") or open("out/alias_day").read() != time.strftime("%Y-%m-%d")):
+            # مرة في اليوم: الاسم الإنجليزي والماركة (بيساعدوا مقارنة الأسعار مع المتاجر اللي بتكتب إنجليزي) — جدول خاص مش ظاهر
+            rpc([{"id": "breadfast:" + x["sku"], "title_en": x.get("title_en"), "brand_en": x.get("brand_en"), "brand_ar": x.get("brand_ar")} for x in items],
+                "ingest_aliases", 1000)
+            open("out/alias_day", "w").write(time.strftime("%Y-%m-%d"))
         last.update({x["sku"]: key(x) for x in items})
         json.dump(last, open("out/last.json", "w"))
         mark_checked()
