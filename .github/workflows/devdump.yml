@@ -1,0 +1,12 @@
+name: dev dump (مؤقت)
+on: {workflow_dispatch: {}}
+permissions: {contents: read}
+jobs:
+  d:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/cache/restore@v4
+        with: {path: out, key: 'bf2-last-x', restore-keys: 'bf2-last-'}
+      - run: ls -la out; python3 -c "import json;d=json.load(open('out/breadfast.json'));print(len(d));json.dump([{k:x.get(k) for k in ('sku','title_en','title_ar','brand_en','brand_ar')} for x in d],open('bf_names.json','w'),ensure_ascii=False)"
+      - uses: actions/upload-artifact@v4
+        with: {name: bfnames, path: bf_names.json, retention-days: 1}
