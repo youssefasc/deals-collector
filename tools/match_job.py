@@ -1,6 +1,6 @@
 """مقارنة الأسعار: بيطابق نفس المنتج بين المتاجر ويكتب النتيجة (مرة في اليوم).
 مفيش ولا طلب لأي متجر — الشغل كله على الداتا اللي عندنا."""
-import json, os, sys, time, urllib.request
+import json, os, sys, time, urllib.request, urllib.error
 sys.path.insert(0, os.path.dirname(__file__))
 from matcher import Dict, match
 
@@ -13,6 +13,8 @@ def rpc(fn, body):
     for i in range(3):
         try:
             return json.loads(urllib.request.urlopen(req, timeout=180).read() or "null")
+        except urllib.error.HTTPError as e:
+            print("rpc err", fn, e.code, e.read()[:300], flush=True); time.sleep(30)
         except Exception as e:
             print("rpc err", fn, e, flush=True); time.sleep(30)
     raise SystemExit(1)
