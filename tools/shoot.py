@@ -26,7 +26,7 @@ async def main():
         await go("#/deals?store=noon_minutes&q="+quote("الملكة"));await shot("n3");await go("#/super");await shot("n4")
         await go("#/");await shot("n5");await pg.evaluate("document.querySelector('#smRail').scrollIntoView({block:'center'})");await shot("n6")
         N={}
-        for i,x in enumerate(["لبن جهينه","فراخ","جبنه بيضا","شيبسي","شمابو"]):
+        for i,x in enumerate(["لبن جهينه","غسول وجه نيتروجينا","بادي سبلاش جين زد","تلاجة توشيبا","معطر عربية اريون"]):
             await pg.goto(U+"#/");await pg.wait_for_timeout(1500);await pg.fill("#topQ",x);await pg.press("#topQ","Enter");await pg.wait_for_timeout(3500);await shot(f"q{i}")
             N[x]=await pg.evaluate("({n:document.querySelectorAll('#grid .card').length,first:[...document.querySelectorAll('#grid .card .title')].slice(0,4).map(e=>e.innerText),sort:document.querySelector('#sortSel').value})")
         await go("#/deals?store=noon_minutes&q="+quote("لبن جهينه"));N["noon"]=await pg.evaluate("[...new Set([...document.querySelectorAll('#grid .store-name')].map(e=>e.innerText))].join()+' '+document.querySelectorAll('#grid .card').length")
