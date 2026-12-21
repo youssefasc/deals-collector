@@ -204,7 +204,9 @@ MANUAL_TR = {
     "fat": "دسم", "rayeb": "رايب", "labneh": "لبنه", "feta": "فيتا", "cheddar": "شيدر", "mozzarella": "موتزاريلا", "roumy": "رومي",
     "romy": "رومي", "istanbouli": "اسطنبولي", "spread": "قابله", "slices": "شرائح", "olive": "زيتون", "olives": "زيتون", "green": "اخضر",
     "black": "اسود", "mayonnaise": "مايونيز", "ketchup": "كاتشب", "tomato": "طماطم", "paste": "صلصه", "sauce": "صوص", "cubes": "مكعبات",
-    "powder": "بودره", "instant": "سريع", "classic": "كلاسيك", "original": "اصلي", "natural": "طبيعي", "plain": "ساده",
+    "powder": "بودره", "instant": "سريع", "chili": "شطه", "spicy": "حار", "hot": "حار", "mint": "نعناع", "lemon": "ليمون",
+    "orange": "برتقال", "apple": "تفاح", "peach": "خوخ", "pineapple": "اناناس", "coconut": "جوز", "hazelnut": "بندق", "cocoa": "كاكاو",
+    "coffee": "قهوه", "garlic": "ثوم", "onion": "بصل", "cheddar": "شيدر", "lavender": "لافندر", "jasmine": "ياسمين", "rose": "ورد", "classic": "كلاسيك", "original": "اصلي", "natural": "طبيعي", "plain": "ساده",
 }
 
 
@@ -347,14 +349,18 @@ def match(products, D, decisions=None):
     idf = lambda w: math.log(N / (1 + df[w])) + 1
 
     def conflict(a, b):
-        """الطرفين فيهم كلمات معروفة المعنى مش موجودة في التاني، أو نكهة/نوع مختلف."""
-        if a["crit"] and b["crit"] and not crit_ok(a["crit"], b["crit"]):
+        """نكهة/ريحة/نوع مختلف بين الاسمين (حتى لو الباركود واحد): Sweet Chili ≠ ريليش."""
+        fa = {c for c in a["crit"] if c.startswith("f:")}
+        fb = {c for c in b["crit"] if c.startswith("f:")}
+        ga = {c for c in a["crit"] if not c.startswith("f:")}
+        gb = {c for c in b["crit"] if not c.startswith("f:")}
+        if (fa and fb and fa != fb) or (ga and gb and ga != gb):
             return True
         A, B = set(a["ws"]), set(b["ws"])
         xA = {w for w in A if not any(same_word(w, x) for x in B)} - GENERIC
         xB = {w for w in B if not any(same_word(w, x) for x in A)} - GENERIC
         ar = lambda ws: any(re.search("[\u0621-\u064a]", w) for w in ws)
-        return ar(xA) and ar(xB)
+        return bool((fa - fb and ar(xB)) or (fb - fa and ar(xA)))
 
     def sim(a, b):
         """1 = كل الكلمات المهمة متطابقة. 0.5 = طرف واحد فيه كلمة زيادة (للمراجعة). 0 = الطرفين فيهم كلمات مختلفة."""
