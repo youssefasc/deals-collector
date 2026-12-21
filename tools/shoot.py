@@ -5,7 +5,7 @@ async def main():
     async with async_playwright() as p:
         b=await p.chromium.launch();pg=await b.new_page(viewport={"width":390,"height":844},device_scale_factor=2,is_mobile=True)
         errs=[];pg.on("pageerror",lambda e:errs.append(str(e)))
-        await pg.goto(U+"#/deals?q=%D9%83%D8%B1%D9%8A%D8%B3%D8%AA%D8%A7%D9%84",wait_until="load",timeout=60000);await pg.wait_for_timeout(8000)
+        await pg.goto(U+"#/deals?q=%D9%81%D9%8A%D8%AA%D8%B1%D8%A7%D9%83",wait_until="load",timeout=60000);await pg.wait_for_timeout(8000)
         await pg.evaluate("document.querySelector('#grid').scrollIntoView()");await pg.wait_for_timeout(1500);await pg.screenshot(path="shots/c3.jpg",type="jpeg",quality=60)
         await pg.evaluate("scrollBy(0,700)");await pg.wait_for_timeout(1500);await pg.screenshot(path="shots/c1.jpg",type="jpeg",quality=60)
         await pg.goto("https://orood-eg.vercel.app/?cmp=0#/",wait_until="load");await pg.wait_for_timeout(5000);await pg.screenshot(path="shots/c4.jpg",type="jpeg",quality=60)
