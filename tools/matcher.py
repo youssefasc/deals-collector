@@ -605,6 +605,16 @@ def match(products, D, decisions=None):
             for x in new:
                 fin[x] = ga
     size_guard(groups, products, store_of, base)
+    for g, ms in list(groups.items()):   # منتج واحد بس لكل متجر في المجموعة: الأقرب لسعر الباقيين
+        seen_st = collections.defaultdict(list)
+        for x in ms:
+            seen_st[store_of[x]].append(x)
+        med = sorted(base[x] for x in ms)[len(ms) // 2]
+        for L in seen_st.values():
+            for x in sorted(L, key=lambda x: (abs(base[x] - med), x))[1:]:
+                ms.discard(x)
+        if len(seen_st) < 2:
+            del groups[g]
     review = [(r[0], r[1], r[2]) for r in grev]
     fin = {x: g for g, ms in groups.items() for x in ms}
     seen = {tuple(sorted(r[1:3])) for r in review}

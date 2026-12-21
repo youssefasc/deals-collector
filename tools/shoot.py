@@ -7,7 +7,7 @@ async def main():
         errs=[];pg.on("pageerror",lambda e:errs.append(str(e)))
         await pg.goto(U+"#/",wait_until="load",timeout=60000);await pg.wait_for_timeout(7000)
         await pg.screenshot(path="shots/c1.jpg",type="jpeg",quality=60)
-        await pg.goto(U+"#/p/talabat%3A900831",wait_until="load");await pg.wait_for_timeout(7000)
+        await pg.goto(U+"#/p/hyperone%3A6224001105012",wait_until="load");await pg.wait_for_timeout(7000)
         await pg.screenshot(path="shots/c2.jpg",type="jpeg",quality=60)
         await pg.evaluate("scrollTo(0,420)");await pg.wait_for_timeout(1200);await pg.screenshot(path="shots/c3.jpg",type="jpeg",quality=60)
         await pg.goto(U+"#/super",wait_until="load");await pg.wait_for_timeout(7000)
