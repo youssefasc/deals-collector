@@ -17,7 +17,7 @@ function cmpLine(p){const e=CMP[p.id];if(!e)return '';const [n,mn,mst]=e;
   return (+p.price)<=(+mn)+0.009?`🏷️ أرخص سعر بين ${n==2?'متجرين':n+' متاجر'}`:`💡 أرخص في ${esc(storeName(mst))} بـ ${fmt(mn)} ج`}
 // الأرخص هو الأساسي: لو نفس المنتج أرخص في متجر تاني بنعرض الأرخص مكانه، ومن غير تكرار في نفس القايمة.
 // ok = شرط القايمة (مثلا «نزل سعره»): لو الأرخص مش محققه مابنعرضش المنتج هناك بدل ما نقول معلومة غلط
-function top(rows,ok,shown){shown=shown||new Set();const out=[];for(const p of rows||[]){const b=p.best||p;if(p.best&&ok&&!ok(b))continue;if(shown.has(b.id))continue;shown.add(b.id);out.push(b)}return out}
+function cheapTop(rows,ok,shown){shown=shown||new Set();const out=[];for(const p of rows||[]){const b=p.best||p;if(p.best&&ok&&!ok(b))continue;if(shown.has(b.id))continue;shown.add(b.id);out.push(b)}return out}
 const okDisc=b=>b.discount_pct>0,okDrop=b=>b.drop_pct>0,okLow=b=>b.low_price&&+b.price<=+b.low_price&&+b.high_price>+b.price;
 const okFeed=()=>{const t=st.type,c=st.pct;return b=>(t!=='drop'||okDrop(b))&&(t!=='lowest'||(okDrop(b)&&+b.price<=+b.low_price))&&(t!=='disc'||okDisc(b))&&(!c||b.discount_pct>=c)};
 const pageSort=r=>st.sort==='cheap'?r.sort((a,b)=>a.price-b.price):st.sort==='exp'?r.sort((a,b)=>b.price-a.price):r;
@@ -106,23 +106,23 @@ function home(){setNav('home');document.body.classList.remove('pp-open');clearIn
   $('hfStores').innerHTML=visibleStores().filter(x=>x[3]).map(([k,n])=>`<a href="#/deals?store=${k}">${esc(n)}</a>`).join('');
   $('storeGrid').onclick=e=>{const a=e.target.closest('.store');if(a&&a.dataset.soon){e.preventDefault();toast('متجر '+a.dataset.soon+' هيتضاف قريباً 🔜')}};
   const cached=HOME||ls.get('home_v2');if(cached)drawHome(cached);
-  const fresh=()=>cdn(freshQuery(0,20).replace(/&store=[^&]*|&category=[^&]*|&discount_pct=[^&]*/g,'')).then(r=>{const el=$('freshRail');if(el&&r.length)el.innerHTML=top(r).map(p=>card(p)).join('')}).catch(()=>{});
-  const secs=()=>fetch('/api/sections').then(r=>r.json()).then(([x])=>{const v=(x&&x.v)||{};const put=(id,rows,ok)=>{const e=$(id);rows=top(rows,ok);if(e&&rows.length)e.innerHTML=rows.map(p=>card(p.list_price||!p.high_price?p:{...p,list_price:p.high_price})).join('')};put('bestRail',v.best,okDisc);put('lowRail',v.lowest,okLow)}).catch(()=>{});
+  const fresh=()=>cdn(freshQuery(0,20).replace(/&store=[^&]*|&category=[^&]*|&discount_pct=[^&]*/g,'')).then(r=>{const el=$('freshRail');if(el&&r.length)el.innerHTML=cheapTop(r).map(p=>card(p)).join('')}).catch(()=>{});
+  const secs=()=>fetch('/api/sections').then(r=>r.json()).then(([x])=>{const v=(x&&x.v)||{};const put=(id,rows,ok)=>{const e=$(id);rows=cheapTop(rows,ok);if(e&&rows.length)e.innerHTML=rows.map(p=>card(p.list_price||!p.high_price?p:{...p,list_price:p.high_price})).join('')};put('bestRail',v.best,okDisc);put('lowRail',v.lowest,okLow)}).catch(()=>{});
   const sm=()=>superRows().then(r=>{const e=$('smRail');if(!e)return;const c=$('smChips');if(c){c.outerHTML=superChips(r,'smChips');$('smChips').onclick=ev=>{const b=ev.target.closest('.chip');if(b){SUPER_ST=b.dataset.v;sm()}}}
     const f=superFilt(r);e.innerHTML=f.length?f.slice(0,24).map(p=>card(p)).join(''):'<div class="empty">مفيش عروض دلوقتي في المتجر ده</div>'}).catch(()=>{});
-  const disc=()=>cdn('deals_feed?select=id,store,title,image,price,list_price,prev_price,discount_pct,drop_pct,low_price,score,fake_discount,last_change&image=not.is.null&fake_discount=is.false&discount_pct=gte.10&order=discount_pct.desc&limit=20').then(r=>{const e=$('discRail');if(e&&r.length)e.innerHTML=top(r,okDisc).sort((a,b)=>b.discount_pct-a.discount_pct).map(p=>card(p)).join('')}).catch(()=>{});
+  const disc=()=>cdn('deals_feed?select=id,store,title,image,price,list_price,prev_price,discount_pct,drop_pct,low_price,score,fake_discount,last_change&image=not.is.null&fake_discount=is.false&discount_pct=gte.10&order=discount_pct.desc&limit=20').then(r=>{const e=$('discRail');if(e&&r.length)e.innerHTML=cheapTop(r,okDisc).sort((a,b)=>b.discount_pct-a.discount_pct).map(p=>card(p)).join('')}).catch(()=>{});
   const refresh=()=>{getHome().then(drawHome).catch(()=>{});secs();disc();sm()};refresh();
   timer=setInterval(()=>{if(!document.hidden)refresh()},30000);
   document.title='عروض متتفوتش — أفضل عروض المتاجر المصرية في مكان واحد';
 }
 function drawHome(h){
-  {const el=$('freshRail');if(el&&h&&h.fresh&&h.fresh.length&&el.querySelector('.sk'))el.innerHTML=top(h.fresh).map(p=>card(p)).join('')}
+  {const el=$('freshRail');if(el&&h&&h.fresh&&h.fresh.length&&el.querySelector('.sk'))el.innerHTML=cheapTop(h.fresh).map(p=>card(p)).join('')}
   if(!$('storeGrid'))return;const c=h.counts||{},ac=h.all_counts||{};
   $('storeGrid').innerHTML=visibleStores().map(([k,n,dom,on])=>`<a class="store store2 ${on?'':'soon'}" style="background:${scol(k)[0]};color:${scol(k)[1]}" href="${on?'#/deals?store='+k:'#'}" data-soon="${on?'':esc(n)}"><span class="lg"><img src="${storeLogo(k,dom)}" alt="" loading="lazy" onerror="this.replaceWith(document.createTextNode('${esc(n[0])}'))"></span><b>${esc(n)}</b><small>${on?(c[k]?fmt(c[k])+' عرض':'مباشر'):'قريباً'}</small>${on&&stale(k)?`<em class="paused">⏸ ${ago(stale(k))}</em>`:''}</a>`).join('');
   const big=n=>n>=10000?(Math.round(n/1000))+'K':fmt(n);
   $('landStats').innerHTML=`<div><b class="hl">${fmt(h.total)}</b><span>عرض شغال</span></div><div><b>${big(h.all_total||h.total)}</b><span>منتج</span></div><div><b>${fmt(h.drops_24h)}</b><span>سعر نزل</span></div>`;
   const rail=(el,rows)=>{const e=$(el);if(e)e.innerHTML=rows.length?rows.map(p=>card(p)).join(''):'<div class="empty">لسه مفيش</div>'};
-  rail('hotRail',top(h.hot,okDisc));rail('dropRail',top(h.drops,okDrop));
+  rail('hotRail',cheapTop(h.hot,okDisc));rail('dropRail',cheapTop(h.drops,okDrop));
   
   applySite();
 }
@@ -184,7 +184,7 @@ async function loadPage(reset){
   const off=st.offset;st.loading=true;$('sent').textContent='بنحمّل…';
   try{const rows=await cdn(buildQuery(off),ctl.signal);if(ctl!==feedCtl&&reset)return;
     if(off===0)g.innerHTML='';
-    const vis=pageSort(top(rows,okFeed(),st.shown));
+    const vis=pageSort(cheapTop(rows,okFeed(),st.shown));
     g.insertAdjacentHTML('beforeend',vis.map(p=>card(p,1)).join(''));
     st.offset=off+rows.length;st.done=rows.length<PAGE;st.first=false;
     if(off===0&&rows.length<6&&st.store&&!st.all&&!st.q&&!st.type){st.all=true;st.autoAll=true;st.done=false;feedCtl=null;return loadPage(true);}
@@ -199,7 +199,7 @@ async function loadPage(reset){
 async function liveTop(){ // refresh first page silently, prepend new items
   if(document.hidden||!$('grid')||st.loading)return;
   try{const rows=await cdn(buildQuery(0));const g=$('grid');
-    const fresh=top(rows,okFeed()).filter(p=>!st.seen.has(p.id+p.price));if(!fresh.length||st.sort!=='new')return;
+    const fresh=cheapTop(rows,okFeed()).filter(p=>!st.seen.has(p.id+p.price));if(!fresh.length||st.sort!=='new')return;
     fresh.forEach(p=>{st.shown&&st.shown.add(p.id);const old=g.querySelector(`a[href="#/p/${CSS.escape(encodeURIComponent(p.id))}"]`);if(old)old.remove()});
     g.insertAdjacentHTML('afterbegin',fresh.map(p=>card(p,1)).join(''));st.offset+=fresh.length;
   }catch(e){}
@@ -289,7 +289,7 @@ async function product(id){
   if(p.store==='breadfast')liveCheck(p);
   if(CMPON)cmpBox(p);
   $('share').onclick=()=>{const u=location.href;navigator.share?navigator.share({title:p.title,url:u}).catch(()=>{}):navigator.clipboard.writeText(u).then(()=>toast('اتنسخ اللينك ✅'))};
-  if(p.category)cdn(`deals_feed?select=id,store,title,image,price,list_price,prev_price,discount_pct,drop_pct,low_price,score,fake_discount,last_change&category=eq.${p.category}&discount_pct=gte.15&order=score.desc.nullslast&limit=12`).then(r=>{r=top(r,okDisc).filter(x=>x.id!==p.id);if(r.length&&$('simRail')){$('simSec').hidden=false;$('simRail').innerHTML=r.map(x=>card(x)).join('')}}).catch(()=>{});
+  if(p.category)cdn(`deals_feed?select=id,store,title,image,price,list_price,prev_price,discount_pct,drop_pct,low_price,score,fake_discount,last_change&category=eq.${p.category}&discount_pct=gte.15&order=score.desc.nullslast&limit=12`).then(r=>{r=cheapTop(r,okDisc).filter(x=>x.id!==p.id);if(r.length&&$('simRail')){$('simSec').hidden=false;$('simRail').innerHTML=r.map(x=>card(x)).join('')}}).catch(()=>{});
 }
 
 /* ---------- مقارنة الأسعار في صفحة المنتج ---------- */
@@ -343,7 +343,7 @@ function superTiles(rows,id){const ks=[...new Set(rows.map(p=>p.store))];const o
   return `<div class="tgrid" id="${id}"><button class="tile ${SUPER_ST?'':'on'}" data-v=""><i class="all">🛒</i><b>كل المتاجر</b></button>${o.map(([k,n,dom])=>`<button class="tile ${SUPER_ST===k?'on':''}" data-v="${k}"><img src="${storeLogo(k,dom,64)}" alt="" width="34" height="34" loading="lazy"><b>${esc(n)}</b></button>`).join('')}</div>`}
 function superChips(rows,id){const ks=[...new Set(rows.map(p=>p.store))];const o=visibleStores().filter(x=>ks.includes(x[0]));
   return `<div class="chips" id="${id}"><button class="chip ${SUPER_ST?'':'on'}" data-v="">الكل</button>${o.map(([k,n])=>`<button class="chip ${SUPER_ST===k?'on':''}" data-v="${k}">${esc(n)}</button>`).join('')}</div>`}
-const superFilt=r=>{r=SUPER_ST?r.filter(p=>p.store===SUPER_ST):top(r);const sv=p=>(+p.list_price||0)-(+p.price||0);
+const superFilt=r=>{r=SUPER_ST?r.filter(p=>p.store===SUPER_ST):cheapTop(r);const sv=p=>(+p.list_price||0)-(+p.price||0);
   const T=x=>new Date(x.last_change||0).getTime(),atLow=x=>x.low_price&&+x.price<=+x.low_price?1:0;
   const by={new:(a,b)=>T(b)-T(a),score:(a,b)=>(b.score||0)-(a.score||0),drop:(a,b)=>(b.drop_pct||0)-(a.drop_pct||0),
     low:(a,b)=>atLow(b)-atLow(a)||(b.discount_pct||0)-(a.discount_pct||0),cheap:(a,b)=>a.price-b.price,exp:(a,b)=>b.price-a.price,save:(a,b)=>sv(b)-sv(a)};
