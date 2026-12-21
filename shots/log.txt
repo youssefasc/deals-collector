@@ -1,6 +1,6 @@
 {
  "home": {
-  "cards": 0,
+  "cards": 127,
   "grid": 0,
   "dup": 0,
   "cheaper_elsewhere": 0,
@@ -8,68 +8,76 @@
   "sent": null
  },
  "deals": {
-  "cards": 0,
-  "grid": 0,
+  "cards": 120,
+  "grid": 120,
   "dup": 0,
-  "cheaper_elsewhere": 0,
-  "sample": [],
-  "sent": null
+  "cheaper_elsewhere": 1,
+  "sample": [
+   "-59% نون مينتس مافــا بقدونس 7 ج.م 17 💡 أرخص في نون مينتس بـ 7 ج ✓ السعر متأكد منه من 8 د"
+  ],
+  "sent": ""
  },
  "search": {
-  "cards": 0,
-  "grid": 0,
+  "cards": 5,
+  "grid": 5,
   "dup": 0,
   "cheaper_elsewhere": 0,
   "sample": [],
-  "sent": null
+  "sent": "✅ ده كل اللي موجود"
  },
  "search2": {
-  "cards": 0,
-  "grid": 0,
+  "cards": 11,
+  "grid": 11,
   "dup": 0,
   "cheaper_elsewhere": 0,
   "sample": [],
-  "sent": null
+  "sent": "✅ ده كل اللي موجود"
  },
  "cheap": {
-  "cards": 0,
-  "grid": 0,
+  "cards": 96,
+  "grid": 96,
   "dup": 0,
   "cheaper_elsewhere": 0,
   "sample": [],
-  "sent": null
+  "sent": ""
  },
  "drop": {
-  "cards": 0,
-  "grid": 0,
+  "cards": 118,
+  "grid": 118,
   "dup": 0,
   "cheaper_elsewhere": 0,
   "sample": [],
-  "sent": null
+  "sent": ""
  },
  "pct": {
-  "cards": 0,
-  "grid": 0,
+  "cards": 120,
+  "grid": 120,
   "dup": 0,
-  "cheaper_elsewhere": 0,
-  "sample": [],
-  "sent": null
+  "cheaper_elsewhere": 1,
+  "sample": [
+   "-59% نون مينتس مافــا بقدونس 7 ج.م 17 💡 أرخص في نون مينتس بـ 7 ج ✓ السعر متأكد منه من 9 د"
+  ],
+  "sent": ""
  },
  "noon": {
-  "cards": 0,
-  "grid": 0,
+  "cards": 15,
+  "grid": 15,
   "dup": 0,
-  "cheaper_elsewhere": 0,
-  "sample": [],
-  "sent": null
+  "cheaper_elsewhere": 14,
+  "sample": [
+   "نون مينتس الملكة مكرونة حلقات كبيرة 44 ج.م 💡 أرخص في هايبر وان بـ 36 ج ✓ السعر متأكد منه من 9 د",
+   "-1% نون مينتس الملكة مكرونة بيني 21 ج.م 21 💡 أرخص في سبينيس بـ 17 ج ✓ السعر متأكد منه من 9 د",
+   "نون مينتس الملكة مكرونة حلقات كبيرة 21 ج.م 💡 أرخص في هايبر وان بـ 15 ج ✓ السعر متأكد منه من 9 د",
+   "نون مينتس الملكة مكرونة سباغيتي 51 ج.م 💡 أرخص في هايبر وان بـ 36 ج ✓ السعر متأكد منه من 9 د"
+  ],
+  "sent": "✅ ده كل اللي موجود"
  },
  "super": {
-  "cards": 0,
-  "grid": 0,
+  "cards": 535,
+  "grid": 535,
   "dup": 0,
   "cheaper_elsewhere": 0,
   "sample": [],
   "sent": null
  }
 }
-Identifier 'top' has already been declared
