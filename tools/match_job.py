@@ -20,24 +20,30 @@ def rpc(fn, body):
     raise SystemExit(1)
 
 
-inp = rpc("match_input_meta", {"token": TOK})
-rows, after = [], ""
-while True:   # على صفحات عشان مفيش طلب واحد ياخد وقت طويل على القاعدة
-    page = rpc("match_input_page", {"token": TOK, "p_after": after, "p_limit": 8000}) or []
-    rows += page
-    if len(page) < 8000:
-        break
-    after = page[-1][0]
-P = [{"id": a, "store": b, "title": c, "price": d, "list_price": e, "image": f, "url": g} for a, b, c, d, e, f, g in rows]
-A = [{"id": a, "title_en": b, "brand_en": c, "brand_ar": d, "title": e} for a, b, c, d, e in inp["aliases"]]
-dec = {tuple(sorted((a, b))): ok for a, b, ok in inp["decisions"]}
-print("products", len(P), "aliases", len(A), "decisions", len(dec), flush=True)
-if len(P) < 1000 or len(A) < 1000:
-    print("داتا قليلة بشكل غريب — مش هنكتب حاجة"); raise SystemExit(1)
-D = Dict(A)
-D.learn([p["title"] for p in P])
-groups, review, _ = match(P, D, dec)
-G = [sorted(g) for g in groups.values()]
-R = [[s, *sorted((a, b))] for s, a, b in sorted(review, reverse=True)[:2000]]
-print("groups", len(G), "in groups", sum(map(len, G)), "review", len(R), flush=True)
-print("written", rpc("ingest_matches", {"token": TOK, "groups": G, "review": R}))
+def load():
+    inp = rpc("match_input_meta", {"token": TOK})
+    rows, after = [], ""
+    while True:   # على صفحات عشان مفيش طلب واحد ياخد وقت طويل على القاعدة
+        page = rpc("match_input_page", {"token": TOK, "p_after": after, "p_limit": 8000}) or []
+        rows += page
+        if len(page) < 8000:
+            break
+        after = page[-1][0]
+    P = [{"id": a, "store": b, "title": c, "price": d, "list_price": e, "image": f, "url": g} for a, b, c, d, e, f, g in rows]
+    A = [{"id": a, "title_en": b, "brand_en": c, "brand_ar": d, "title": e} for a, b, c, d, e in inp["aliases"]]
+    dec = {tuple(sorted((a, b))): ok for a, b, ok in inp["decisions"]}
+    print("products", len(P), "aliases", len(A), "decisions", len(dec), flush=True)
+    if len(P) < 1000 or len(A) < 1000:
+        print("داتا قليلة بشكل غريب — مش هنكتب حاجة"); raise SystemExit(1)
+    return P, A, dec
+
+
+if __name__ == "__main__":
+    P, A, dec = load()
+    D = Dict(A)
+    D.learn([p["title"] for p in P])
+    groups, review, _ = match(P, D, dec)
+    G = [sorted(g) for g in groups.values()]
+    R = [[s, *sorted((a, b))] for s, a, b in sorted(review, reverse=True)[:2000]]
+    print("groups", len(G), "in groups", sum(map(len, G)), "review", len(R), flush=True)
+    print("written", rpc("ingest_matches", {"token": TOK, "groups": G, "review": R}))
