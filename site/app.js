@@ -353,6 +353,14 @@ function setNav(r){document.body.classList.toggle('is-home',r==='home');document
 $('topSearch').onsubmit=e=>{e.preventDefault();const v=$('topQ').value.trim();$('topQ').blur();go({q:v,store:'',cat:'',type:''})};
 document.addEventListener('click',e=>{if(e.target.closest('#searchBtn')){e.preventDefault();scrollTo({top:0,behavior:'smooth'});setTimeout(()=>$('topQ').focus(),250)}});
 function go(o){const p=new URLSearchParams();for(const k of ['q','store','cat','type','sort'])if(o[k])p.set(k,o[k]);const h='#/deals'+(p.toString()?'?'+p:'');if(location.hash===h)route();else location.hash=h}
+const COLS=[['top100','🏆 أفضل 100 عرض','أقوى العروض دلوقتي حسب قوة اللقطة'],['save','💰 أكبر توفير بالجنيه','الفرق الأكبر بين السعر قبل وبعد'],['pct','٪ أعلى نسبة خصم','خصومات 30% وأكتر على منتجات حقيقية'],['bundles','🎁 اشتري واحصل / باكدجات','عروض الهدية والقطعتين والباكدجات'],['lowest','⭐ أقل سعر في تاريخه','السعر دلوقتي هو الأقل من ساعة ما بدأنا نتابعه'],['drops','📉 نزل سعره فعلاً','سعره نزل عن آخر سعر سجلناه في آخر أسبوع'],['stockup','📦 يستاهل التخزين','منظفات وبقالة وحفاضات ومناديل بخصم 15% وأكتر'],['inflated','⚠️ خصم مشكوك فيه','السعر كان أقل قبل كده — الخصم متضخم، خلي بالك']];
+let COLD=null;
+async function collections(){setNav('cols');clearInterval(timer);document.body.classList.remove('pp-open');const app=$('app');
+  const cur=(location.hash.split('?k=')[1])||'top100';const meta=COLS.find(c=>c[0]===cur)||COLS[0];
+  app.innerHTML=`<div class="fhead"><h1>🔥 <span>عروض نوفمبر</span></h1><p>مجموعات بتتحدث تلقائياً كل نص ساعة من كل المتاجر</p></div><div class="bar"><div class="chips">${COLS.map(([k,t])=>`<a class="chip ${k===meta[0]?'on':''}" href="#/collections?k=${k}">${t}</a>`).join('')}</div></div><p class="sub">${meta[2]}</p><section class="grid" id="grid">${skel(12)}</section>`;
+  try{if(!COLD){const r=await fetch('/api/collections');COLD=await r.json()}}catch(e){}
+  const rows=(COLD&&COLD[meta[0]])||[];$('grid').innerHTML=rows.length?rows.map(p=>card(p)).join(''):'<div class="empty">مفيش عروض في المجموعة دي دلوقتي</div>';
+  document.title=meta[1]+' — عروض متتفوتش';scrollTo(0,0)}
 function catsPage(){setNav('cats');clearInterval(timer);document.body.classList.remove('pp-open');
   $('app').innerHTML=`<div class="fhead"><h1>🗂 <span>الأقسام</span></h1><p>اختار القسم اللي يهمك</p></div><div class="catgrid">${visibleCats().slice(1).map(([k,i,n])=>`<a href="#/deals?cat=${k}"><i>${i}</i><b>${n}</b></a>`).join('')}</div>`;
   document.title='الأقسام — عروض متتفوتش';scrollTo(0,0)}
