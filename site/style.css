@@ -335,4 +335,10 @@ body.is-home .top{position:relative}
 .tile{flex:0 0 auto;flex-direction:row;min-height:0;padding:7px 12px;border-radius:999px;gap:6px}
 .tile img{width:20px;height:20px;border-radius:6px}.tile i,.tile i.all{font-size:16px}.tile b{display:block;font-size:13px;white-space:nowrap}
 .tile.on{background:#14161c;border-color:#14161c;box-shadow:none}.tile.on b{color:#fff}
-#smChips .tile{flex:0 0 auto}
+/* الهيدر: أوف وايت بيسيح في خوخي خفيف */
+.top,body.is-home .top{border:0;border-radius:0;color:#14130f;background:linear-gradient(transparent 62%,#f4f5f8),radial-gradient(120% 150% at 0 20%,#fbdfd3 0,#fae8df 38%,#f6f4ef 78%)}
+.brand b{color:#14130f;text-shadow:none}.brand .logo{box-shadow:none}
+.brand small{background:rgba(255,255,255,.75);color:#14130f;border:1px solid #ebe4da}
+.topsearch{background:#fff;box-shadow:none;border:1.5px solid #e6ddd1}.topsearch:focus-within{border-color:var(--brand)}
+.statcard2{box-shadow:none;border:1px solid #ece5da}
+.top .topnav a{color:#14130f}

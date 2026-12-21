@@ -115,7 +115,7 @@ function home(){setNav('home');document.body.classList.remove('pp-open');clearIn
   const app=$('app');const s=SITE;
   app.innerHTML=`<section class="statcard2" id="landStats"></section>
   <section class="storebox2" id="stores"><h2 class="h2s">المتاجر</h2><div class="stores2" id="storeGrid"></div></section>
-  <section class="sec"><div class="sec-h"><h2>عروض سوبر ماركت متتفوتش</h2><a href="#/super">الكل</a></div><div id="smChips"></div><div class="rail" id="smRail">${skel(6)}</div></section>
+  <section class="sec"><div class="sec-h"><h2>عروض سوبر ماركت متتفوتش</h2><a href="#/super">الكل</a></div><div class="rail" id="smRail">${skel(6)}</div></section>
   <section class="sec"><div class="sec-h"><div><h2>🔥 أفضل عروض النهارده</h2><p>أقوى اللقطات النهارده من كل متجر</p></div><a href="#/deals?type=disc">شوف الكل ←</a></div><div class="rail" id="bestRail">${skel(6)}</div></section>
   <section class="sec"><div class="sec-h"><div><h2>🏷️ أعلى الخصومات</h2><p>أكبر نسبة خصم دلوقتي من كل المتاجر</p></div><a href="#/deals?type=disc">شوف الكل ←</a></div><div class="rail" id="discRail">${skel(6)}</div></section>
   <section class="sec"><div class="sec-h"><div><h2>💸 أرخص المنتجات</h2><p>منتجات سعرها دلوقتي أقل سعر سجلناه ليها</p></div><a href="#/deals?type=lowest">شوف الكل ←</a></div><div class="rail" id="lowRail">${skel(6)}</div></section>
@@ -138,8 +138,7 @@ function home(){setNav('home');document.body.classList.remove('pp-open');clearIn
   const cached=HOME||ls.get('home_v2');if(cached)drawHome(cached);
   const fresh=()=>cdn(freshQuery(0,20).replace(/&store=[^&]*|&category=[^&]*|&discount_pct=[^&]*/g,'')).then(r=>{const el=$('freshRail');if(el&&r.length)el.innerHTML=cheapTop(r).map(p=>card(p)).join('')}).catch(()=>{});
   const secs=()=>fetch('/api/sections').then(r=>r.json()).then(([x])=>{const v=(x&&x.v)||{};const put=(id,rows,ok)=>{const e=$(id);rows=cheapTop(rows,ok);if(e&&rows.length)e.innerHTML=rows.map(p=>card(p.list_price||!p.high_price?p:{...p,list_price:p.high_price})).join('')};put('bestRail',v.best,okDisc);put('lowRail',v.lowest,okLow)}).catch(()=>{});
-  const sm=()=>superRows().then(r=>{const e=$('smRail');if(!e)return;const c=$('smChips');if(c){const x=c.scrollLeft;c.outerHTML=superTiles(r,'smChips');const n=$('smChips');n.scrollLeft=x;n.onclick=ev=>{const b=ev.target.closest('.tile');if(b){SUPER_ST=b.dataset.v;sm()}}}
-    const f=superFilt(r);e.innerHTML=f.length?f.slice(0,24).map(p=>card(p)).join(''):'<div class="empty">مفيش عروض دلوقتي في المتجر ده</div>'}).catch(()=>{});
+  const sm=()=>superRows().then(r=>{const e=$('smRail');if(!e)return;const f=superFilt(r,true);e.innerHTML=f.length?f.slice(0,24).map(p=>card(p)).join(''):'<div class="empty">مفيش عروض دلوقتي في المتجر ده</div>'}).catch(()=>{});
   const disc=()=>cdn('deals_feed?select=id,store,title,image,price,list_price,prev_price,discount_pct,drop_pct,low_price,score,fake_discount,last_change&image=not.is.null&fake_discount=is.false&discount_pct=gte.10&order=discount_pct.desc&limit=20').then(r=>{const e=$('discRail');if(e&&r.length)e.innerHTML=cheapTop(r,okDisc).sort((a,b)=>b.discount_pct-a.discount_pct).map(p=>card(p)).join('')}).catch(()=>{});
   const refresh=()=>{getHome().then(drawHome).catch(()=>{});secs();disc();sm()};refresh();
   timer=setInterval(()=>{if(!document.hidden)refresh()},30000);
@@ -383,7 +382,7 @@ let SUPER=null,SUPER_ST='',SUPER_SORT='pct';
 const SUPER_SORTS=SORTS;   // نفس ترتيب كل صفحات الموقع
 function superTiles(rows,id){const ks=[...new Set(rows.map(p=>p.store))];const o=visibleStores().filter(x=>ks.includes(x[0]));
   return `<div class="tgrid" id="${id}"><button class="tile ${SUPER_ST?'':'on'}" data-v=""><i class="all">🛒</i><b>كل المتاجر</b></button>${o.map(([k,n,dom])=>`<button class="tile ${SUPER_ST===k?'on':''}" data-v="${k}"><img src="${storeLogo(k,dom,64)}" alt="" width="34" height="34" loading="lazy"><b>${esc(n)}</b></button>`).join('')}</div>`}
-const superFilt=r=>{r=SUPER_ST?r.filter(p=>p.store===SUPER_ST):cheapTop(r);const sv=p=>(+p.list_price||0)-(+p.price||0);
+const superFilt=(r,all)=>{r=SUPER_ST&&!all?r.filter(p=>p.store===SUPER_ST):cheapTop(r);const sv=p=>(+p.list_price||0)-(+p.price||0);
   const T=x=>new Date(x.last_change||0).getTime(),atLow=x=>x.low_price&&+x.price<=+x.low_price?1:0;
   const by={new:(a,b)=>T(b)-T(a),score:(a,b)=>(b.score||0)-(a.score||0),drop:(a,b)=>(b.drop_pct||0)-(a.drop_pct||0),
     low:(a,b)=>atLow(b)-atLow(a)||(b.discount_pct||0)-(a.discount_pct||0),cheap:(a,b)=>a.price-b.price,exp:(a,b)=>b.price-a.price,save:(a,b)=>sv(b)-sv(a)};
