@@ -204,7 +204,7 @@ MANUAL_TR = {
     "fat": "دسم", "rayeb": "رايب", "labneh": "لبنه", "feta": "فيتا", "cheddar": "شيدر", "mozzarella": "موتزاريلا", "roumy": "رومي",
     "romy": "رومي", "istanbouli": "اسطنبولي", "spread": "قابله", "slices": "شرائح", "olive": "زيتون", "olives": "زيتون", "green": "اخضر",
     "black": "اسود", "mayonnaise": "مايونيز", "ketchup": "كاتشب", "tomato": "طماطم", "paste": "صلصه", "sauce": "صوص", "cubes": "مكعبات",
-    "powder": "بودره", "instant": "سريع", "chili": "شطه", "spicy": "حار", "hot": "حار", "mint": "نعناع", "lemon": "ليمون",
+    "powder": "بودره", "instant": "سريع", "chili": "حار", "spicy": "حار", "hot": "حار", "mint": "نعناع", "lemon": "ليمون",
     "orange": "برتقال", "apple": "تفاح", "peach": "خوخ", "pineapple": "اناناس", "coconut": "جوز", "hazelnut": "بندق", "cocoa": "كاكاو",
     "coffee": "قهوه", "garlic": "ثوم", "onion": "بصل", "cheddar": "شيدر", "lavender": "لافندر", "jasmine": "ياسمين", "rose": "ورد", "classic": "كلاسيك", "original": "اصلي", "natural": "طبيعي", "plain": "ساده",
 }
