@@ -9,7 +9,7 @@ async def main():
     U=f"http://127.0.0.1:{sv.server_port}/"
     async def api(r):
         u=r.request.url
-        v={"/api/home":{"hot":P,"drops":P,"fresh":P,"counts":{},"total":4},"/api/sections":[{"v":{"best":P,"lowest":P}}],"/api/super":[{"v":P}],"/api/collections":{"top100":P},"/api/feed":P,"/api/cmp?id=":[{"id":"hyperone:1","store":"hyperone","price":81,"in_stock":True,"last_seen":"2099-01-01T00:00:00Z"},{"id":"talabat:2","store":"talabat","price":90,"in_stock":True,"last_seen":"2099-01-01T00:00:00Z"}],"/api/cmp":[{"v":{"noon_minutes:0":[2,81,"hyperone"],"hyperone:1":[2,81,"hyperone"]}}]}
+        v={"/api/home":{"hot":P,"drops":P,"fresh":P,"counts":{},"total":4},"/api/sections":[{"v":{"best":P,"lowest":P}}],"/api/super":[{"v":P}],"/api/collections":{"top100":P},"/api/feed":P,"rank=1":[{"v":{"groups":4000,"rows":[["hyperone",62,3.5,1900],["spinneys",47,7.6,2400]]}}],"/api/cmp?id=":[{"id":"hyperone:1","store":"hyperone","price":81,"in_stock":True,"last_seen":"2099-01-01T00:00:00Z"},{"id":"talabat:2","store":"talabat","price":90,"in_stock":True,"last_seen":"2099-01-01T00:00:00Z"}],"/api/cmp":[{"v":{"noon_minutes:0":[2,81,"hyperone"],"hyperone:1":[2,81,"hyperone"]}}]}
         for k,x in v.items():
             if k in u:return await r.fulfill(json=x)
         if u.startswith(U):return await r.continue_()
@@ -21,6 +21,7 @@ async def main():
             n=await g.evaluate("document.querySelectorAll('.card').length");print(h,n)
             if h in("#/","#/deals","#/super") and not n:E.append("مفيش كروت في "+h)
             if h=="#/" and not await g.evaluate("document.querySelectorAll('.oth').length"):E.append("أسعار المتاجر مش ظاهرة")
+            if h=="#/" and not await g.evaluate("document.querySelectorAll('.rank a').length"):E.append("مين الأرخص مش ظاهر")
             if h=="#/" and len(sys.argv)>1:
                 await g.evaluate("document.querySelector('#lowRail').scrollIntoView();scrollBy(0,-200)");await g.wait_for_timeout(300);await g.screenshot(path=sys.argv[1])
         await b.close()
