@@ -14,7 +14,7 @@ const CMPON=true;   // مقارنة الأسعار شغالة للكل
 let CMP=(CMPON&&ls_get('cmp_v1'))||{};
 function ls_get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}}
 function cmpLine(p){const e=CMP[p.id];if(!e)return '';const [n,mn,mst]=e;
-  return (+p.price)<=(+mn)+0.009?`🏷️ أرخص سعر بين ${n} متاجر`:`💡 أرخص في ${esc(storeName(mst))} بـ ${fmt(mn)} ج`}
+  return (+p.price)<=(+mn)+0.009?`🏷️ أرخص سعر بين ${n==2?'متجرين':n+' متاجر'}`:`💡 أرخص في ${esc(storeName(mst))} بـ ${fmt(mn)} ج`}
 async function loadCmp(){if(!CMPON)return;try{const [r]=await (await fetch('/api/cmp')).json();CMP=(r&&r.v)||{};localStorage.setItem('cmp_v1',JSON.stringify(CMP));
   document.querySelectorAll('.cmpl').forEach(d=>{const p=SEEN.get(d.dataset.i);d.innerHTML=p?cmpLine(p):''})}catch(e){}}
 async function loadChecked(){try{const r=await (await fetch('/api/live?checked=1')).json();CHECKED={};(r||[]).forEach(x=>CHECKED[x.store]=x.at)}catch(e){}}
@@ -291,7 +291,7 @@ async function cmpBox(p){let g=[];try{g=await (await fetch('/api/cmp?id='+encode
   const av=x=>x.in_stock&&Date.now()-new Date(x.last_seen)<6*864e5;
   g.sort((a,b)=>(av(b)-av(a))||(a.price-b.price));const A=g.filter(av),mn=A.length?+A[0].price:0;
   const d=document.createElement('div');d.className='cmpbox';
-  d.innerHTML=`<div class="cmph">نفس المنتج في ${g.length} متاجر</div>`+g.map(x=>`<a class="cmpr${x.id===p.id?' me':''}${av(x)?'':' na'}" href="#/p/${encodeURIComponent(x.id)}">${storeTag(x.store)}${av(x)?`<b>${fmt(+x.price)} <small>ج</small></b>${A.length>1&&+x.price<=mn+0.009?'<span class="cmpbest">الأرخص</span>':(A.length>1?`<span class="cmpdiff">+${fmt(x.price-mn)} ج</span>`:'')}`:'<b class="cmpna">غير متوفر</b>'}<em>${x.id===p.id?'إنت هنا':'اتحدّث '+ago(CHECKED[x.store]&&new Date(CHECKED[x.store])>new Date(x.last_seen)?CHECKED[x.store]:x.last_seen)}</em></a>`).join('')+
+  d.innerHTML=`<div class="cmph">نفس المنتج في ${g.length==2?'متجرين':g.length+' متاجر'}</div>`+g.map(x=>`<a class="cmpr${x.id===p.id?' me':''}${av(x)?'':' na'}" href="#/p/${encodeURIComponent(x.id)}">${storeTag(x.store)}${av(x)?`<b>${fmt(+x.price)} <small>ج</small></b>${A.length>1&&+x.price<=mn+0.009?'<span class="cmpbest">الأرخص</span>':(A.length>1?`<span class="cmpdiff">+${fmt(x.price-mn)} ج</span>`:'')}`:'<b class="cmpna">غير متوفر</b>'}<em>${x.id===p.id?'إنت هنا':'اتحدّث '+ago(CHECKED[x.store]&&new Date(CHECKED[x.store])>new Date(x.last_seen)?CHECKED[x.store]:x.last_seen)}</em></a>`).join('')+
     (g.some(x=>x.store==='talabat')?'<div class="cmpn">أسعار طلبات ممكن تختلف شوية حسب منطقتك</div>':'');
   pe.after(d);
   // لو صورة المنتج في متجره ضعيفة (صغيرة/مش واضحة)، بنعرض صورة نفس المنتج من متجر تاني صورته أوضح
