@@ -47,6 +47,7 @@ if __name__ == "__main__":
     D.learn([p["title"] for p in P])
     groups, review, _ = match(P, D, dec)
     G = [sorted(g) for g in groups.values()]
+    json.dump(G, open("/tmp/groups.json", "w"))   # قاموس البحث بيتعلم منها
     R = []   # اللي مش متأكدين منه مايتربطش ومايروحش لحد يراجعه (طلب يوسف: مفيش مراجعات سهلة تتبعتله)
     print("unsure (not linked)", len(review), flush=True)
     print("groups", len(G), "in groups", sum(map(len, G)), "review", len(R), flush=True)
