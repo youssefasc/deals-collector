@@ -382,11 +382,19 @@ def noon_minutes():
 
 
 
+def stopped(store):
+    """من لوحة التحكم: الجامع كله واقف، أو المتجر ده واقف."""
+    c = rpc("collector_get_config", {"token": TOKEN}) or {}
+    return bool(c.get("paused") or c.get("off_store_" + store))
+
+
 if __name__ == "__main__":
     for name, fn in (("spinneys", spinneys), ("hyperone", hyperone), ("talabat", talabat),
                      ("noon_minutes", noon_minutes)):
         if name not in ONLY:
             continue
+        if stopped(name):
+            log(name, "موقوف من لوحة التحكم — مش هجمع"); continue
         try:
             log(name, "collected", fn())
         except Blocked as e:

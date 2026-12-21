@@ -55,10 +55,8 @@ textarea{min-height:80px}
 const SB='https://unwzvhdwxmlmknvgvrhp.supabase.co/rest/v1/';
 const KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVud3p2aGR3eG1sbWtudmd2cmhwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTUwMjQ5MzUsImV4cCI6MjExMDYwMDkzNX0.g_500nSaAP5lF6N69ofsvozust1BpzbBU7kZXtooAyM';
 const H={apikey:KEY,Authorization:'Bearer '+KEY,'Content-Type':'application/json'};
-const STORES=[['amazon','أمازون مصر'],['amazon_resale','أمازون مستعمل'],['amazon_now','أمازون ناو'],['noon','نون مصر'],['noon_minutes','نون مينتس'],['jumia','جوميا'],['talabat','طلبات مارت'],['breadfast','بريد فاست'],['carrefour','كارفور'],['btech','B.TECH'],['2b','2B'],['vodafone','فودافون'],['etisalat','اتصالات'],['orange','أورنج'],['we','وي WE'],['dream2000','دريم 2000'],['dubaiphone','دبي فون']];
-const LIVE=['amazon','amazon_resale','amazon_now','talabat','2b','btech','carrefour','dream2000','dubaiphone'];
-const CATS=[['mobiles','موبايلات'],['tablets','تابلت'],['laptops','لابتوب'],['tvs','شاشات'],['audio','سماعات'],['smartwatches','ساعات ذكية'],['appliances','أجهزة منزلية'],['electronics','إلكترونيات'],['gaming','ألعاب فيديو'],['grocery','سوبرماركت'],['beauty','جمال'],['health','صحة ونظافة'],['home','البيت والمطبخ'],['fashion','موضة'],['kids','أطفال'],['sports','رياضة'],['computer_acc','إكسسوارات كمبيوتر'],['mobile_acc','إكسسوارات موبايل'],['auto','عربيات'],['books_office','أدوات مكتبية'],['other','أخرى']];
-const LOOPS=[['deals','صفحة عروض أمازون (Today\'s Deals)'],['hot','الفحص السريع لصفحة العروض (كل 10 ثواني)'],['search','بحث الخصومات (سوبرماركت، منظفات، أطفال، جمال)'],['nodes','كل منتجات الأقسام (موبايلات، لابتوب، شاشات، بقالة…)'],['top','الفحص المتكرر للأكثر مبيعاً'],['now','أمازون ناو'],['resale','أمازون مستعمل'],['coupons','جمع كوبونات أمازون (اللي ظاهرة على المنتجات)']];
+const STORES=[['carrefour','كارفور'],['talabat','طلبات مارت'],['noon_minutes','نون مينتس'],['spinneys','سبينيس'],['hyperone','هايبر وان'],['breadfast','بريد فاست']];
+const CATS=[['dairy','ألبان وبيض وجبن'],['meat','لحوم وفراخ وسمك'],['fresh','خضار وفاكهة'],['pantry','بقالة وزيوت ورز'],['bakery','مخبوزات وفطار'],['drinks','مشروبات وقهوة وشاي'],['snacks','سناكس وحلويات'],['frozen','مجمدات وآيس كريم'],['cleaning','منظفات ومستلزمات البيت'],['personal','عناية شخصية وتجميل'],['baby','أطفال'],['pets','حيوانات أليفة'],['other','أخرى']];
 let TOKEN='';try{TOKEN=localStorage.getItem('adm')||''}catch(e){}
 let SITE={},timer;
 const $=id=>document.getElementById(id);
@@ -81,7 +79,7 @@ async function login(){
 $('loginBtn').onclick=login;$('pw').onkeydown=e=>{if(e.key==='Enter')login()};
 $('logout').onclick=()=>{try{localStorage.removeItem('adm')}catch(e){}location.reload()};
 
-const TABS=[['dash','📊 الإحصائيات'],['content','✍️ محتوى الموقع'],['stores','🏪 المتاجر'],['cats','🗂 الأقسام'],['products','📦 المنتجات'],['collector','⚙️ الجامع'],['coupons','🎟 الكوبونات'],['tools','🛠 أدوات متقدمة']];
+const TABS=[['dash','📊 الإحصائيات'],['content','✍️ محتوى الموقع'],['stores','🏪 المتاجر'],['cats','🗂 الأقسام'],['products','📦 المنتجات'],['collector','⚙️ الجامع'],['tools','🛠 أدوات متقدمة']];
 function show(t){clearInterval(timer);$('tabs').innerHTML=TABS.map(([k,n])=>`<button class="${k===t?'on':''}" data-t="${k}">${n}</button>`).join('');
   $('tabs').onclick=e=>{const b=e.target.closest('button');if(b)show(b.dataset.t)};VIEWS[t]();scrollTo(0,0)}
 
@@ -89,11 +87,11 @@ function agoS(t){const x=Date.now()/1000-t;return x<60?'من ثواني':x<3600?
 function ago(t){return agoS(new Date(t).getTime()/1000)}
 const VIEWS={
 async dash(){
-  const draw=async()=>{let s;try{s=await rpc('admin_stats')}catch(e){if(!$('view').innerHTML.trim())$('view').innerHTML='<div class="card">بيحمّل…</div>';return}
+  const draw=async()=>{if(!window.__lastAt||Date.now()-window.__lastAt>60000){window.__lastAt=Date.now();const L={};await Promise.all(STORES.map(async([k])=>{try{const r=await get('products?select=last_change&store=eq.'+k+'&order=last_change.desc&limit=1');if(r&&r[0])L[k]=r[0].last_change}catch(e){}}));window.__last=L}let s;try{s=await rpc('admin_stats')}catch(e){if(!$('view').innerHTML.trim())$('view').innerHTML='<div class="card">بيحمّل…</div>';return}
     const c=s.collector||{};const age=s.collector_at?Math.round((Date.now()-new Date(s.collector_at))/1000):null;
     const pct=Math.min(100,Math.round(s.db_bytes/5e8*100));
     $('view').innerHTML=`
-    <div class="card"><h3>الجامع ${age!==null&&age<180?'<span class="tag" style="background:#11291b;color:#7ff0a7">● شغّال</span>':'<span class="tag" style="background:#2c1418;color:#ff9aa6">● متوقف/مش بيرد</span>'} ${s.config&&s.config.paused?'<span class="tag">⏸ متوقف من اللوحة</span>':''}</h3>
+    <div class="card"><h3>جامع كارفور (المتصفح) ${age!==null&&age<180?'<span class="tag" style="background:#11291b;color:#7ff0a7">● شغّال</span>':'<span class="tag" style="background:#2c1418;color:#ff9aa6">● متوقف/مش بيرد</span>'} ${s.config&&s.config.paused?'<span class="tag">⏸ متوقف من اللوحة</span>':''}</h3>
       <div class="grid">
       <div class="stat"><small>طلبات من آخر تشغيل</small><b>${fmt(c.requests)}</b></div>
       <div class="stat"><small>منتجات اتقرت</small><b>${fmt(c.items)}</b></div>
@@ -108,27 +106,10 @@ async dash(){
       <div class="stat"><small>نزل سعره آخر 24 ساعة</small><b>${fmt(s.drops_24h)}</b></div>
       <div class="stat"><small>اتفحص آخر 10 دقايق</small><b>${fmt(s.seen_10m)}</b></div>
       <div class="stat"><small>مخفي</small><b>${fmt(s.hidden)}</b></div>
-      <div class="stat"><small>مميّز ⭐</small><b>${fmt(s.featured)}</b></div><div class="stat"><small>كوبونات شغّالة</small><b>${fmt(s.coupons)}</b></div></div></div>
-    <div class="card"><h3>⚡ جامع نون مينتس (مستقل)</h3>${(()=>{const m=s.minutes_status;if(!m)return '<p class="mute">لسه مفيش تقرير — الجامع بيبدأ.</p>';const age=Math.round((Date.now()/1000-m._at)/60);const fm=x=>x==null?'—':(x<120?x+' ث':Math.round(x/60)+' د');return `<p class="mute">آخر تقرير من ${age} د ${age>5?'⚠️ الجامع مش بيبعت تقارير':'🟢 شغال'} · المنطقة: ${m.region}</p><div class="grid">
-<div><b>${m.pages}</b><br><small>صفحة في الطابور</small></div><div><b>${m.priority_pages}</b><br><small>صفحة أولوية (خصومات)</small></div>
-<div><b>${fm(m.prio_cycle_secs)}</b><br><small>دورة الأولوية الفعلية (الهدف ${m.target_priority_secs} ث)</small></div><div><b>${fm(m.full_cycle_secs)}</b><br><small>دورة الكتالوج كله</small></div>
-<div><b>${m.new_products}</b><br><small>منتج جديد</small></div><div><b>${m.price_changes}</b><br><small>تغيير سعر</small></div>
-<div><b>${m.discount_ended}</b><br><small>خصم انتهى</small></div><div><b>${m.out_of_stock} / ${m.back_in_stock}</b><br><small>نفد / رجع</small></div>
-<div><b>${m.requests}</b><br><small>طلب (أخطاء ${m.errors})</small></div><div><b>×${m.slowdown}</b><br><small>تهدئة تلقائية</small></div></div>`})()}</div>
-    <div class="card"><h3>☁️ الجامع السحابي (مجاني — شغال كل دقيقة)</h3><p class="mute">بيشتغل على Supabase من غير أي جهاز. لو متجر فشل بيستنى ويرجع لوحده، والباقي مكمّل.</p><div class="grid">${(s.cloud_jobs||[]).map(j=>{const now=Date.now();const ok=j.last_ok?Date.parse(j.last_ok):0;const nxt=Date.parse(j.next_run);
-        const st=!j.enabled?['⏸ موقوف','#2a2a2a','#bbb']:j.fail_count>0?['⏳ بيستنى ويجرب تاني','#2c2414','#ffd08a']:ok&&now-ok<3*3600e3?['● شغّال','#11291b','#7ff0a7']:['… مستني دوره','#1d2230','#9fb3ff'];
-        return `<div class="stat"><small>${esc((STORES.find(x=>x[0]===j.store)||[,j.store])[1])}</small><b><span class="tag" style="background:${st[1]};color:${st[2]}">${st[0]}</span></b>
-          <small>آخر نجاح: ${j.last_ok?ago(j.last_ok):'—'}</small>
-          <small>${j.pass_items?'اللفة الحالية: '+fmt(j.pass_items)+' منتج':j.last_pass_items!=null?'آخر لفة كاملة: '+fmt(j.last_pass_items)+' منتج في '+Math.round((j.last_pass_secs||0)/60)+' د':''}</small>
-          <small>${nxt>now?'اللفة الجاية: '+new Date(nxt).toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'}):'شغال دلوقتي'} · كل ${j.interval_min} د</small>
-          ${j.fail_count>0&&j.last_err?`<small style="color:#ff9aa6">آخر خطأ: ${esc(j.last_err.slice(0,90))}</small>`:''}</div>`}).join('')}</div></div>
-    <div class="card"><h3>🖥 متاجر المتصفح (GitHub — ٣ مرات في اليوم)</h3><p class="mute">2B ودبي فون وكارفور وفودافون وأورنج${s.collections_at?' · آخر تحديث لمجموعات العروض '+ago(s.collections_at):''}</p><div class="grid">${(()=>{const H=s.health||{};const off=s.config||{};const now=Date.now()/1000;
-      return STORES.filter(x=>H[x[0]]||!off['off_store_'+x[0]]&&['amazon','amazon_now','amazon_resale','carrefour','btech','dream2000','dubaiphone','talabat','2b','orange'].includes(x[0])).map(([k,n])=>{const h=H[k]||{};const stopped=off['off_store_'+k];
-        const st=stopped?['⏸ موقوف من اللوحة','#2a2a2a','#bbb']:h.status==='backoff'?['⏳ مستني يجرب تاني','#2c2414','#ffd08a']:h.status==='blocked'?['⛔ المتجر رافض (403)','#2c1418','#ff9aa6']:h.status==='error'?['⚠️ خطأ','#2c2414','#ffd08a']:h.last_ok&&now-h.last_ok<1800?['● شغّال','#11291b','#7ff0a7']:['… مستني دورته','#1d2230','#9fb3ff'];
-        const tot=(h.ok||0)+(h.fail||0);const rate=tot?Math.round((h.ok||0)/tot*100):null;
-        return `<div class="stat"><small>${esc(n)}</small><b><span class="tag" style="background:${st[1]};color:${st[2]}">${st[0]}</span></b>
-          <small>آخر نجاح: ${h.last_ok?agoS(h.last_ok):'—'}${h.items?' · '+fmt(h.items)+' منتج':''}</small>
-          ${rate!==null?`<small>نسبة النجاح: ${rate}%</small>`:''}${h.err&&h.last_err?`<small style="color:#ff9aa6">آخر خطأ (${agoS(h.last_err)}): ${esc(h.err)}</small>`:''}${h.retry_at?`<small>المحاولة الجاية: ${new Date(h.retry_at*1000).toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'})}</small>`:''}</div>`}).join('')})()}</div></div>
+      <div class="stat"><small>مميّز ⭐</small><b>${fmt(s.featured)}</b></div></div></div>
+    <div class="card"><h3>🏪 حالة جامع كل متجر</h3><p class="mute">آخر مرة الجامع لقى تغيير (منتج جديد أو سعر اتغير) في كل متجر. بيتحدث كل دقيقة.</p><div class="grid">${STORES.map(([k,n])=>{const t=(window.__last||{})[k];const off=(s.config||{})['off_store_'+k];const now=Date.now()/1000;const x=t?Date.parse(t)/1000:0;
+        const st=off||(s.config||{}).paused?['⏸ موقوف من اللوحة','#2a2a2a','#bbb']:x&&now-x<6*3600?['● شغّال','#11291b','#7ff0a7']:x?['⚠️ مفيش تحديث من فترة','#2c2414','#ffd08a']:['… مفيش بيانات','#1d2230','#9fb3ff'];
+        return `<div class="stat"><small>${esc(n)}</small><b><span class="tag" style="background:${st[1]};color:${st[2]}">${st[0]}</span></b><small>آخر تحديث: ${x?agoS(x):'—'}</small><small>${fmt((s.by_store||{})[k]||0)} منتج</small></div>`}).join('')}</div></div>
     <div class="card"><h3>حسب المتجر</h3><div class="grid">${Object.entries(s.by_store||{}).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<div class="stat"><small>${esc((STORES.find(x=>x[0]===k)||[,k])[1])}</small><b>${fmt(v)}</b></div>`).join('')}</div></div>
     <div class="card"><h3>حسب القسم</h3><div class="grid">${Object.entries(s.by_cat||{}).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<div class="stat"><small>${esc((CATS.find(x=>x[0]===k)||[,k])[1])}</small><b>${fmt(v)}</b></div>`).join('')}</div></div>
     <div class="card"><h3>قاعدة البيانات</h3><div class="row" style="justify-content:space-between"><span>${s.db_size} من 500 MB (الخطة المجانية)</span><b>${pct}%</b></div><div class="bar"><i style="width:${pct}%"></i></div><p class="mute">سجل الأسعار: ${fmt(s.history_rows)} سطر</p></div>
@@ -166,9 +147,9 @@ content(){
 },
 async stores(){
   const o=SITE.stores||{};let ccfg={};try{ccfg=(await rpc('admin_stats')).config||{}}catch(e){}
-  const HAS=['amazon','amazon_now','amazon_resale','talabat','2b','btech','carrefour','dream2000','dubaiphone','orange','vodafone','etisalat','we','breadfast'];
+  const HAS=STORES.map(x=>x[0]);
   const all=STORES.map(([k,n])=>[k,n,false]).concat(Object.keys(o).filter(k=>!STORES.some(s=>s[0]===k)).map(k=>[k,o[k].name||k,true]));
-  const dom=k=>(o[k]&&o[k].domain)||({amazon:'amazon.eg',amazon_resale:'amazon.eg',amazon_now:'amazon.eg',noon:'noon.com',noon_minutes:'noon.com',jumia:'jumia.com.eg',talabat:'talabat.com',breadfast:'breadfast.com',carrefour:'carrefouregypt.com',btech:'btech.com','2b':'2b.com.eg',vodafone:'vodafone.com.eg',etisalat:'eand.com.eg',orange:'orange.eg',we:'te.eg',dream2000:'dream2000.com',dubaiphone:'dubaiphone.net'})[k]||'';
+  const dom=k=>(o[k]&&o[k].domain)||({noon_minutes:'noon.com',talabat:'talabat.com',breadfast:'breadfast.com',carrefour:'carrefouregypt.com',spinneys:'spinneys-egypt.com',hyperone:'hyperone.com.eg'})[k]||'';
   const logo=k=>(o[k]&&o[k].logo)||`https://www.google.com/s2/favicons?domain=${dom(k)}&sz=128`;
   $('view').innerHTML=`<div class="card"><h3>➕ إضافة متجر جديد</h3>
     <div class="grid"><div><label>اسم المتجر</label><input id="nsName" placeholder="مثلاً: سبينس"></div><div><label>موقع المتجر</label><input id="nsDom" placeholder="spinneys-egypt.com"></div></div>
@@ -176,7 +157,7 @@ async stores(){
     <div class="sw"><span>مباشر</span>${tog('nsOn',false)}</div>
     <button class="btn p" id="nsAdd">إضافة المتجر</button></div>
   <div class="card"><h3>🏪 المتاجر</h3><p class="mute">"🤖 الجامع" = بيجمع منتجات المتجر ده ولا واقف (بيتطبق خلال 30 ثانية). "مباشر" = بيتعرض كمتجر شغّال. "مخفي" = مش هيظهر في الموقع خالص. دوس على اللوجو عشان تغيّره.</p>
-  ${all.map(([k,n,custom])=>{const c=o[k]||{};const on=c.on===undefined?LIVE.includes(k):c.on;return `<div class="sw" style="flex-wrap:wrap">
+  ${all.map(([k,n,custom])=>{const c=o[k]||{};const on=c.on===undefined?true:c.on;return `<div class="sw" style="flex-wrap:wrap">
     <label style="margin:0;cursor:pointer"><img id="lg_${k}" src="${esc(logo(k))}" style="width:44px;height:44px;border-radius:12px;background:#fff;object-fit:contain;padding:4px"><input type="file" accept="image/*" data-logo="${k}" hidden></label>
     <input data-n="${k}" value="${esc(c.name||n)}" style="flex:1;min-width:120px">
     <span class="row">${HAS.includes(k)?`<span class="mute">🤖 الجامع</span>${tog('col_'+k,!ccfg['off_store_'+k])}`:'<span class="mute" style="font-size:11px">مفيش جامع لسه</span>'}<span class="mute">مباشر</span>${tog('on_'+k,on)}<span class="mute">مخفي</span>${tog('hd_'+k,c.hidden)}${custom?`<button class="btn r" data-rm="${k}">🗑</button>`:''}</span></div>`}).join('')}
@@ -231,35 +212,11 @@ products(){
   const bulk=async hide=>{const w=$('bw').value.trim();if(w.length<2)return toast('اكتب كلمة');const n=await rpc('admin_bulk_hide',{pattern:w,hide});toast((hide?'اتخفى ':'ظهر ')+n+' منتج')};
   $('bh').onclick=()=>bulk(true);$('bs').onclick=()=>bulk(false);
 },
-async coupons(){
-  const rows=await rpc('admin_coupons_list');
-  const man=rows.filter(r=>r.source==='manual'),col=rows.filter(r=>r.source!=='manual');
-  $('view').innerHTML=`<div class="card"><h3>➕ إضافة كوبون (كود)</h3>
-    <div class="grid"><div><label>المتجر</label><select id="cS">${STORES.map(([k,n])=>`<option value="${k}" ${k==='noon'?'selected':''}>${n}</option>`).join('')}</select></div>
-    <div><label>الكود (أكتر من كود؟ افصل بمسافة)</label><input id="cC" placeholder="PZ25 PZ26 PZ27"></div>
-    <div><label>الخصم</label><input id="cD" placeholder="مثلاً 10% أو 50 جنيه"></div>
-    <div><label>ينتهي (اختياري)</label><input id="cE" type="date"></div></div>
-    <label>وصف (اختياري)</label><input id="cT" placeholder="مثلاً: على كل الطلبات فوق 300 جنيه">
-    <label>لينك (اختياري)</label><input id="cU" placeholder="https://...">
-    <br><br><button class="btn p" id="cAdd">إضافة</button></div>
-  <div class="card"><h3>كوبوناتك (${man.length})</h3>${man.map(r=>`<div class="sw"><div><b>${esc(r.code)}</b> <span class="tag">${esc((STORES.find(x=>x[0]===r.store)||[,r.store])[1])}</span> ${esc(r.discount||'')}<div class="mute">${esc(r.title||'')}${r.expires_at?' · ينتهي '+new Date(r.expires_at).toLocaleDateString('ar-EG'):''}</div></div>
-    <span class="row">${tog('ca_'+r.id,r.active)}<button class="btn r" data-del="${esc(r.id)}">🗑</button></span></div>`).join('')||'<p class="mute">مفيش لسه</p>'}</div>
-  <div class="card"><h3>كوبونات الجامع (${col.length})</h3><p class="mute">كوبونات أمازون اللي الجامع لقاها على المنتجات — بتتقفل لوحدها لو اختفت يومين. تشغيلها/إيقافها من تاب الجامع.</p>
-    ${col.slice(0,60).map(r=>`<div class="sw"><span style="font-size:13px">✂️ ${esc(r.discount)} — ${esc((r.title||'').slice(0,70))}</span><button class="btn r" data-del="${esc(r.id)}">🗑</button></div>`).join('')}</div>`;
-  $('cAdd').onclick=async()=>{const codes=$('cC').value.trim().split(/\s+/).filter(Boolean);if(!codes.length)return toast('اكتب الكود');
-    for(const code of codes)await rpc('admin_coupon',{c:{store:$('cS').value,code,discount:$('cD').value.trim(),title:$('cT').value.trim(),url:$('cU').value.trim(),expires_at:$('cE').value||null}});
-    toast('اتضاف ✅');VIEWS.coupons()};
-  $('view').onclick=async e=>{const b=e.target.closest('[data-del]');if(!b)return;if(!confirm('مسح الكوبون؟'))return;await rpc('admin_coupon',{c:{id:b.dataset.del,delete:true}});VIEWS.coupons()};
-  $('view').onchange=async e=>{const t=e.target;if(!t.id.startsWith('ca_'))return;const r=rows.find(x=>'ca_'+x.id===t.id);await rpc('admin_coupon',{c:Object.assign({},r,{active:t.checked})});toast('اتحفظ ✅')};
-},
 async tools(){
   const s=SITE,M=s.maintenance||{};
   $('view').innerHTML=`
   <div class="card"><h3>📥 استيراد منتجات (CSV أو JSON)</h3><p class="mute">لأي متجر مالوش جامع: ملف فيه الأعمدة <b>pid, title, price</b> (وممكن list_price, image, url, category, in_stock). نفس النظام: منع تكرار بالكود + تاريخ أسعار + حساب الخصم. لو رفعت نفس الملف تاني بأسعار جديدة بيتحدث بس.</p>
     <div class="row"><select id="iStore" style="flex:1">${STORES.map(([k,n])=>`<option value="${k}">${n}</option>`).join('')}</select><input type="file" id="iFile" accept=".csv,.json,.txt"><button class="btn p" id="iGo">استيراد</button></div><p class="mute" id="iProg"></p></div>
-  <div class="card"><h3>🔌 مصادر الفيد الرسمية (Feeds)</h3><p class="mute">أي فيد منتجات رسمي (JSON / CSV / XML زي Google Merchant / Sitemap منتجات فيها JSON-LD) — الجامع بيقراه لوحده كل فترة. ضيف سطر لكل مصدر. لو الفيد فيه عمود منطقة اكتب "region" في الـ map وهيتسجل سعر كل منطقة.</p>
-    <textarea id="fJson" style="min-height:180px;direction:ltr;font-family:monospace;font-size:12px"></textarea>
-    <div class="row"><button class="btn p" id="fSave">حفظ المصادر</button><button class="btn" id="fTpl">إضافة قالب 2B / بريدفاست</button></div><p class="mute" id="fMsg"></p></div>
   <div class="card"><h3>🗑 مسح كل منتجات متجر</h3><p class="mute">بيمسح المنتجات وتاريخ أسعارها نهائياً. لو الجامع لسه شغّال على المتجر ده هيرجع يجمعه — اقفل مصدره من تاب الجامع الأول.</p>
     <div class="row"><select id="dStore" style="flex:1">${STORES.map(([k,n])=>`<option value="${k}">${n}</option>`).join('')}</select><button class="btn r" id="dGo">مسح الكل</button></div><p class="mute" id="dProg"></p></div>
   <div class="card"><h3>⚡ إجراءات جماعية</h3><p class="mute">اختار متجر و/أو قسم و/أو كلمة، وبعدين الإجراء.</p>
@@ -278,13 +235,6 @@ async tools(){
   <div class="card"><h3>🧹 تنضيف قاعدة البيانات</h3><p class="mute">مسح تاريخ الأسعار الأقدم من عدد أيام (لتوفير المساحة).</p>
     <div class="row"><input id="pDays" type="number" value="60" style="width:110px"><span class="mute">يوم</span><button class="btn r" id="pGo">مسح الأقدم</button></div></div>
   <div class="card"><h3>🔑 تغيير كلمة السر</h3><div class="row"><input id="npw" type="password" placeholder="كلمة السر الجديدة (8 حروف على الأقل)" style="flex:1"><button class="btn p" id="npwGo">تغيير</button></div></div>`;
-  (async()=>{try{const st=await rpc('admin_stats');window.__ccfg=st.config||{};$('fJson').value=JSON.stringify(window.__ccfg.feeds||[],null,2)}catch(e){$('fMsg').textContent='مقدرتش أقرا الإعدادات'}})();
-  $('fTpl').onclick=()=>{let a=[];try{a=JSON.parse($('fJson').value||'[]')}catch(e){}
-    a.push({store:'2b',url:'PUT_2B_FEED_URL_HERE',format:'xml',every_min:60,map:{pid:'id',title:'title',price:'sale_price',list_price:'price',image:'image_link',url:'link',in_stock:'availability'}});
-    a.push({store:'breadfast',url:'PUT_BREADFAST_FEED_URL_HERE',format:'csv',every_min:60,map:{pid:'sku',title:'name',price:'price',list_price:'old_price',image:'image',url:'link',category:'category',in_stock:'in_stock',region:'area'}});
-    $('fJson').value=JSON.stringify(a,null,2)};
-  $('fSave').onclick=async()=>{let a;try{a=JSON.parse($('fJson').value||'[]');if(!Array.isArray(a))throw 0}catch(e){$('fMsg').textContent='❌ الصيغة غلط (لازم JSON array)';return}
-    a=a.filter(f=>f.url&&!/PUT_/.test(f.url));const nc=Object.assign({},window.__ccfg||{},{feeds:a});await rpc('admin_set_collector',{cfg:nc});window.__ccfg=nc;$('fMsg').textContent='✅ اتحفظ '+a.length+' مصدر — الجامع هيقراهم خلال دقيقة (القوالب اللي لسه فيها PUT_ اتشالت)'};
   $('iGo').onclick=async()=>{const f=$('iFile').files[0];if(!f){toast('اختار ملف');return}const store=$('iStore').value;const txt=await f.text();let rows=[];
     try{if(/^\s*[\[{]/.test(txt)){const j=JSON.parse(txt);rows=Array.isArray(j)?j:(j.products||j.items||[])}else{const lines=txt.split(/\r?\n/).filter(Boolean);const sp=l=>{const o=[];let c='',q=false;for(const ch of l){if(ch=='"'){q=!q}else if(ch==','&&!q){o.push(c);c=''}else c+=ch}o.push(c);return o.map(x=>x.trim())};const hd=sp(lines[0]);rows=lines.slice(1).map(l=>{const v=sp(l);const o={};hd.forEach((h,i)=>o[h]=v[i]);return o})}}catch(e){$('iProg').textContent='❌ مقدرتش أقرا الملف';return}
     const num=v=>{const n=parseFloat(String(v??'').replace(/[^0-9.]/g,''));return isNaN(n)?null:n};
@@ -308,19 +258,10 @@ async collector(){
   const s=await rpc('admin_stats');const c=s.config||{};
   $('view').innerHTML=`<div class="card"><h3>⚙️ التحكم في الجامع</h3>
     <div class="sw"><b>⏸ إيقاف الجامع بالكامل</b>${tog('paused',c.paused)}</div>
-    <p class="mute">التغييرات بتوصل للجامع خلال 30 ثانية.</p></div>
-  <div class="card"><h3>المصادر</h3>${LOOPS.map(([k,n])=>`<div class="sw"><span>${n}</span>${tog('loop_'+k,!c['off_'+k])}</div>`).join('')}</div>
-  <div class="card"><h3>السرعة</h3><p class="mute">الأرقام دي ثواني انتظار بين كل طلب والتاني. أقل = أسرع بس احتمال الحظر من أمازون أعلى.</p>
-    <div class="grid">
-      <div><label>صفحة العروض</label><input id="sweep_delay" type="number" step="0.1" min="0.2" value="${c.sweep_delay??0.6}"></div>
-      <div><label>بحث الخصومات</label><input id="search_delay" type="number" step="0.1" min="0.3" value="${c.search_delay??1}"></div>
-      <div><label>كل منتجات الأقسام</label><input id="node_delay" type="number" step="0.1" min="0.3" value="${c.node_delay??2}"></div>
-      <div><label>الأكثر مبيعاً</label><input id="top_delay" type="number" step="0.1" min="0.3" value="${c.top_delay??1.5}"></div>
-      <div><label>عدد صفحات الأكثر مبيعاً</label><input id="top_pages" type="number" min="1" max="20" value="${c.top_pages??4}"></div>
-    </div></div>
+    <p class="mute">التغييرات بتتطبق من اللفة الجاية لكل جامع.</p></div>
+  <div class="card"><h3>المتاجر</h3><p class="mute">اقفل أي متجر عشان الجامع بتاعه يقف (بيتطبق من اللفة الجاية).</p>${STORES.map(([k,n])=>`<div class="sw"><span>${n}</span>${tog('st_'+k,!c['off_store_'+k])}</div>`).join('')}</div>
   <button class="btn p" id="saveX" style="width:100%;padding:14px">حفظ إعدادات الجامع</button>`;
-  $('saveX').onclick=async()=>{const out={paused:$('paused').checked};Object.keys(c).filter(k=>k.startsWith('off_store_')).forEach(k=>out[k]=c[k]);LOOPS.forEach(([k])=>{if(!$('loop_'+k).checked)out['off_'+k]=true});
-    ['sweep_delay','search_delay','node_delay','top_delay','top_pages'].forEach(k=>{const v=parseFloat($(k).value);if(!isNaN(v))out[k]=v});
+  $('saveX').onclick=async()=>{const out={paused:$('paused').checked};STORES.forEach(([k])=>{if(!$('st_'+k).checked)out['off_store_'+k]=true});
     await rpc('admin_set_collector',{cfg:out});toast('اتحفظ — هيتطبق خلال 30 ثانية ✅')};
 }};
 if(TOKEN)login();

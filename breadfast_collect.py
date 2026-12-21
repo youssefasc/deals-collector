@@ -111,6 +111,17 @@ if __name__ == "__main__":
     import urllib.parse, urllib.error
     mode = sys.argv[1] if len(sys.argv) > 1 else "full"
     t0 = time.time()
+    try:
+        _u, _k, _t = os.environ["SUPABASE_URL"], os.environ["SUPABASE_KEY"], os.environ["INGEST_TOKEN"]
+        _r = urllib.request.Request(f"{_u}/rest/v1/rpc/collector_get_config", data=json.dumps({"token": _t}).encode(),
+                                    headers={"apikey": _k, "Authorization": "Bearer " + _k, "Content-Type": "application/json"})
+        _c = json.loads(urllib.request.urlopen(_r, timeout=30).read() or "{}") or {}
+        if _c.get("paused") or _c.get("off_store_breadfast"):
+            print("== stopped from admin panel", flush=True); sys.exit(0)
+    except SystemExit:
+        raise
+    except Exception:
+        pass
     os.makedirs("out", exist_ok=True)
     only = None
     if mode == "deals":
