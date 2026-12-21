@@ -1,5 +1,6 @@
 import {pass,SB,KEY} from './_sb.js';
 import {tursoReady} from './_turso.js';
+import {addBest} from './_best.js';
 import {wants,query,parse,comparator} from './_amz.js';
 export const config={runtime:'edge'};
 const out=(rows,maxAge)=>new Response(JSON.stringify(rows),{headers:{'content-type':'application/json; charset=utf-8','cache-control':`public, s-maxage=${maxAge}, stale-while-revalidate=300`,'access-control-allow-origin':'*'}});
@@ -12,7 +13,14 @@ export default async function(req){
     try{return out(await query(p),30)}catch(e){return new Response('bad',{status:400})}
   }
   if(!(/^deals_feed\?select=/.test(p)||(/^products\?select=/.test(p)&&(/&store=eq\.[a-z_0-9]+&/.test(p)||/&(title=ilike|and=\((or\()?title\.ilike)/.test(p)||/&order=first_seen\.desc&/.test(p)))))return new Response('bad',{status:400});
-  if(w==='none')return pass(p,15);
+  if(w==='none'){
+    const r=await pass(p,15);
+    if(!r.ok||/[?&]store=eq\./.test(p))return r;   // متجر واحد مختار: بنعرض منتجاته هو
+    const rows=await r.json();
+    const m=p.match(/[?&]store=in\.\(([^)]*)\)/);
+    await addBest([rows],m?m[1].split(','):null);
+    return new Response(JSON.stringify(rows),{headers:r.headers});
+  }
   if(w==='only'){try{return out(await query(p),15)}catch(e){return new Response('[]',{status:200,headers:{'content-type':'application/json'}})}}
   // كل المتاجر: بنجيب من الاتنين ونرتّب مع بعض
   const q=parse(p),need=q.limit+q.offset;

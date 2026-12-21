@@ -1,4 +1,5 @@
 import {pass} from './_sb.js';
+import {addBest} from './_best.js';
 import {tursoReady,one} from './_turso.js';
 export const config={runtime:'edge'};
 // بندمج ملخص أمازون (من Turso) مع ملخص باقي المتاجر
@@ -32,5 +33,6 @@ export default async function(){
       }
     }catch(e){}
   }
+  await addBest([h.hot||[],h.drops||[],h.fresh||[]]);
   return new Response(JSON.stringify(h),{headers:r.headers});
 }
