@@ -119,7 +119,6 @@ function home(){setNav('home');document.body.classList.remove('pp-open');clearIn
   <section class="sec"><div class="sec-h"><div><h2>🔥 أفضل عروض النهارده</h2><p>أقوى اللقطات النهارده من كل متجر</p></div><a href="#/deals?type=disc">شوف الكل ←</a></div><div class="rail" id="bestRail">${skel(6)}</div></section>
   <section class="sec"><div class="sec-h"><div><h2>🏷️ أعلى الخصومات</h2><p>أكبر نسبة خصم دلوقتي من كل المتاجر</p></div><a href="#/deals?type=disc">شوف الكل ←</a></div><div class="rail" id="discRail">${skel(6)}</div></section>
   <section class="sec"><div class="sec-h"><div><h2>💸 أرخص المنتجات</h2><p>منتجات سعرها دلوقتي أقل سعر سجلناه ليها</p></div><a href="#/deals?type=lowest">شوف الكل ←</a></div><div class="rail" id="lowRail">${skel(6)}</div></section>
-  <section class="sec" id="rankSec" hidden></section>
   <a class="tgban" href="https://t.me/offer_egypt" data-chan target="_blank" rel="noopener"><span>📢</span><div><b>انضم لقناة التليجرام — أهم حاجة!</b><small>أقوى اللقطات بتوصلك أول بأول قبل ما تخلص</small></div><i>انضم ←</i></a>
   <section class="sec"><div class="sec-h"><h2>إزاي بنشتغل؟</h2></div><div class="howc">
    <div><i>⏰</i><b>بنتابع على طول</b><span>بنقرا أسعار آلاف المنتجات من المتاجر المصرية كذا مرة في اليوم.</span></div>
@@ -142,8 +141,6 @@ function home(){setNav('home');document.body.classList.remove('pp-open');clearIn
   const sm=()=>superRows().then(r=>{const e=$('smRail');if(!e)return;const c=$('smChips');if(c){c.outerHTML=superChips(r,'smChips');$('smChips').onclick=ev=>{const b=ev.target.closest('.chip');if(b){SUPER_ST=b.dataset.v;sm()}}}
     const f=superFilt(r);e.innerHTML=f.length?f.slice(0,24).map(p=>card(p)).join(''):'<div class="empty">مفيش عروض دلوقتي في المتجر ده</div>'}).catch(()=>{});
   const disc=()=>cdn('deals_feed?select=id,store,title,image,price,list_price,prev_price,discount_pct,drop_pct,low_price,score,fake_discount,last_change&image=not.is.null&fake_discount=is.false&discount_pct=gte.10&order=discount_pct.desc&limit=20').then(r=>{const e=$('discRail');if(e&&r.length)e.innerHTML=cheapTop(r,okDisc).sort((a,b)=>b.discount_pct-a.discount_pct).map(p=>card(p)).join('')}).catch(()=>{});
-  const rank=()=>fetch('/api/cmp?rank=1').then(r=>r.json()).then(([x])=>{const e=$('rankSec'),v=x&&x.v;if(!e||!v||!v.rows||v.rows.length<2)return;const vis=visibleStores().filter(a=>a[3]).map(a=>a[0]);
-    e.innerHTML=`<div class="sec-h"><div><h2>🏆 مين الأرخص؟</h2><p>كل متجر بيطلع الأرخص في كام % من المنتجات اللي بيبيعها هو ومتاجر تانية</p></div></div><div class="rank">${v.rows.filter(a=>vis.includes(a[0])).map(([k,pc,ov],i)=>{const s=allStores().find(a=>a[0]===k);return `<a href="#/deals?store=${k}"><i>${i+1}</i><img src="${storeLogo(k,s[2],64)}" alt="" width="26" height="26" loading="lazy"><b>${esc(storeName(k))}</b><small>أغلى من الأرخص بـ ${ov}% في المتوسط</small><em>${pc}%</em><u><s style="width:${pc}%;background:${scol(k)[1]}"></s></u></a>`}).join('')}</div><p class="ranknote">محسوبة على ${fmt(v.groups)} منتج متطابق بين المتاجر، وبتتحدث كل نص ساعة. لو متجرين بنفس السعر بيتحسبوا الاتنين.</p>`;e.hidden=false}).catch(()=>{});rank();
   const refresh=()=>{getHome().then(drawHome).catch(()=>{});secs();disc();sm()};refresh();
   timer=setInterval(()=>{if(!document.hidden)refresh()},30000);
   document.title='عروض متتفوتش — أفضل عروض المتاجر المصرية في مكان واحد';

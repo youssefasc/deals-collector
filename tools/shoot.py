@@ -25,7 +25,6 @@ async def main():
         await go(S);await shot("n1");await go("#/deals?cat=snacks&store=spinneys");await shot("n2")
         await go("#/deals?store=noon_minutes&q="+quote("الملكة"));await shot("n3");await go("#/super");await shot("n4")
         await go("#/");await shot("n5");await pg.evaluate("document.querySelector('#smRail').scrollIntoView({block:'center'})");await shot("n6")
-        await pg.evaluate("document.querySelector('#rankSec').scrollIntoView({block:'center'})");await shot("n7")
         open("shots/log.txt","w").write(json.dumps(res,ensure_ascii=False,indent=1)+"\n"+"\n".join(errs))
         await b.close()
 asyncio.run(main())
