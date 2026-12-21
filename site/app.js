@@ -14,7 +14,7 @@ const CMPON=true;   // مقارنة الأسعار شغالة للكل
 let CMP=(CMPON&&ls_get('cmp_v1'))||{};
 function ls_get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}}
 function cmpLine(p){const e=CMP[p.id];if(!e)return '';const [n,mn,mst]=e;
-  return (+p.price)<=(+mn)+0.009?`🏷️ أرخص سعر بين ${n==2?'متجرين':n+' متاجر'}`:`💡 أرخص في ${esc(storeName(mst))} بـ ${fmt(mn)} ج`}
+  return (+p.price)<=(+mn)+0.009||mst===p.store?`🏷️ أرخص سعر بين ${n==2?'متجرين':n+' متاجر'}`:`💡 أرخص في ${esc(storeName(mst))} بـ ${fmt(mn)} ج`}
 // الأرخص هو الأساسي: لو نفس المنتج أرخص في متجر تاني بنعرض الأرخص مكانه، ومن غير تكرار في نفس القايمة.
 // ok = شرط القايمة (مثلا «نزل سعره»): لو الأرخص مش محققه مابنعرضش المنتج هناك بدل ما نقول معلومة غلط
 function cheapTop(rows,ok,shown){shown=shown||new Set();const out=[];for(const p of rows||[]){const b=p.best||p;if(p.best&&ok&&!ok(b))continue;if(shown.has(b.id))continue;shown.add(b.id);out.push(b)}return out}
