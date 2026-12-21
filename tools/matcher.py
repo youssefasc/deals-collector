@@ -454,12 +454,12 @@ def match(products, D, decisions=None):
             continue
         cands.sort()
         # نفس الوصف لازم يكون له أحجام تانية معروفة نقيسها، عشان نعرف إن السعر بيفرّق بينها
-        sizes_known = {byid[m]["size"] for _, u in cands for m in units[u]}
+        sizes_known = {byid[m]["size"] for _, u in cands for m in units[u] if byid[m]["size"]}
         if cands[0][0] <= 0.10 and (len(cands) == 1 and len(sizes_known) == 1 and cands[0][0] <= 0.06 or len(cands) > 1 and cands[1][0] >= 0.35):
             u = cands[0][1]
             if decisions.get(tuple(sorted((p["id"], next(iter(units[u])))))) is False:
                 continue
-            units[u].add(p["id"])
+            units[u].add(p["id"]); byid[p["id"]] = p
             g = gid_of.get(next(iter(units[u] - {p["id"]})))
             if g is not None:
                 groups[g].add(p["id"])
