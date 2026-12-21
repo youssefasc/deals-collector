@@ -427,7 +427,7 @@ def match(products, D, decisions=None):
     ok_edges = []
     for s_, a, b in edges:
         lo, hi = sorted((price[a], price[b]))
-        if lo > 0 and hi / lo <= MAX_RATIO:
+        if (lo > 0 and hi / lo <= MAX_RATIO) or decisions.get(tuple(sorted((a, b)))) is True:
             ok_edges.append((s_, a, b))
         else:
             review.append((round(s_, 3), a, b))   # فرق سعر كبير = غالبا حجم/نوع مختلف → مراجعة
@@ -457,7 +457,12 @@ def match(products, D, decisions=None):
                 ok_edges.append((2.0, a["id"], b["id"]))
     store_of = {p["id"]: p["store"] for p in products}
     base = {p["id"]: regular(p) for p in products}
-    groups = union(ok_edges, store_of, base)
+    # اللي اتراجع واتأكد إنه نفس المنتج (من شاشة المراجعة) بيدخل على طول، من غير حارس السعر
+    approved = set()
+    for (x, y), ok in decisions.items():
+        if ok and x in store_of and y in store_of and store_of[x] != store_of[y]:
+            ok_edges.append((3.0, x, y)); approved |= {x, y}
+    groups = union(ok_edges, store_of, base, approved)
 
     # منتجات من غير حجم (نون مينتس مثلا): بنضمها بس لو نفس الماركة ونفس الوصف بالظبط، وسعرها العادي قريب (±١٠٪)
     # من حجم واحد بس من المنتج ده، وكل الأحجام التانية بعيدة عنها (+٣٥٪) — غير كده مفيش مطابقة
@@ -519,7 +524,7 @@ MAX_RATIO = 1.6
 AUTO, REVIEW = 0.7, 0.35
 
 
-def union(edges, store_of, price=None):
+def union(edges, store_of, price=None, approved=frozenset()):
     """يجمع الأزواج في مجموعات؛ المجموعة متاخدش أكتر من منتج من نفس المتجر (الأقوى الأول)."""
     gid, members = {}, {}
     for s, a, b in sorted(edges, reverse=True):
@@ -544,6 +549,6 @@ def union(edges, store_of, price=None):
     if price:   # حارس السعر على المجموعة كلها كمان
         for g in list(members):
             ps = [price[x] for x in members[g] if price[x] > 0]
-            if not ps or max(ps) / min(ps) > MAX_RATIO:
+            if not ps or (max(ps) / min(ps) > MAX_RATIO and not (members[g] & approved)):
                 del members[g]
     return members
