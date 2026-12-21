@@ -299,8 +299,11 @@ def prep(products, D):
         if "بالوزن" in t or "by weight" in t or "per kg" in t or "كومبو" in t or "combo" in t:
             continue
         sz = size_of(t)
-        if not sz:
-            continue
+        if not sz and p.get("url"):
+            # سبينيس وغيره: الحجم ساعات مش في الاسم بس موجود في رابط المنتج (juhayna-full-cream-milk-200-ml)
+            path = re.sub(r"^https?://[^/]+", "", p["url"]).split("?")[0]
+            path = re.sub(r"/s/\d+/?$", "", path)
+            sz = size_of(norm(re.sub(r"[-_/]+", " ", path.split("/")[-1] if path.split("/")[-1] else path)))
         bid, rest = D.brand(t)
         if not bid:
             continue
@@ -313,7 +316,7 @@ def prep(products, D):
             ws = [w for w in ws if w not in ("دسم", "كريمه", "نسبه")]
         if not ws:
             continue
-        out.append({**p, "brand": bid, "size": sz, "ws": ws, "crit": cr})
+        out.append({**p, "brand": bid, "size": sz, "ws": ws, "crit": cr})   # size=None → بيتطابق بس بالسعر (تحت)
     return out
 
 
@@ -332,7 +335,9 @@ def ean_of(p):
 def match(products, D, decisions=None):
     """يرجع (مجموعات مؤكدة، أزواج للمراجعة)."""
     decisions = decisions or {}
-    P = prep(products, D)
+    P_all = prep(products, D)
+    P = [p for p in P_all if p["size"]]
+    NOSIZE = [p for p in P_all if not p["size"]]
     df = collections.Counter(w for p in P for w in set(p["ws"]))
     N = len(P) or 1
     idf = lambda w: math.log(N / (1 + df[w])) + 1
@@ -353,7 +358,7 @@ def match(products, D, decisions=None):
         return 0.7 + 0.3 * cov
 
     blocks = collections.defaultdict(list)
-    for p in P:
+    for p in P:  # noqa
         blocks[(p["brand"], p["size"])].append(p)
     edges, review = [], []
     for key, ps in blocks.items():
@@ -424,6 +429,45 @@ def match(products, D, decisions=None):
     store_of = {p["id"]: p["store"] for p in products}
     base = {p["id"]: regular(p) for p in products}
     groups = union(ok_edges, store_of, base)
+
+    # منتجات من غير حجم (نون مينتس مثلا): بنضمها بس لو نفس الماركة ونفس الوصف بالظبط، وسعرها العادي قريب (±١٠٪)
+    # من حجم واحد بس من المنتج ده، وكل الأحجام التانية بعيدة عنها (+٣٥٪) — غير كده مفيش مطابقة
+    gid_of = {x: g for g, ms in groups.items() for x in ms}
+    units = collections.defaultdict(set)
+    for p in P:
+        units[gid_of.get(p["id"], p["id"])].add(p["id"])
+    byid = {p["id"]: p for p in P}
+    for p in NOSIZE:
+        if p["id"] in gid_of:
+            continue
+        cands = []
+        for u, ms in units.items():
+            if any(store_of[m] == p["store"] for m in ms):
+                continue
+            same = [byid[m] for m in ms if byid[m]["brand"] == p["brand"] and byid[m]["crit"] == p["crit"] and sim(p, byid[m]) >= AUTO]
+            if not same:
+                continue
+            ps = sorted(base[m] for m in ms if base[m] > 0)
+            if ps:
+                cands.append((abs(base[p["id"]] - ps[len(ps) // 2]) / ps[len(ps) // 2], u))
+        if not cands:
+            continue
+        cands.sort()
+        # نفس الوصف لازم يكون له أحجام تانية معروفة نقيسها، عشان نعرف إن السعر بيفرّق بينها
+        sizes_known = {byid[m]["size"] for _, u in cands for m in units[u]}
+        if cands[0][0] <= 0.10 and (len(cands) == 1 and len(sizes_known) == 1 and cands[0][0] <= 0.06 or len(cands) > 1 and cands[1][0] >= 0.35):
+            u = cands[0][1]
+            if decisions.get(tuple(sorted((p["id"], next(iter(units[u])))))) is False:
+                continue
+            units[u].add(p["id"])
+            g = gid_of.get(next(iter(units[u] - {p["id"]})))
+            if g is not None:
+                groups[g].add(p["id"])
+            else:
+                groups[min(units[u])] = set(units[u])
+            for x in units[u]:
+                gid_of[x] = g if g is not None else min(units[u])
+    groups = {g: ms for g, ms in groups.items() if len({store_of[x] for x in ms}) >= 2}
     return groups, review, P
 
 
