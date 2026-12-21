@@ -437,11 +437,16 @@ def match(products, D, decisions=None):
     for p in P:
         units[gid_of.get(p["id"], p["id"])].add(p["id"])
     byid = {p["id"]: p for p in P}
+    ubrand = collections.defaultdict(set)
+    for u, ms in units.items():
+        for m in ms:
+            ubrand[byid[m]["brand"]].add(u)
     for p in NOSIZE:
         if p["id"] in gid_of:
             continue
         cands = []
-        for u, ms in units.items():
+        for u in ubrand.get(p["brand"], ()):
+            ms = units[u]
             if any(store_of[m] == p["store"] for m in ms):
                 continue
             same = [byid[m] for m in ms if byid[m]["brand"] == p["brand"] and byid[m]["crit"] == p["crit"] and sim(p, byid[m]) >= AUTO]
