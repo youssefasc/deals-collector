@@ -295,7 +295,7 @@ body.is-home .top-in{padding-bottom:58px}
 .store-name{align-self:flex-start;border-radius:20px;padding:2px 8px 2px 3px;font-size:11px;font-weight:800}
 .store-name img{border-radius:50%;background:#fff}
 .off{background:#111827;border-radius:20px;font-size:11px;padding:1px 8px}
-.card .save,.card .hotbar{display:none}
+.card .hotbar{display:none}
 .price s{color:#a9b2c0}
 body.is-home .top{position:relative}
 /* مقارنة الأسعار */
@@ -321,3 +321,14 @@ body.is-home .top{position:relative}
 .brand small .dot{background:#4ade80;box-shadow:0 0 0 3px rgba(74,222,128,.3)}
 @media(max-width:900px){.brand b{font-size:20px}}
 .cmpr.na{opacity:.75}.cmpna{font-size:13px!important;color:#9ca3af;font-weight:800}
+
+/* الحجم على الصورة + وفّر كام + مين الأرخص */
+.card .img .szb{position:absolute;bottom:4px;left:4px;z-index:2;background:rgba(17,24,39,.82);color:#fff;font-size:10.5px;font-weight:800;padding:2px 8px;border-radius:8px;line-height:1.5}
+.card .save{background:#ffe066;color:#3d2f00;font-size:11.5px;padding:1px 9px}
+.rank{background:#fff;border:1px solid #eef1f5;border-radius:20px;padding:4px 14px}
+.rank a{display:grid;grid-template-columns:16px 26px auto 1fr 46px;align-items:center;column-gap:8px;row-gap:7px;padding:11px 0;color:inherit}
+.rank a+a{border-top:1px solid #f1f3f7}
+.rank i{font-style:normal;font-weight:800;color:#a1a7b3;font-size:13px}.rank img{border-radius:8px}.rank b{font-size:14px;font-weight:800;white-space:nowrap}
+.rank small{font-size:11px;color:var(--mute);text-align:left}.rank em{font-style:normal;font-weight:900;font-size:16px;text-align:left}
+.rank u{grid-column:1/-1;height:8px;border-radius:8px;background:#f1f3f7;overflow:hidden;text-decoration:none}.rank u s{display:block;height:100%;border-radius:8px}
+.ranknote{font-size:11.5px;color:var(--mute);margin:8px 4px 0}

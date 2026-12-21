@@ -51,6 +51,19 @@ const scol=k=>SCOL[k]||['#f3f4f6','#4b5563'];
 function storeTag(k){const s=allStores().find(x=>x[0]===k);return s?`<span class="store-name" style="background:${scol(k)[0]};color:${scol(k)[1]}"><img src="${storeLogo(k,s[2],32)}" alt="" loading="lazy" width="16" height="16">${esc(storeName(k))}</span>`:''}
 function visibleCats(){const h=SITE.hidden_cats||[];return CATS.filter(c=>!h.includes(c[0]))}
 
+/* ---------- الحجم من اسم المنتج (لو مش واضح مبنكتبش حاجة) ---------- */
+const SZ_U={'كجم':['كجم'],'كيلوجرام':['كجم'],'كيلو جرام':['كجم'],'كيلو':['كجم'],'ك':['كجم'],'kilo':['كجم'],'kg':['كجم'],'kgs':['كجم'],'k':['كجم'],'جم':['جم'],'جرام':['جم'],'جرامات':['جم'],'غرام':['جم'],'غ':['جم'],'ج':['جم'],'g':['جم'],'gm':['جم'],'gms':['جم'],'gr':['جم'],'gram':['جم'],'grams':['جم'],'مل':['مل'],'ملي':['مل'],'مللي':['مل'],'ملل':['مل'],'ml':['مل'],'لتر':['لتر'],'ل':['لتر'],'l':['لتر'],'lt':['لتر'],'ltr':['لتر'],'liter':['لتر'],'litre':['لتر'],'liters':['لتر']};
+const SZ_RE=new RegExp('(^|[^\\d.,/\\\\+a-z\\u0621-\\u064a])(\\d+(?:[.,]\\d+)?)\\s*-?\\s*('+Object.keys(SZ_U).sort((a,b)=>b.length-a.length).join('|')+')(?![\\da-z\\u0621-\\u064a])','g');
+const SZ_ONE='(?:جم|جرام|مللي|ملي|مل|لتر|كجم|كيلو|gm|g|ml|l|kg)';
+function sizeOf(t){t=String(t||'').toLowerCase().replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[\u200e\u200f\u0640]/g,'');
+  const all=[...t.matchAll(SZ_RE)].map(m=>[+m[2].replace(',','.'),SZ_U[m[3]][0]]).filter(x=>x[0]>0&&x[0]<10000);if(!all.length)return null;
+  const base=([q,u])=>u==='كجم'||u==='لتر'?[q*1000,u==='كجم'?'جم':'مل']:[q,u];
+  if(new Set(all.map(x=>base(x).join(''))).size>1||/\d\s*\+\s*\d/.test(t))return null;
+  let [q,u]=base(all[0]);if(q<1||q>30000||/\b[48]k\b.*|\btv\b|uhd|شاشة/.test(t)&&/\d\s*k\b/.test(t))return null;
+  const cm=/سم|cm|inch|بوصة|مخدة|فوطة|فوطه|منشفة|كيس|اكياس|أكياس/.test(t),m=cm?null:t.match(new RegExp('(?:^|[^\\d.])(\\d{1,2})\\s*[x×*]\\s*\\d+(?:[.,]\\d+)?\\s*'+SZ_ONE))||t.match(new RegExp('\\d\\s*'+SZ_ONE+'\\s*[x×*]\\s*(\\d{1,2})(?![\\d.])'));
+  if(!cm&&/\d\s*[x×*]\s*1(?!\d)/.test(t))return null;const n=m&&+m[1]>1?+m[1]:1;
+  const lb=q>=1000?+(q/1000).toFixed(2)+' '+(u==='جم'?'كجم':'لتر'):+q.toFixed(1)+' '+u;return {q,u,n,label:n>1?n+' × '+lb:lb}}
+
 /* ---------- card ---------- */
 function card(p,live){
   SEEN.set(p.id,p);
@@ -62,10 +75,10 @@ function card(p,live){
   const sc=p.score||0;
   return `<a class="card${fresh?' fresh':''}" style="--sc:${scol(p.store)[1]}" href="#/p/${encodeURIComponent(p.id)}">
   <div class="img">${p.image?`<img loading="lazy" decoding="async" src="${esc(thumb(p.image))}" alt="" onload="this.classList.add('ok')" data-o="${esc(p.image)}" onerror="if(this.dataset.o&&this.src!==this.dataset.o){this.src=this.dataset.o;this.dataset.o=''}else{this.outerHTML='<span class=noimg>📦</span>'}">`:'<span class="noimg">📦</span>'}
-  ${pct>0?`<span class="off">-${pct}%</span>`:''}${p.fake_discount?'<span class="fakeb">⚠️ خصم مشكوك</span>':atLow?'<span class="lowb">⭐ أقل سعر</span>':''}${p.drop_pct>0?`<span class="dropb">↓ نزل ${p.drop_pct}%</span>`:''}${p.first_seen&&Date.now()-new Date(p.first_seen)<864e5?`<span class="newb">🆕 ${ago(p.first_seen)}</span>`:''}</div>
+  ${pct>0?`<span class="off">-${pct}%</span>`:''}${p.fake_discount?'<span class="fakeb">⚠️ خصم مشكوك</span>':atLow?'<span class="lowb">⭐ أقل سعر</span>':''}${p.drop_pct>0?`<span class="dropb">↓ نزل ${p.drop_pct}%</span>`:''}${p.first_seen&&Date.now()-new Date(p.first_seen)<864e5?`<span class="newb">🆕 ${ago(p.first_seen)}</span>`:''}${(z=>z?`<span class="szb">${z.label}</span>`:'')(sizeOf(p.title))}</div>
   <div class="body"><div class="ctop">${storeTag(p.store)}</div><div class="title">${esc(p.title)}</div>
   <div class="price"><b>${fmt(pr)} <small>ج.م</small></b>${was?`<s>${fmt(was)}</s>`:''}</div>
-  ${was&&was-pr>=1?`<div class="save">وفّر ${fmt(was-pr)} ج</div>`:''}
+  ${was&&was-pr>=1&&!p.fake_discount?`<div class="save">وفّر ${fmt(was-pr)} جنيه</div>`:''}
   ${CMPON?`<div class="cmpl" data-i="${esc(p.id)}">${cmpLine(p)}</div>`:''}
   ${CHECKED[p.store]?`<div class="chk">✓ السعر متأكد منه ${ago(CHECKED[p.store])}</div>`:''}
   <div class="hotbar" title="قوة اللقطة ${sc}"><i style="width:${Math.max(4,sc)}%"></i></div>
@@ -89,6 +102,7 @@ function home(){setNav('home');document.body.classList.remove('pp-open');clearIn
   <section class="sec"><div class="sec-h"><div><h2>🔥 أفضل عروض النهارده</h2><p>أقوى اللقطات النهارده من كل متجر</p></div><a href="#/deals?type=disc">شوف الكل ←</a></div><div class="rail" id="bestRail">${skel(6)}</div></section>
   <section class="sec"><div class="sec-h"><div><h2>🏷️ أعلى الخصومات</h2><p>أكبر نسبة خصم دلوقتي من كل المتاجر</p></div><a href="#/deals?type=disc">شوف الكل ←</a></div><div class="rail" id="discRail">${skel(6)}</div></section>
   <section class="sec"><div class="sec-h"><div><h2>💸 أرخص المنتجات</h2><p>منتجات سعرها دلوقتي أقل سعر سجلناه ليها</p></div><a href="#/deals?type=lowest">شوف الكل ←</a></div><div class="rail" id="lowRail">${skel(6)}</div></section>
+  <section class="sec" id="rankSec" hidden></section>
   <a class="tgban" href="https://t.me/offer_egypt" data-chan target="_blank" rel="noopener"><span>📢</span><div><b>انضم لقناة التليجرام — أهم حاجة!</b><small>أقوى اللقطات بتوصلك أول بأول قبل ما تخلص</small></div><i>انضم ←</i></a>
   <section class="sec"><div class="sec-h"><h2>إزاي بنشتغل؟</h2></div><div class="howc">
    <div><i>⏰</i><b>بنتابع على طول</b><span>بنقرا أسعار آلاف المنتجات من المتاجر المصرية كذا مرة في اليوم.</span></div>
@@ -111,6 +125,8 @@ function home(){setNav('home');document.body.classList.remove('pp-open');clearIn
   const sm=()=>superRows().then(r=>{const e=$('smRail');if(!e)return;const c=$('smChips');if(c){c.outerHTML=superChips(r,'smChips');$('smChips').onclick=ev=>{const b=ev.target.closest('.chip');if(b){SUPER_ST=b.dataset.v;sm()}}}
     const f=superFilt(r);e.innerHTML=f.length?f.slice(0,24).map(p=>card(p)).join(''):'<div class="empty">مفيش عروض دلوقتي في المتجر ده</div>'}).catch(()=>{});
   const disc=()=>cdn('deals_feed?select=id,store,title,image,price,list_price,prev_price,discount_pct,drop_pct,low_price,score,fake_discount,last_change&image=not.is.null&fake_discount=is.false&discount_pct=gte.10&order=discount_pct.desc&limit=20').then(r=>{const e=$('discRail');if(e&&r.length)e.innerHTML=cheapTop(r,okDisc).sort((a,b)=>b.discount_pct-a.discount_pct).map(p=>card(p)).join('')}).catch(()=>{});
+  const rank=()=>fetch('/api/cmp?rank=1').then(r=>r.json()).then(([x])=>{const e=$('rankSec'),v=x&&x.v;if(!e||!v||!v.rows||v.rows.length<2)return;const vis=visibleStores().filter(a=>a[3]).map(a=>a[0]);
+    e.innerHTML=`<div class="sec-h"><div><h2>🏆 مين الأرخص؟</h2><p>كل متجر بيطلع الأرخص في كام % من المنتجات اللي بيبيعها هو ومتاجر تانية</p></div></div><div class="rank">${v.rows.filter(a=>vis.includes(a[0])).map(([k,pc,ov],i)=>{const s=allStores().find(a=>a[0]===k);return `<a href="#/deals?store=${k}"><i>${i+1}</i><img src="${storeLogo(k,s[2],64)}" alt="" width="26" height="26" loading="lazy"><b>${esc(storeName(k))}</b><small>أغلى من الأرخص بـ ${ov}% في المتوسط</small><em>${pc}%</em><u><s style="width:${pc}%;background:${scol(k)[1]}"></s></u></a>`}).join('')}</div><p class="ranknote">محسوبة على ${fmt(v.groups)} منتج متطابق بين المتاجر، وبتتحدث كل نص ساعة. لو متجرين بنفس السعر بيتحسبوا الاتنين.</p>`;e.hidden=false}).catch(()=>{});rank();
   const refresh=()=>{getHome().then(drawHome).catch(()=>{});secs();disc();sm()};refresh();
   timer=setInterval(()=>{if(!document.hidden)refresh()},30000);
   document.title='عروض متتفوتش — أفضل عروض المتاجر المصرية في مكان واحد';
@@ -337,6 +353,9 @@ function setNav(r){document.body.classList.toggle('is-home',r==='home');document
 $('topSearch').onsubmit=e=>{e.preventDefault();const v=$('topQ').value.trim();$('topQ').blur();go({q:v,store:'',cat:'',type:''})};
 document.addEventListener('click',e=>{if(e.target.closest('#searchBtn')){e.preventDefault();scrollTo({top:0,behavior:'smooth'});setTimeout(()=>$('topQ').focus(),250)}});
 function go(o){const p=new URLSearchParams();for(const k of ['q','store','cat','type','sort'])if(o[k])p.set(k,o[k]);const h='#/deals'+(p.toString()?'?'+p:'');if(location.hash===h)route();else location.hash=h}
+function catsPage(){setNav('cats');clearInterval(timer);document.body.classList.remove('pp-open');
+  $('app').innerHTML=`<div class="fhead"><h1>🗂 <span>الأقسام</span></h1><p>اختار القسم اللي يهمك</p></div><div class="catgrid">${visibleCats().slice(1).map(([k,i,n])=>`<a href="#/deals?cat=${k}"><i>${i}</i><b>${n}</b></a>`).join('')}</div>`;
+  document.title='الأقسام — عروض متتفوتش';scrollTo(0,0)}
 let SUPER=null,SUPER_ST='',SUPER_SORT='pct';
 const SUPER_SORTS=SORTS;   // نفس ترتيب كل صفحات الموقع
 function superTiles(rows,id){const ks=[...new Set(rows.map(p=>p.store))];const o=visibleStores().filter(x=>ks.includes(x[0]));
