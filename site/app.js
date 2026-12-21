@@ -198,15 +198,17 @@ function feed(){setNav(st.type==='drop'?'drop':'deals');document.body.classList.
   ${st.store&&stale(st.store)?`<div class="notice">⏸ أسعار ${esc(sn)} متحدثة آخر مرة ${ago(stale(st.store))} — بنحدّثها على فترات، فاتأكد من السعر في المتجر قبل ما تشتري.</div>`:''}<section class="grid" id="grid"></section><div class="sentinel" id="sent"></div>`;
   $('typeChips').innerHTML=TYPES.map(([v,t])=>`<button class="chip ${st.type===v?'on':''}" data-v="${v}">${t}</button>`).join('');
   $('typeChips').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;st.type=b.dataset.v;rerender()};
-  $('sortSel').onchange=e=>{st.sort=e.target.value;loadPage(true)};
+  $('sortSel').onchange=e=>{st.sort=e.target.value;syncUrl();loadPage(true)};
   $('fltBtn').onclick=openSheet;
   $('stTiles').onclick=e=>{const b=e.target.closest('.tile');if(!b)return;st.store=b.dataset.v;st.stores=[];rerender()};
   $('ctTiles').onclick=e=>{const b=e.target.closest('.tile');if(!b)return;st.cat=b.dataset.v;rerender()};
   $('ctMore').onclick=()=>{st.catsOpen=!$('ctTiles').classList.contains('open');$('ctTiles').classList.toggle('open',st.catsOpen);$('ctMore').textContent=st.catsOpen?'أقل ▴':'كل الأقسام ▾'};
-  st.first=true;st.seen.clear();loadPage(true);
+  syncUrl();st.first=true;st.seen.clear();loadPage(true);
   if(io)io.disconnect();io=new IntersectionObserver(es=>{if(es[0].isIntersecting&&!st.loading&&!st.done&&st.offset)loadPage(false)},{rootMargin:'900px'});io.observe($('sent'));
   timer=setInterval(liveTop,15000);
 }
+/* نكتب الفلتر والترتيب في اللينك عشان لما ترجع من صفحة منتج يفضلوا زي ما هما */
+function syncUrl(){if(!location.hash.startsWith('#/deals'))return;const p=new URLSearchParams();for(const k of ['q','store','cat','type','sort','pct','since'])if(st[k])p.set(k,st[k]);if((st.stores||[]).length)p.set('stores',st.stores.join(','));const h='#/deals'+(p.toString()?'?'+p:'');if(location.hash!==h)history.replaceState(null,'',h)}
 function rerender(){st.all=false;st.autoAll=false;const y=scrollY;feed();scrollTo(0,Math.min(y,140))}
 function openSheet(){
   let bg=$('sheetBg');if(!bg){document.body.insertAdjacentHTML('beforeend','<div class="sheet-bg" id="sheetBg"></div><div class="sheet" id="sheet"></div>');bg=$('sheetBg')}
@@ -321,7 +323,7 @@ function route(){const hsh=location.hash;
   const m=hsh.match(/^#\/p\/(.+)/);if(m)return product(decodeURIComponent(m[1]));
   if(hsh==='#stores'){if(!$('storeGrid'))home();setNav('stores');setTimeout(()=>$('stores').scrollIntoView({behavior:'smooth',block:'start'}),30);return}
   if(hsh.startsWith('#/deals')){const p=new URLSearchParams(hsh.split('?')[1]||'');
-    Object.assign(st,{stores:(p.get('stores')||'').split(',').filter(Boolean),store:p.get('store')||'',type:p.get('type')||'',cat:p.get('cat')||'',q:p.get('q')||'',pct:0,since:0,all:false,autoAll:false,sort:p.get('sort')||SITE.default_sort||'new'});
+    Object.assign(st,{stores:(p.get('stores')||'').split(',').filter(Boolean),store:p.get('store')||'',type:p.get('type')||'',cat:p.get('cat')||'',q:p.get('q')||'',pct:+p.get('pct')||0,since:+p.get('since')||0,all:false,autoAll:false,sort:p.get('sort')||SITE.default_sort||'new'});
     $('topQ').value=st.q;feed();document.title=(st.q||'العروض')+' — عروض متتفوتش';scrollTo(0,0);return}
   home()}
 addEventListener('hashchange',route);
