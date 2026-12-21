@@ -423,6 +423,10 @@ def match(products, D, decisions=None):
                 if kind == "ok" and back and back[0] == "ok" and back[2]["id"] == pid and s >= AUTO:
                     edges.append((s, pid, q["id"]))
                 elif s >= REVIEW:
+                    fa = {c for c in byid[pid]["crit"] if c.startswith("f:")}
+                    fb = {c for c in q["crit"] if c.startswith("f:")}
+                    if bool(fa) != bool(fb):
+                        continue   # سادة قدام بطعم (فيتا سادة ≠ فيتا بالشيدر) = منتج تاني، مش محتاج مراجعة
                     review.append((round(s, 3), pid, q["id"]))
     price = {p["id"]: regular(p) for p in P}
     ok_edges = []
