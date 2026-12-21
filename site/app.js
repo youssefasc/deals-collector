@@ -33,7 +33,9 @@ function allStores(){const o=SITE.stores||{};const extra=Object.keys(o).filter(k
 function storeLogo(k,dom,sz){const c=(SITE.stores||{})[k];return c&&c.logo?c.logo:`https://www.google.com/s2/favicons?domain=${dom}&sz=${sz||128}`}
 function visibleStores(){const o=SITE.stores||{};return allStores().filter(x=>!HIDE_ST.includes(x[0])&&!(o[x[0]]&&o[x[0]].hidden)).map(x=>{const c=o[x[0]];return c?[x[0],c.name||x[1],x[2],c.on===undefined?x[3]:(c.on?1:0)]:x}).sort((a,b)=>b[3]-a[3])}
 function storeName(k){const o=(SITE.stores||{})[k];return (o&&o.name)||(allStores().find(x=>x[0]===k)||[,'المتجر'])[1]}
-function storeTag(k){const s=allStores().find(x=>x[0]===k);return s?`<span class="store-name"><img src="${storeLogo(k,s[2],32)}" alt="" loading="lazy" width="16" height="16">${esc(storeName(k))}</span>`:''}
+const SCOL={breadfast:['#f6ecf6','#7a1f7a'],talabat:['#fff0e8','#c8460a'],carrefour:['#ebf1fb','#1f4fa8'],hyperone:['#eef1fb','#0d3aa9'],spinneys:['#ecf6ef','#2e7d4f'],noon_minutes:['#fffbe0','#8a7300']};
+const scol=k=>SCOL[k]||['#f3f4f6','#4b5563'];
+function storeTag(k){const s=allStores().find(x=>x[0]===k);return s?`<span class="store-name" style="background:${scol(k)[0]};color:${scol(k)[1]}"><img src="${storeLogo(k,s[2],32)}" alt="" loading="lazy" width="16" height="16">${esc(storeName(k))}</span>`:''}
 function visibleCats(){const h=SITE.hidden_cats||[];return CATS.filter(c=>!h.includes(c[0]))}
 
 /* ---------- card ---------- */
@@ -45,7 +47,7 @@ function card(p,live){
   const pct=p.discount_pct>0?p.discount_pct:(was?Math.round((1-pr/was)*100):0);
   const atLow=p.low_price&&pr<=+p.low_price&&p.drop_pct>0;
   const sc=p.score||0;
-  return `<a class="card${fresh?' fresh':''}" href="#/p/${encodeURIComponent(p.id)}">
+  return `<a class="card${fresh?' fresh':''}" style="--sc:${scol(p.store)[1]}" href="#/p/${encodeURIComponent(p.id)}">
   <div class="img">${p.image?`<img loading="lazy" decoding="async" src="${esc(thumb(p.image))}" alt="" onload="this.classList.add('ok')" data-o="${esc(p.image)}" onerror="if(this.dataset.o&&this.src!==this.dataset.o){this.src=this.dataset.o;this.dataset.o=''}else{this.outerHTML='<span class=noimg>📦</span>'}">`:'<span class="noimg">📦</span>'}
   ${pct>0?`<span class="off">-${pct}%</span>`:''}${p.fake_discount?'<span class="fakeb">⚠️ خصم مشكوك</span>':atLow?'<span class="lowb">⭐ أقل سعر</span>':''}${p.drop_pct>0?`<span class="dropb">↓ نزل ${p.drop_pct}%</span>`:''}${p.first_seen&&Date.now()-new Date(p.first_seen)<864e5?`<span class="newb">🆕 ${ago(p.first_seen)}</span>`:''}</div>
   <div class="body"><div class="ctop">${storeTag(p.store)}</div><div class="title">${esc(p.title)}</div>
@@ -67,9 +69,9 @@ async function getHome(){
 }
 function home(){setNav('home');document.body.classList.remove('pp-open');clearInterval(timer);
   const app=$('app');const s=SITE;
-  app.innerHTML=`<section class="statcard"><div class="sc-h"><b>⚡ بنتابع الأسعار 24 ساعة</b><small><i class="dot"></i> مباشر</small></div><div class="nums" id="landStats"></div></section>
-  <section class="storebox" id="stores"><div class="sec-h"><div><h2>🏪 تسوّق حسب المتجر</h2><p>اختار متجرك وشوف كل عروضه</p></div><a href="#/deals">كل المتاجر ←</a></div><div class="stores" id="storeGrid"></div></section>
-  <section class="sec"><div class="sec-h"><div><h2>🛒 عروض سوبر ماركت متتفوتش</h2><p>الألبان والجبن والبيض، الزيوت والسمن، الرز، السكر، الملح، الدقيق، الشاي، المكرونة، جهينة، المراعي، مكرونة الملكة، مولفيكس</p></div><a href="#/super">شوف الكل ←</a></div><div id="smChips"></div><div class="rail" id="smRail">${skel(6)}</div></section>
+  app.innerHTML=`<section class="statcard2" id="landStats"></section>
+  <section class="storebox2" id="stores"><h2 class="h2s">المتاجر</h2><div class="stores2" id="storeGrid"></div></section>
+  <section class="sec"><div class="sec-h"><h2>عروض سوبر ماركت متتفوتش</h2><a href="#/super">الكل</a></div><div id="smChips"></div><div class="rail" id="smRail">${skel(6)}</div></section>
   <section class="sec"><div class="sec-h"><div><h2>🔥 أفضل عروض النهارده</h2><p>أقوى اللقطات النهارده من كل متجر</p></div><a href="#/deals?type=disc">شوف الكل ←</a></div><div class="rail" id="bestRail">${skel(6)}</div></section>
   <section class="sec"><div class="sec-h"><div><h2>🏷️ أعلى الخصومات</h2><p>أكبر نسبة خصم دلوقتي من كل المتاجر</p></div><a href="#/deals?type=disc">شوف الكل ←</a></div><div class="rail" id="discRail">${skel(6)}</div></section>
   <section class="sec"><div class="sec-h"><div><h2>💸 أرخص المنتجات</h2><p>منتجات سعرها دلوقتي أقل سعر سجلناه ليها</p></div><a href="#/deals?type=lowest">شوف الكل ←</a></div><div class="rail" id="lowRail">${skel(6)}</div></section>
@@ -102,8 +104,9 @@ function home(){setNav('home');document.body.classList.remove('pp-open');clearIn
 function drawHome(h){
   {const el=$('freshRail');if(el&&h&&h.fresh&&h.fresh.length&&el.querySelector('.sk'))el.innerHTML=h.fresh.map(p=>card(p)).join('')}
   if(!$('storeGrid'))return;const c=h.counts||{},ac=h.all_counts||{};
-  $('storeGrid').innerHTML=visibleStores().map(([k,n,dom,on])=>`<a class="store ${on?'':'soon'}" href="${on?'#/deals?store='+k:'#'}" data-soon="${on?'':esc(n)}">${on?'<span class="tag"></span>':''}<span class="lg"><img src="${storeLogo(k,dom)}" alt="" loading="lazy" onerror="this.replaceWith(document.createTextNode('${esc(n[0])}'))"></span><b>${esc(n)}</b><small>${on?(ac[k]?fmt(ac[k])+' منتج':'مباشر'):'قريباً'}</small>${on&&c[k]?`<em class="dealsn">🔥 ${fmt(c[k])} عرض</em>`:''}${on&&stale(k)?`<em class="paused">⏸ آخر تحديث ${ago(stale(k))}</em>`:on&&(h.maxdisc||{})[k]?`<em class="upto">خصم لحد ${h.maxdisc[k]}%</em>`:''}</a>`).join('');
-  $('landStats').innerHTML=`<div><b>${fmt(h.all_total||h.total)}</b><span>منتج بنتابعه</span></div><div><b>${fmt(h.total)}</b><span>عرض شغال</span></div><div><b>${visibleStores().filter(x=>x[3]).length}</b><span>متجر مصري</span></div><div><b>${fmt(h.drops_24h)}</b><span>سعر نزل النهارده</span></div>`;
+  $('storeGrid').innerHTML=visibleStores().map(([k,n,dom,on])=>`<a class="store store2 ${on?'':'soon'}" style="background:${scol(k)[0]};color:${scol(k)[1]}" href="${on?'#/deals?store='+k:'#'}" data-soon="${on?'':esc(n)}"><span class="lg"><img src="${storeLogo(k,dom)}" alt="" loading="lazy" onerror="this.replaceWith(document.createTextNode('${esc(n[0])}'))"></span><b>${esc(n)}</b><small>${on?(c[k]?fmt(c[k])+' عرض':'مباشر'):'قريباً'}</small>${on&&stale(k)?`<em class="paused">⏸ ${ago(stale(k))}</em>`:''}</a>`).join('');
+  const big=n=>n>=10000?(Math.round(n/1000))+'K':fmt(n);
+  $('landStats').innerHTML=`<div><b class="hl">${fmt(h.total)}</b><span>عرض شغال</span></div><div><b>${big(h.all_total||h.total)}</b><span>منتج</span></div><div><b>${fmt(h.drops_24h)}</b><span>سعر نزل</span></div>`;
   const rail=(el,rows)=>{const e=$(el);if(e)e.innerHTML=rows.length?rows.map(p=>card(p)).join(''):'<div class="empty">لسه مفيش</div>'};
   rail('hotRail',h.hot||[]);rail('dropRail',h.drops||[]);
   
@@ -294,7 +297,7 @@ function applySite(){
   if(A&&A.on&&A.text){an.hidden=false;an.innerHTML=A.link?`<a href="${esc(affLink(A.link))}" target="_blank" rel="noopener">${esc(A.text)}</a>`:esc(A.text);if(A.color)an.style.background=A.color}else an.hidden=true;
   if(s.colors){const r=document.documentElement.style;if(s.colors.brand)r.setProperty('--brand',s.colors.brand);if(s.colors.brand2)r.setProperty('--brand2',s.colors.brand2)}
 }
-function setNav(r){document.querySelectorAll('#bnav a').forEach(a=>a.classList.toggle('on',a.dataset.r===r))}
+function setNav(r){document.body.classList.toggle('is-home',r==='home');document.querySelectorAll('#bnav a').forEach(a=>a.classList.toggle('on',a.dataset.r===r))}
 $('topSearch').onsubmit=e=>{e.preventDefault();const v=$('topQ').value.trim();$('topQ').blur();go({q:v,store:'',cat:'',type:''})};
 document.addEventListener('click',e=>{if(e.target.closest('#searchBtn')){e.preventDefault();scrollTo({top:0,behavior:'smooth'});setTimeout(()=>$('topQ').focus(),250)}});
 function go(o){const p=new URLSearchParams();for(const k of ['q','store','cat','type','sort'])if(o[k])p.set(k,o[k]);const h='#/deals'+(p.toString()?'?'+p:'');if(location.hash===h)route();else location.hash=h}

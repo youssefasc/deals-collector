@@ -264,3 +264,37 @@ main{max-width:1240px;margin:0 auto;padding:0 16px 30px;min-height:70vh}
 .bnav a.on{color:var(--brand);background:rgba(249,115,22,.10)}.bnav a.on b{font-weight:800}
 .bnav a.on i svg{stroke-width:2.4}
 @media(max-width:900px){body{padding-bottom:96px}}
+
+/* ===== تصميم «د» + أول الصفحة من «أ» — بلون البراند ===== */
+.top{background:linear-gradient(135deg,#ff7a2a,var(--brand));border-bottom:0;color:#fff;-webkit-backdrop-filter:none;backdrop-filter:none}
+.brand b{color:#fff}.brand small{color:#ffe7d6}.brand small .dot{background:#fff}
+.brand .logo{box-shadow:0 0 0 2px rgba(255,255,255,.35)}
+.topsearch{background:rgba(255,255,255,.18);border-color:transparent}.topsearch svg{fill:#fff}
+.topsearch input{color:#fff}.topsearch input::placeholder{color:rgba(255,255,255,.85)}
+.topsearch:focus-within{background:#fff;border-color:#fff;box-shadow:none}.topsearch:focus-within svg{fill:var(--mute)}.topsearch:focus-within input{color:var(--text)}
+.topnav a{color:#fff}.topnav a:hover{background:rgba(255,255,255,.16);color:#fff}
+body.is-home .top{border-radius:0 0 28px 28px}
+body.is-home .top-in{padding-bottom:58px}
+.statcard2{position:relative;z-index:31;margin:-50px auto 0;max-width:1240px;background:#fff;border-radius:22px;padding:16px 8px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));text-align:center;box-shadow:0 10px 30px rgba(16,24,40,.10)}
+.statcard2 b{display:block;font-size:22px;font-weight:900;color:var(--text);line-height:1.3}.statcard2 b.hl{color:var(--brand)}.statcard2 span{font-size:12px;color:var(--mute);font-weight:700}
+.storebox2{margin-top:22px}
+.h2s{margin:0 0 12px;font-size:19px;font-weight:900}
+.stores2{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+@media(min-width:700px){.stores2{grid-template-columns:repeat(6,minmax(0,1fr))}}
+.store2{box-shadow:none;border-radius:20px;padding:14px 6px 12px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:4px;border:0}
+.store2:hover{transform:translateY(-2px)}
+.store2 .lg{width:54px;height:54px;margin:0 0 4px;border:0;background:#fff}.store2 .lg img{width:38px;height:38px}
+.store2 b{font-size:14px;font-weight:900;color:inherit}.store2 small{font-size:12px;color:inherit;opacity:.75;font-weight:700}
+.store2 .paused{font-size:10px;font-style:normal;opacity:.8}
+.sec-h h2{font-size:19px}
+/* الكارت */
+.card{border:1px solid #eef1f5;border-bottom:3px solid var(--sc,#eef1f5);border-radius:20px;box-shadow:none}
+.card:hover{border-color:#e3e7ee;border-bottom-color:var(--sc,#e3e7ee);box-shadow:0 6px 18px rgba(16,24,40,.07)}
+.card .img{background:#fff;margin:8px 8px 0}
+.card .body{border-top:0;padding:6px 10px 12px;gap:4px}
+.store-name{align-self:flex-start;border-radius:20px;padding:2px 8px 2px 3px;font-size:11px;font-weight:800}
+.store-name img{border-radius:50%;background:#fff}
+.off{background:#111827;border-radius:20px;font-size:11px;padding:1px 8px}
+.card .save,.card .hotbar{display:none}
+.price s{color:#a9b2c0}
+body.is-home .top{position:relative}
