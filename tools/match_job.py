@@ -1,6 +1,6 @@
 """مقارنة الأسعار: بيطابق نفس المنتج بين المتاجر ويكتب النتيجة (مرة في اليوم).
 مفيش ولا طلب لأي متجر — الشغل كله على الداتا اللي عندنا."""
-import json, os, sys, time, urllib.request, urllib.error
+import gzip, json, os, sys, time, urllib.request, urllib.error
 sys.path.insert(0, os.path.dirname(__file__))
 from matcher import Dict, match
 
@@ -31,7 +31,10 @@ def load():
         after = page[-1][0]
     P = [{"id": a, "store": b, "title": c, "price": d, "list_price": e, "image": f, "url": g} for a, b, c, d, e, f, g in rows]
     A = [{"id": a, "title_en": b, "brand_en": c, "brand_ar": d, "title": e} for a, b, c, d, e in inp["aliases"]]
-    dec = {tuple(sorted((a, b))): ok for a, b, ok in inp["decisions"]}
+    # قرارات المراجعة اليدوية (ملف) + القرارات اللي في القاعدة (أحدث، فليها الأولوية)
+    with gzip.open(os.path.join(os.path.dirname(__file__), "reviewed.json.gz")) as f:
+        dec = {(a, b): ok for a, b, ok in json.load(f)}
+    dec.update({tuple(sorted((a, b))): ok for a, b, ok in inp["decisions"]})
     print("products", len(P), "aliases", len(A), "decisions", len(dec), flush=True)
     if len(P) < 1000 or len(A) < 1000:
         print("داتا قليلة بشكل غريب — مش هنكتب حاجة"); raise SystemExit(1)
@@ -44,6 +47,7 @@ if __name__ == "__main__":
     D.learn([p["title"] for p in P])
     groups, review, _ = match(P, D, dec)
     G = [sorted(g) for g in groups.values()]
-    R = [[s, *sorted((a, b))] for s, a, b in sorted(review, reverse=True)[:2000]]
+    R = []   # اللي مش متأكدين منه مايتربطش ومايروحش لحد يراجعه (طلب يوسف: مفيش مراجعات سهلة تتبعتله)
+    print("unsure (not linked)", len(review), flush=True)
     print("groups", len(G), "in groups", sum(map(len, G)), "review", len(R), flush=True)
     print("written", rpc("ingest_matches", {"token": TOK, "groups": G, "review": R}))
