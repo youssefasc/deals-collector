@@ -406,7 +406,8 @@ def match(products, D, decisions=None):
             if not xs:
                 return None
             xs.sort(key=lambda z: -z[0])
-            if len(xs) > 1 and xs[0][0] - xs[1][0] < 0.08 and decisions.get(tuple(sorted((pid, xs[0][1]["id"])))) is not True:
+            dup = len(xs) > 1 and set(xs[0][1]["ws"]) == set(xs[1][1]["ws"]) and xs[0][1]["crit"] == xs[1][1]["crit"]
+            if len(xs) > 1 and not dup and xs[0][0] - xs[1][0] < 0.08 and decisions.get(tuple(sorted((pid, xs[0][1]["id"])))) is not True:
                 return ("tie", xs[0][0], xs[0][1])
             return ("ok", xs[0][0], xs[0][1])
 
