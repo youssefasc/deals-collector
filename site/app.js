@@ -302,13 +302,16 @@ $('topSearch').onsubmit=e=>{e.preventDefault();const v=$('topQ').value.trim();$(
 document.addEventListener('click',e=>{if(e.target.closest('#searchBtn')){e.preventDefault();scrollTo({top:0,behavior:'smooth'});setTimeout(()=>$('topQ').focus(),250)}});
 function go(o){const p=new URLSearchParams();for(const k of ['q','store','cat','type','sort'])if(o[k])p.set(k,o[k]);const h='#/deals'+(p.toString()?'?'+p:'');if(location.hash===h)route();else location.hash=h}
 let SUPER=null,SUPER_ST='',SUPER_SORT='pct';
-const SUPER_SORTS=[['pct','الأعلى خصماً'],['cheap','السعر: من الأقل للأعلى'],['exp','السعر: من الأعلى للأقل'],['save','الأكبر توفيراً']];
+const SUPER_SORTS=SORTS;   // نفس ترتيب كل صفحات الموقع
 function superTiles(rows,id){const ks=[...new Set(rows.map(p=>p.store))];const o=visibleStores().filter(x=>ks.includes(x[0]));
   return `<div class="tgrid" id="${id}"><button class="tile ${SUPER_ST?'':'on'}" data-v=""><i class="all">🛒</i><b>كل المتاجر</b></button>${o.map(([k,n,dom])=>`<button class="tile ${SUPER_ST===k?'on':''}" data-v="${k}"><img src="${storeLogo(k,dom,64)}" alt="" width="34" height="34" loading="lazy"><b>${esc(n)}</b></button>`).join('')}</div>`}
 function superChips(rows,id){const ks=[...new Set(rows.map(p=>p.store))];const o=visibleStores().filter(x=>ks.includes(x[0]));
   return `<div class="chips" id="${id}"><button class="chip ${SUPER_ST?'':'on'}" data-v="">الكل</button>${o.map(([k,n])=>`<button class="chip ${SUPER_ST===k?'on':''}" data-v="${k}">${esc(n)}</button>`).join('')}</div>`}
 const superFilt=r=>{r=SUPER_ST?r.filter(p=>p.store===SUPER_ST):r.slice();const sv=p=>(+p.list_price||0)-(+p.price||0);
-  return r.sort(SUPER_SORT==='cheap'?(a,b)=>a.price-b.price:SUPER_SORT==='exp'?(a,b)=>b.price-a.price:SUPER_SORT==='save'?(a,b)=>sv(b)-sv(a):(a,b)=>(b.discount_pct||0)-(a.discount_pct||0))};
+  const T=x=>new Date(x.last_change||0).getTime(),atLow=x=>x.low_price&&+x.price<=+x.low_price?1:0;
+  const by={new:(a,b)=>T(b)-T(a),score:(a,b)=>(b.score||0)-(a.score||0),drop:(a,b)=>(b.drop_pct||0)-(a.drop_pct||0),
+    low:(a,b)=>atLow(b)-atLow(a)||(b.discount_pct||0)-(a.discount_pct||0),cheap:(a,b)=>a.price-b.price,exp:(a,b)=>b.price-a.price,save:(a,b)=>sv(b)-sv(a)};
+  return r.sort(by[SUPER_SORT]||((a,b)=>(b.discount_pct||0)-(a.discount_pct||0)))};
 async function superRows(){const r=await fetch('/api/super');const j=await r.json();SUPER=((j&&j[0]&&j[0].v)||[]);return SUPER}
 async function superPage(){setNav('deals');clearInterval(timer);document.title='عروض سوبر ماركت متتفوتش';
   const app=$('app');app.innerHTML=`<div class="fhead"><h1>🛒 <span>عروض سوبر ماركت متتفوتش</span></h1><p>الألبان والجبن والبيض، الزيوت والسمن، الرز، السكر، الملح، الدقيق، الشاي، المكرونة، جهينة، المراعي، مكرونة الملكة، مولفيكس — من كل المتاجر</p></div><div class="bar"><div class="row2"><label class="sortl"><span>ترتيب حسب</span><select id="spSort">${SUPER_SORTS.map(([v,t])=>`<option value="${v}" ${SUPER_SORT===v?'selected':''}>${t}</option>`).join('')}</select></label></div><div class="ftl">المتجر</div><div id="spChips"></div></div><section class="grid" id="grid">${skel(12)}</section>`;scrollTo(0,0);
