@@ -10,8 +10,7 @@ const PCTS=[[0,'أي خصم'],[20,'+20%'],[40,'+40%'],[60,'+60%'],[80,'+80%']];
 const PAGE=30;
 let BOT_URL='https://t.me/AmazonEGOffersBot';
 let SITE={},HOME=null,CHECKED={};
-// مقارنة الأسعار — لسه في التجربة: بتظهر بس للي فاتح الموقع بـ ?cmp=1 (ويقفلها بـ ?cmp=0)
-const CMPON=(()=>{const h=location.href;if(/[?&#]cmp=1/.test(h))localStorage.setItem('cmp_preview','1');if(/[?&#]cmp=0/.test(h))localStorage.removeItem('cmp_preview');return localStorage.getItem('cmp_preview')==='1'})();
+const CMPON=true;   // مقارنة الأسعار شغالة للكل
 let CMP=(CMPON&&ls_get('cmp_v1'))||{};
 function ls_get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}}
 function cmpLine(p){const e=CMP[p.id];if(!e)return '';const [n,mn,mst]=e;
@@ -287,10 +286,12 @@ async function product(id){
 /* ---------- مقارنة الأسعار في صفحة المنتج ---------- */
 async function cmpBox(p){let g=[];try{g=await (await fetch('/api/cmp?id='+encodeURIComponent(p.id))).json()}catch(e){}
   const pe=document.querySelector('.pp .price');if(!pe||!Array.isArray(g))return;
-  g=g.filter(x=>x.in_stock&&+x.price>0);if(g.length<2||!g.some(x=>x.store!==p.store))return;
-  g.sort((a,b)=>a.price-b.price);const mn=+g[0].price;
+  g=g.filter(x=>+x.price>0);if(g.length<2||!g.some(x=>x.store!==p.store))return;
+  // متوفر = متاح في المتجر واتشاف في آخر ٦ أيام؛ غير كده بيظهر «غير متوفر» جنب المتجر
+  const av=x=>x.in_stock&&Date.now()-new Date(x.last_seen)<6*864e5;
+  g.sort((a,b)=>(av(b)-av(a))||(a.price-b.price));const A=g.filter(av),mn=A.length?+A[0].price:0;
   const d=document.createElement('div');d.className='cmpbox';
-  d.innerHTML=`<div class="cmph">نفس المنتج في ${g.length} متاجر</div>`+g.map(x=>`<a class="cmpr${x.id===p.id?' me':''}" href="#/p/${encodeURIComponent(x.id)}">${storeTag(x.store)}<b>${fmt(+x.price)} <small>ج</small></b>${+x.price<=mn+0.009?'<span class="cmpbest">الأرخص</span>':`<span class="cmpdiff">+${fmt(x.price-mn)} ج</span>`}<em>${x.id===p.id?'إنت هنا':'اتحدّث '+ago(CHECKED[x.store]&&new Date(CHECKED[x.store])>new Date(x.last_seen)?CHECKED[x.store]:x.last_seen)}</em></a>`).join('')+
+  d.innerHTML=`<div class="cmph">نفس المنتج في ${g.length} متاجر</div>`+g.map(x=>`<a class="cmpr${x.id===p.id?' me':''}${av(x)?'':' na'}" href="#/p/${encodeURIComponent(x.id)}">${storeTag(x.store)}${av(x)?`<b>${fmt(+x.price)} <small>ج</small></b>${A.length>1&&+x.price<=mn+0.009?'<span class="cmpbest">الأرخص</span>':(A.length>1?`<span class="cmpdiff">+${fmt(x.price-mn)} ج</span>`:'')}`:'<b class="cmpna">غير متوفر</b>'}<em>${x.id===p.id?'إنت هنا':'اتحدّث '+ago(CHECKED[x.store]&&new Date(CHECKED[x.store])>new Date(x.last_seen)?CHECKED[x.store]:x.last_seen)}</em></a>`).join('')+
     (g.some(x=>x.store==='talabat')?'<div class="cmpn">أسعار طلبات ممكن تختلف شوية حسب منطقتك</div>':'');
   pe.after(d);
   // لو صورة المنتج في متجره ضعيفة (صغيرة/مش واضحة)، بنعرض صورة نفس المنتج من متجر تاني صورته أوضح

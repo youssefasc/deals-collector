@@ -327,9 +327,13 @@ def ean_of(p):
     """باركود المنتج: هايبر وان رقم المنتج نفسه باركود، وطلبات وغيرها أحيانا اسم الصورة بيكون الباركود."""
     pid = p["id"].split(":", 1)[1]
     if p["store"] == "hyperone" and re.fullmatch(r"[0-9]{12,14}", pid):
-        return pid.lstrip("0")
-    m = EAN_IMG.search(p.get("image") or "")
-    return m.group(1) if m else None
+        return pid.lstrip("0"), True
+    img = p.get("image") or ""
+    m = re.search(r"EGY_([0-9]{8,14})\.", img)
+    if m:
+        return m.group(1).lstrip("0"), True   # طلبات بتسمّي الصورة بالباركود بالظبط
+    m = EAN_IMG.search(img)
+    return (m.group(1), False) if m else (None, False)   # رقم في اسم صورة = دليل ضعيف (ممكن الصورة متشاركة)
 
 
 def match(products, D, decisions=None):
@@ -413,18 +417,24 @@ def match(products, D, decisions=None):
             review.append((round(s_, 3), a, b))   # فرق سعر كبير = غالبا حجم/نوع مختلف → مراجعة
     # باركود: نفس الباركود + نفس الحجم (لو الاتنين مكتوب حجمهم) = نفس المنتج
     byean = collections.defaultdict(list)
+    prepped = {p["id"]: p for p in P_all}
     for p in products:
-        e = ean_of(p)
+        e, strong = ean_of(p)
         if e:
-            byean[e].append(p)
+            byean[e].append((p, strong))
     for e, ps in byean.items():
-        for i, a in enumerate(ps):
-            for b in ps[i + 1:]:
+        for i, (a, sa_) in enumerate(ps):
+            for b, sb_ in ps[i + 1:]:
                 if a["store"] == b["store"] or decisions.get(tuple(sorted((a["id"], b["id"])))) is False:
                     continue
                 sa, sb = size_of(norm(a["title"])), size_of(norm(b["title"]))
                 if sa and sb and sa[:3] != sb[:3]:
                     continue
+                if not (sa_ and sb_):
+                    # باركود ضعيف: لازم كمان الاسمين مايتعارضوش (نفس النوع/النكهة/الريحة)
+                    A, B = prepped.get(a["id"]), prepped.get(b["id"])
+                    if not (A and B and A["brand"] == B["brand"] and crit_ok(A["crit"], B["crit"]) and sim(A, B) >= 0.35):
+                        continue
                 ok_edges.append((2.0, a["id"], b["id"]))
     store_of = {p["id"]: p["store"] for p in products}
     base = {p["id"]: regular(p) for p in products}
