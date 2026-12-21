@@ -224,7 +224,7 @@ main{max-width:1240px;margin:0 auto;padding:0 16px 30px;min-height:70vh}
 .card .img .lowb:only-of-type{}
 .card .img .off+.lowb{}
 
-#smChips,#spChips{margin:0 0 10px}#smChips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;flex-wrap:nowrap}#smChips .chip{flex:0 0 auto}
+#spChips{margin:12px 0 14px}
 .store .lg img[src*="maskable"]{transform:scale(1.9)}
 
 /* ---- v3: كروت أنضف + عمودين على الموبايل + فلاتر ظاهرة ---- */
