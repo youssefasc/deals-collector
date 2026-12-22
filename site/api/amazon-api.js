@@ -2,8 +2,9 @@
 //   api_catalog = بيانات المنتج (اسم/صورة/قسم)   —   api_offer = السعر والتوفر (بيتحدث لوحده)
 // ?status=1 حالة عامة من غير أسرار | ?mode=test عينة ومقارنة | ?mode=run لفة جمع (للتشغيلات الحقيقية من GitHub بس)
 import { tursoReady, run, write, one } from './_turso.js';
-import { creatorsReady, search, getItems, reach } from './_creators.js';
+import { creatorsReady, search, getItems, reach, doors } from './_creators.js';
 import { PLAN, DEPTS, first, next, request, classify, isBook } from './_amzplan.js';
+import { EXTRA_TABLES, couponRows } from './_amzextras.js';
 import { fromGitHub } from './_oidc.js';
 export const config = { runtime: 'edge' };
 const J = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
@@ -16,12 +17,12 @@ const BUDGET = 15000;
 const TABLES = [
   `CREATE TABLE IF NOT EXISTS api_catalog (asin TEXT PRIMARY KEY, title TEXT, brand TEXT, image TEXT, url TEXT, rating REAL, reviews INTEGER, category TEXT, first_seen TEXT, updated TEXT)`,
   `CREATE TABLE IF NOT EXISTS api_offer (asin TEXT PRIMARY KEY, price REAL, list_price REAL, prev_price REAL, discount_pct INTEGER, basis TEXT, in_stock INTEGER,
-    availability TEXT, deal_end TEXT, prime_only INTEGER, checked TEXT, changed TEXT)`,
+    availability TEXT, deal_end TEXT, deal_badge TEXT, prime_only INTEGER, checked TEXT, changed TEXT)`,
   `CREATE INDEX IF NOT EXISTS ao_checked ON api_offer(checked)`,
   `CREATE TABLE IF NOT EXISTS api_history (asin TEXT NOT NULL, price REAL NOT NULL, at TEXT NOT NULL)`,
   `CREATE INDEX IF NOT EXISTS ah_asin ON api_history(asin, at)`,
   // الأسعار الصالحة للعرض بس: متأكدة خلال ٢٤ ساعة (شرط أمازون) + أقل سعر سجلناه
-  `CREATE VIEW IF NOT EXISTS api_live AS SELECT c.*, o.price, o.list_price, o.prev_price, o.discount_pct, o.in_stock, o.availability, o.deal_end, o.checked,
+  `CREATE VIEW IF NOT EXISTS api_live AS SELECT c.*, o.price, o.list_price, o.prev_price, o.discount_pct, o.in_stock, o.availability, o.deal_end, o.deal_badge, o.checked,
     (SELECT min(price) FROM api_history h WHERE h.asin=c.asin) low_price FROM api_catalog c JOIN api_offer o USING(asin)
     WHERE o.checked > strftime('%Y-%m-%dT%H:%M:%fZ','now','-1 day')`,
 ];
@@ -42,14 +43,14 @@ export function statements(items, category, now) {
       ON CONFLICT(asin) DO UPDATE SET title=excluded.title, brand=coalesce(excluded.brand,brand), image=coalesce(excluded.image,image), url=coalesce(excluded.url,url),
       rating=coalesce(excluded.rating,rating), reviews=coalesce(excluded.reviews,reviews),
       category=coalesce(category,excluded.category), updated=excluded.updated`, [x.asin, x.title, x.brand, x.image, x.url, x.rating ?? null, x.reviews ?? null, category && classify(category, x.title), now, now]]);
-    st.push([`INSERT INTO api_offer(asin,price,list_price,prev_price,discount_pct,basis,in_stock,availability,deal_end,prime_only,checked,changed) VALUES(?,?,?,NULL,?,?,?,?,?,?,?,?)
+    st.push([`INSERT INTO api_offer(asin,price,list_price,prev_price,discount_pct,basis,in_stock,availability,deal_end,deal_badge,prime_only,checked,changed) VALUES(?,?,?,NULL,?,?,?,?,?,?,?,?,?)
       ON CONFLICT(asin) DO UPDATE SET prev_price=CASE WHEN excluded.price IS NOT NULL AND price IS NOT NULL AND excluded.price<>price THEN price ELSE prev_price END,
       changed=CASE WHEN excluded.price IS NOT price OR excluded.in_stock IS NOT in_stock THEN excluded.checked ELSE changed END,
       price=excluded.price, list_price=excluded.list_price, discount_pct=excluded.discount_pct, basis=excluded.basis, in_stock=excluded.in_stock,
-      availability=excluded.availability, deal_end=excluded.deal_end, prime_only=excluded.prime_only, checked=excluded.checked`,
-      [x.asin, x.price, x.list_price, x.discount_pct, x.basis, x.in_stock, x.availability, x.deal_end, x.prime_only, now, now]]);
+      availability=excluded.availability, deal_end=excluded.deal_end, deal_badge=excluded.deal_badge, prime_only=excluded.prime_only, checked=excluded.checked`,
+      [x.asin, x.price, x.list_price, x.discount_pct, x.basis, x.in_stock, x.availability, x.deal_end, x.deal_badge ?? null, x.prime_only, now, now]]);
   }
-  return st;
+  return st.concat(couponRows(items, now));
 }
 const err = e => ({ reason: e.reason || String(e.message || e).slice(0, 80), status: e.status ?? null, message: e.detail || null });
 
@@ -64,6 +65,7 @@ export default async function (req) {
   if (mode === 'reach') { try { return J({ ok: true, ...(await reach()) }); } catch (e) { return J({ ok: false, ...err(e) }); } }
   if (!creatorsReady() || !tursoReady()) return J({ ok: false, reason: creatorsReady() ? 'no_db' : 'keys_missing' }, 503);
 
+  if (mode === 'access') return J({ ok: true, doors: await doors() });
   if (mode === 'test') {          // عينة: بحث، وبعدين نفس المنتجات تاني من getItems، ونقارن. مفيش كتابة في القاعدة
     try {
       const s = await search({ keywords: 'قهوة', searchIndex: 'Grocery' }); await sleep(GAP);
@@ -74,7 +76,7 @@ export default async function (req) {
     } catch (e) { return J({ ok: false, ...err(e) }); }
   }
 
-  await run(TABLES);
+  await run([...TABLES, ...EXTRA_TABLES]);
   const st = await state(), t0 = Date.now();
   if (t0 < st.wait) return J({ ok: true, waiting_sec: Math.round((st.wait - t0) / 1000) });
   let cat = 0, hot = 0, prices = 0, missing = 0, fail = null;
@@ -106,7 +108,7 @@ export default async function (req) {
     fail = err(e); st.fails++;
     // مفيش أهلية = نستنى يوم. ضغط (429) = نهدى بالتدريج. نتيجة بحث فاضية = الكلمة اللي بعدها
     if (/NoResults|ResourceNotFound/i.test(fail.reason)) { if (st.hot.i !== null) st.hot.i = st.hot.i + 1 < DEPTS.length ? st.hot.i + 1 : null; else st.cur = next(st.cur, 0, 0); st.fails = 0; }
-    else st.wait = Date.now() + (e.status === 401 || e.status === 403 ? 1440 : Math.min(360, 2 ** st.fails)) * 60e3;
+    else st.wait = Date.now() + (e.status === 401 || e.status === 403 ? 1440 : Math.max((e.retryAfter || 0) / 60, Math.min(360, 2 ** st.fails))) * 60e3;
   }
   st.last = { at: new Date().toISOString(), catalog: cat, hot, prices, missing, err: fail };
   await save(st);

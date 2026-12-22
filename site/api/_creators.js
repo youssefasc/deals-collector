@@ -28,14 +28,27 @@ async function token() {
   tok = { v: j.access_token, until: Date.now() + ((j.expires_in || 3600) - 120) * 1000 };
   return tok.v;
 }
-async function call(op, body) {
-  const t = await token();
-  const r = await fetch(`${BASE}/catalog/v1/${op}`, { method: 'POST', signal: AbortSignal.timeout(9000),
-    headers: { 'Content-Type': 'application/json', 'x-marketplace': MARKET, Authorization: `Bearer ${t}${VER.startsWith('2') ? ', Version ' + VER : ''}` },
-    body: JSON.stringify({ marketplace: MARKET, partnerTag: TAG, languagesOfPreference: ['ar_AE'], currencyOfPreference: 'EGP', ...body }) });
-  const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new ApiError(r.status, j.reason || j.type || 'Error', String(j.message || '').slice(0, 200));
-  return j;
+const wait = ms => new Promise(r => setTimeout(r, ms));
+// محاولة تانية بس في الحالات اللي أمازون نفسها بتطلب فيها كده (429 و5xx) وبالمدة اللي بتحددها. الرفض (401/403) مبيتكررش
+async function call(op, body, { method = 'POST', tries = 3 } = {}) {
+  let fresh = false;
+  for (let n = 1; ; n++) {
+    const t = await token();
+    let r;
+    try {
+      r = await fetch(`${BASE}/catalog/v1/${op}`, { method, signal: AbortSignal.timeout(9000),
+        headers: { 'Content-Type': 'application/json', 'x-marketplace': MARKET, Authorization: `Bearer ${t}${VER.startsWith('2') ? ', Version ' + VER : ''}` },
+        body: JSON.stringify(op.includes('Feed') ? { marketplace: MARKET, partnerTag: TAG, ...body }
+          : { marketplace: MARKET, partnerTag: TAG, languagesOfPreference: ['ar_AE'], currencyOfPreference: 'EGP', ...body }) });
+    } catch (e) { if (n >= tries) throw new ApiError(0, 'Network', String(e.name)); await wait(1000 * 2 ** n); continue; }
+    const j = await r.json().catch(() => ({}));
+    if (r.ok) return j;
+    if (r.status === 401 && j.reason === 'TokenExpired' && !fresh) { fresh = true; tok = { v: '', until: 0 }; continue; }
+    const e = new ApiError(r.status, j.reason || j.type || 'Error', String(j.message || '').slice(0, 200));
+    const ra = Number(r.headers.get('retry-after')); e.retryAfter = ra > 0 ? ra : null;
+    if ((r.status === 429 || r.status >= 500) && n < tries && (ra || 0) <= 5) { await wait(ra > 0 ? ra * 1000 : 1000 * 2 ** n); continue; }
+    throw e;
+  }
 }
 const CATALOG = ['itemInfo.title', 'itemInfo.byLineInfo', 'images.primary.large', 'customerReviews.count', 'customerReviews.starRating'];
 const OFFERS = ['offersV2.listings.price', 'offersV2.listings.availability', 'offersV2.listings.condition', 'offersV2.listings.isBuyBoxWinner', 'offersV2.listings.dealDetails'];
@@ -55,7 +68,7 @@ export function parse(x) {
     price: price > 0 ? price : null, list_price: price > 0 && list > price ? list : null,
     discount_pct: price > 0 && list > price ? Math.round((1 - price / list) * 100) : null, basis: list > price ? p.savingBasis.savingBasisType || null : null,
     in_stock: price > 0 && !['OUT_OF_STOCK', 'UNAVAILABLE'].includes(av) ? 1 : 0, availability: av,
-    deal_end: (d && d.endTime) || null, prime_only: d && d.accessType === 'PRIME_EXCLUSIVE' ? 1 : 0 };
+    deal_end: (d && d.endTime) || null, deal_badge: (d && d.badge) || null, prime_only: d && d.accessType === 'PRIME_EXCLUSIVE' ? 1 : 0 };
 }
 export async function search({ keywords, searchIndex, browseNodeId, page = 1, minSaving, minPrice, maxPrice }) {
   const b = { keywords, searchIndex, itemPage: page, itemCount: 10, resources: [...CATALOG, ...OFFERS] };
@@ -74,4 +87,14 @@ export async function getItems(asins) {
 export async function reach() {
   const r = await fetch(`${BASE}/catalog/v1/getItems`, { method: 'POST', signal: AbortSignal.timeout(9000), headers: { 'Content-Type': 'application/json', 'x-marketplace': MARKET }, body: '{}' });
   return { status: r.status, body: (await r.text()).slice(0, 200) };
+}
+// فحص كل باب رسمي لوحده: التوكن، بيانات منتج، البحث، ملفات المنتجات. بيرجع حالة كل واحد من غير أي أسرار
+export async function doors() {
+  const o = {}, t = async (k, f) => { try { o[k] = { ok: true, ...(await f()) }; } catch (e) { o[k] = { ok: false, status: e.status ?? null, reason: e.reason || String(e.message).slice(0, 80), message: e.detail || null }; } };
+  await t('token', async () => { await token(); return {}; });
+  if (!o.token.ok) return o;
+  await t('getItems', async () => ({ items: (await getItems(['B091KPDHYP', 'B0CN1FKCGY'])).length })); await wait(1100);
+  await t('searchItems', async () => ({ total: (await search({ keywords: 'قهوة', searchIndex: 'Grocery' })).total })); await wait(1100);
+  await t('listFeeds', async () => ({ feeds: ((await call('listFeeds', {}, { tries: 1 })).feeds || []).map(f => f.feedName).slice(0, 20) }));
+  return o;
 }
