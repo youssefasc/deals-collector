@@ -2,15 +2,22 @@ name: أمازون الرسمي (Creators API) — تجربة يدوي
 on:
   workflow_dispatch:
     inputs:
-      mode: {type: choice, options: [reach, test, run], default: test}
+      mode: {type: choice, options: [reach, test, run, loop], default: test}
 permissions: {contents: read, id-token: write}
 concurrency: {group: amazon-api}
 jobs:
   go:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 340
     steps:
       - env: {MODE: '${{ inputs.mode }}'}
         run: |
-          T=$(curl -s -m 15 -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=orood-amazon" | python3 -c "import sys,json;print(json.load(sys.stdin)['value'])")
-          curl -s -m 40 -H "Authorization: Bearer $T" "https://orood-eg.vercel.app/api/amazon-api?mode=$MODE"
+          tok(){ curl -s -m 15 -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=orood-amazon" | python3 -c "import sys,json;print(json.load(sys.stdin)['value'])"; }
+          hit(){ curl -s -m 40 -H "Authorization: Bearer $(tok)" "https://orood-eg.vercel.app/api/amazon-api?mode=$1"; }
+          if [ "$MODE" != loop ]; then hit "$MODE"; exit; fi
+          end=$((SECONDS+19800)); n=0
+          while [ $SECONDS -lt $end ]; do
+            r=$(hit run || echo '{"ok":false,"err":"net"}'); n=$((n+1)); [ $((n % 20)) -eq 1 ] && echo "$(date -u +%H:%M) $r"
+            w=$(echo "$r" | grep -o '"waiting_sec":[0-9]*' | cut -d: -f2); [ "${w:-0}" -gt 3600 ] && { echo "$r"; exit; }
+            sleep "${w:-5}"
+          done

@@ -57,9 +57,13 @@ export function parse(x) {
     in_stock: price > 0 && !['OUT_OF_STOCK', 'UNAVAILABLE'].includes(av) ? 1 : 0, availability: av,
     deal_end: (d && d.endTime) || null, prime_only: d && d.accessType === 'PRIME_EXCLUSIVE' ? 1 : 0 };
 }
-export async function search({ keywords, searchIndex, page = 1, minSaving = 10 }) {
-  const j = await call('searchItems', { keywords, searchIndex, itemPage: page, itemCount: 10, minSavingPercent: minSaving, resources: [...CATALOG, ...OFFERS] });
-  const s = j.searchResult || {};
+export async function search({ keywords, searchIndex, browseNodeId, page = 1, minSaving, minPrice, maxPrice }) {
+  const b = { keywords, searchIndex, itemPage: page, itemCount: 10, resources: [...CATALOG, ...OFFERS] };
+  if (browseNodeId) b.browseNodeId = browseNodeId;
+  if (minSaving) b.minSavingPercent = minSaving;
+  if (minPrice) b.minPrice = Math.round(minPrice * 100);   // الـAPI بياخد السعر بالقرش
+  if (maxPrice) b.maxPrice = Math.round(maxPrice * 100);
+  const j = await call('searchItems', b), s = j.searchResult || {};
   return { items: (s.items || []).map(parse), total: s.totalResultCount || 0 };
 }
 export async function getItems(asins) {
