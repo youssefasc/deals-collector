@@ -1,0 +1,16 @@
+name: أمازون الرسمي (Creators API) — تجربة يدوي
+on:
+  workflow_dispatch:
+    inputs:
+      mode: {type: choice, options: [reach, test, run], default: test}
+permissions: {contents: read, id-token: write}
+concurrency: {group: amazon-api}
+jobs:
+  go:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env: {MODE: '${{ inputs.mode }}'}
+        run: |
+          T=$(curl -s -m 15 -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=orood-amazon" | python3 -c "import sys,json;print(json.load(sys.stdin)['value'])")
+          curl -s -m 40 -H "Authorization: Bearer $T" "https://orood-eg.vercel.app/api/amazon-api?mode=$MODE"
