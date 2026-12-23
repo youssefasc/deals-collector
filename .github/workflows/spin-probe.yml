@@ -1,0 +1,4 @@
+name: فحص سبينيس (قراية بس)
+on: {push: {branches: [spin-probe]}}
+permissions: {contents: read}
+jobs: {p: {runs-on: ubuntu-latest, timeout-minutes: 15, steps: [{uses: actions/checkout@v4}, {run: python3 probe/p.py}]}}
