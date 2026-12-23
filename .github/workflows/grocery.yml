@@ -30,9 +30,9 @@ jobs:
       - name: افتكر آخر أسعار
         uses: actions/cache/restore@v4
         with: {path: out, key: 'gr2-${{ matrix.only }}-${{ github.run_id }}', restore-keys: 'gr2-${{ matrix.only }}-'}
-      - name: لفة مستمرة كل ~٢٠ د لمدة ٥ ساعات ونص
+      - name: لفة مستمرة كل ~٢٠ د (آخر لفة بتبدأ بعد ٥ ساعات و٥ دقايق عشان تلحق تخلص قبل حد GitHub)
         run: |
-          end=$((SECONDS+19800))
+          end=$((SECONDS+18300))
           while [ $SECONDS -lt $end ]; do
             t=$SECONDS
             timeout 1500 python3 grocery_http.py | grep -vE "http 404|ingest [0-9]" | tail -5 || true
