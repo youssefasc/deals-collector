@@ -1,29 +1,29 @@
-import os, re, random, collections, json, sys
+import os, re, sys, json, time, collections
 os.environ.update(SUPABASE_URL="x", SUPABASE_KEY="x", INGEST_TOKEN="x", GAP="2.5")
-sys.path.insert(0, "."); import grocery_http as g, urllib.request, urllib.error, time
-sm = g.get("https://mcprod.spinneys-egypt.com/media/ar-sitemap.xml")
-locs = re.findall(r"<loc>([^<]+)</loc>", sm); ar = [u for u in locs if "/ar/" in u and not g._SKIP.search(u)]
-print("sitemap", len(locs), "used", len(ar), "unique", len(set(ar)))
-print("shapes", collections.Counter(re.sub(r"[^/]+$", "*", u.split(".com", 1)[1]) for u in ar).most_common(8))
-sl = [u.rstrip("/").split("/")[-1] for u in ar]; print("numeric slugs", sum(s.isdigit() for s in sl), "dup slugs", len(sl) - len(set(sl)))
-print("lastmod", collections.Counter(re.findall(r"<lastmod>(\d{4}-\d\d)", sm)).most_common(6))
-random.seed(5); C = collections.Counter(); ex = collections.defaultdict(list); rel = []
-for u in random.sample(ar, 70):
-    time.sleep(2.5); slug = u.rstrip("/").split("/")[-1]
-    try:
-        r = urllib.request.urlopen(urllib.request.Request(urllib.parse.quote(u, safe=":/?&=%#+,;@~"), headers={"User-Agent": g.UA, "Accept-Language": "ar,en;q=0.8"}), timeout=40); h = r.read().decode("utf-8", "ignore"); fin = r.geturl()
-    except urllib.error.HTTPError as e:
-        if e.code in (403, 429): print("REFUSED", e.code); break
-        k = f"http {e.code}"; C[k] += 1; ex[k].append(u); continue
-    except Exception as e: C[type(e).__name__] += 1; continue
-    it = g._nuxt_items(h); me = next((x for x in it if x.get("url_key") == slug), None); rel.append(len(it))
-    if me: k = "ok" if float(me.get("price") or 0) > 0 else "price 0"
-    elif not it: k = "no items" + (" redirected" if fin.rstrip("/") != u.rstrip("/") else "")
-    else: k = "items but other slug"
-    if k != "ok": ex[k].append((u, fin if fin != u else "", len(h), re.sub(r"\s+", " ", (re.search(r"<title>(.*?)</title>", h, re.S) or [0, ""])[1])[:60], [(x.get("url_key"), x.get("sku"), x.get("price")) for x in it[:3]]))
-    elif len(ex["ok"]) < 3: ex["ok"].append((u, len(it), [(x.get("url_key"), x.get("sku"), x.get("price"), x.get("priceBefore"), x.get("stock_status"), x.get("name")) for x in it[:4]]))
-    C[k] += 1
-print("RESULT", dict(C), "items per page", sorted(rel))
-for k, v in ex.items():
-    print("##", k, len(v))
-    for x in v[:7]: print("   ", x)
+sys.path.insert(0, "."); import grocery_http as g
+B = "https://spinneys-egypt.com"
+rb = g.get(B + "/robots.txt") or ""; print("ROBOTS", re.sub(r"\s*\n\s*", " | ", rb)[:900])
+def meta(h):
+    m = re.search(r'<script[^>]*id="__NUXT_DATA__"[^>]*>(.*?)</script>', h, re.S)
+    if not m: return None
+    a = json.loads(m.group(1)); out = {}
+    for v in a:
+        if isinstance(v, dict):
+            for k in v:
+                if re.search(r"total|page|count", k, re.I) and isinstance(v[k], int) and v[k] < len(a) and isinstance(a[v[k]], (int, float, str)): out.setdefault(k, a[v[k]])
+    return dict(list(out.items())[:14])
+home = g.get(B + "/ar") or ""
+cats = list(dict.fromkeys(re.findall(r'href="(/ar/category/[^"?#]+)"', home))); print("HOME cats", len(cats), cats[:60])
+allc = set(cats); off = [x for x in dict.fromkeys(re.findall(r'href="(/ar/[^"?#]+)"', home)) if re.search("offer|deal|sale|promo", x)]; print("offers links", off[:10])
+for c in (cats[:1] + ["/ar/category/household/tableware"]):
+    prev = set()
+    for q in ("", "?page=2", "?page=3", "?p=2"):
+        h = g.get(B + c + q)
+        if not h: print(c + q, "none"); continue
+        it = g._nuxt_items(h); s = [x.get("sku") for x in it]
+        print(c + q, "items", len(it), "new", len(set(s) - prev), "meta", meta(h) if not q else "", s[:4]); prev |= set(s)
+        allc |= set(re.findall(r'href="(/ar/category/[^"?#]+)"', h))
+        if q == "": print("   sample", {k: it[0].get(k) for k in ("sku", "name", "url_key", "price", "priceBefore", "stock_status", "inStock", "stock", "thumbnail", "small_image", "image")} if it else "", "| with priceBefore>price", sum(1 for x in it if isinstance(x.get("priceBefore"), (int, float)) and x["priceBefore"] > float(x.get("price") or 0)), "| pager", re.findall(r'href="([^"]*[?&]p(?:age)?=\d+[^"]*)"', h)[:5])
+print("all cats", len(allc))
+sm = g.get("https://mcprod.spinneys-egypt.com/media/ar-sitemap.xml"); ar = [u for u in re.findall(r"<loc>([^<]+)</loc>", sm) if "/ar/" in u]
+print("multi segment", sum(u.split("/ar/")[1].strip("/").count("/") >= 1 for u in ar), collections.Counter(u.split("/ar/")[1].split("/")[0] for u in ar if u.split("/ar/")[1].strip("/").count("/") >= 1).most_common(25))
