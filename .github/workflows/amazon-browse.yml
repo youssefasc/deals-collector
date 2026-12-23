@@ -1,0 +1,20 @@
+name: جامع Amazon.eg الهادي (مستمر)
+# تشغيلة ~٥.٥ ساعة، والجدول بيجهز اللي بعدها. طلب كل ~١٥ ثانية، ووقوف عند أول رفض.
+on:
+  schedule:
+    - cron: '13,43 * * * *'
+  workflow_dispatch:
+    inputs:
+      minutes: {default: '325'}
+permissions: {contents: read, id-token: write}
+concurrency: {group: amazon-browse, cancel-in-progress: false}
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    container: mcr.microsoft.com/playwright/python:v1.40.0-jammy
+    env: {PYTHONUNBUFFERED: '1', HOME: /root, MINUTES: "${{ inputs.minutes || '325' }}"}
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q --no-cache-dir playwright==1.40.0 httpx
+      - run: python amazon_browse/collect.py

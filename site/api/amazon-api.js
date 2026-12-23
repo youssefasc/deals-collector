@@ -42,15 +42,38 @@ export function statements(items, category, now) {
     if (x.title) st.push([`INSERT INTO api_catalog(asin,title,brand,image,url,rating,reviews,category,first_seen,updated) VALUES(?,?,?,?,?,?,?,?,?,?)
       ON CONFLICT(asin) DO UPDATE SET title=excluded.title, brand=coalesce(excluded.brand,brand), image=coalesce(excluded.image,image), url=coalesce(excluded.url,url),
       rating=coalesce(excluded.rating,rating), reviews=coalesce(excluded.reviews,reviews),
-      category=coalesce(category,excluded.category), updated=excluded.updated`, [x.asin, x.title, x.brand, x.image, x.url, x.rating ?? null, x.reviews ?? null, category && classify(category, x.title), now, now]]);
+      category=coalesce(category,excluded.category), updated=excluded.updated
+      WHERE title IS NOT excluded.title OR image IS NOT coalesce(excluded.image,image) OR rating IS NOT coalesce(excluded.rating,rating) OR reviews IS NOT coalesce(excluded.reviews,reviews)`, [x.asin, x.title, x.brand ?? null, x.image, x.url, x.rating ?? null, x.reviews ?? null, category && classify(category, x.title), now, now]]);
     st.push([`INSERT INTO api_offer(asin,price,list_price,prev_price,discount_pct,basis,in_stock,availability,deal_end,deal_badge,prime_only,checked,changed) VALUES(?,?,?,NULL,?,?,?,?,?,?,?,?,?)
       ON CONFLICT(asin) DO UPDATE SET prev_price=CASE WHEN excluded.price IS NOT NULL AND price IS NOT NULL AND excluded.price<>price THEN price ELSE prev_price END,
       changed=CASE WHEN excluded.price IS NOT price OR excluded.in_stock IS NOT in_stock THEN excluded.checked ELSE changed END,
       price=excluded.price, list_price=excluded.list_price, discount_pct=excluded.discount_pct, basis=excluded.basis, in_stock=excluded.in_stock,
       availability=excluded.availability, deal_end=excluded.deal_end, deal_badge=excluded.deal_badge, prime_only=excluded.prime_only, checked=excluded.checked`,
-      [x.asin, x.price, x.list_price, x.discount_pct, x.basis, x.in_stock, x.availability, x.deal_end, x.deal_badge ?? null, x.prime_only, now, now]]);
+      [x.asin, x.price, x.list_price, x.discount_pct, x.basis ?? null, x.in_stock, x.availability, x.deal_end ?? null, x.deal_badge ?? null, x.prime_only ?? null, now, now]]);
   }
   return st.concat(couponRows(items, now));
+}
+// الجامع الهادي (amazon_browse/collect.py): بيبعت صفحة صفحة، وإحنا بنحفظ ونسجل وصل لفين. مفيش مفاتيح ومفيش كتابة في products
+const BK = 'browse_collector', B0 = { cur: { d: 0, b: 0, p: 1 }, laps: 0, pages: 0, reads: 0, refusals: 0, wait: 0, paused: false, reason: null, started: null, last: null };
+const bstate = async () => { const [r] = await one(`SELECT v FROM meta WHERE k=?`, [BK]); return { ...B0, ...(r ? JSON.parse(r.v) : {}) }; };
+const bsave = st => run([[`INSERT INTO meta(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v`, [BK, JSON.stringify(st)]]]);
+async function browse(b) {
+  const st = await bstate(), now = new Date().toISOString();
+  if (b.hello) {
+    await run([...TABLES.filter(t => !t.includes('ao_checked')), ...EXTRA_TABLES]);
+    return { ...st, depts: DEPTS.map(d => [d[0], d[2]]), waiting_sec: Math.max(0, Math.round((st.wait - Date.now()) / 1000)) };
+  }
+  if (b.refused) {                // أول رفض: يوم راحة. تاني رفض ورا بعض: وقوف لحد المراجعة
+    st.refusals++; st.reason = String(b.refused).slice(0, 60); st.wait = Date.now() + 864e5; st.paused = st.refusals > 1 || b.refused === 'robots.txt';
+    await bsave({ ...st, last: now }); return { refusals: st.refusals, paused: st.paused };
+  }
+  const items = (Array.isArray(b.items) ? b.items : []).slice(0, 80).filter(x => /^[A-Z0-9]{10}$/.test(x.asin || ''));
+  if (items.length) await write(statements(items, b.cat, now));
+  const { lap, ...cur } = b.cur;
+  Object.assign(st, { cur, laps: st.laps + (lap ? 1 : 0), pages: st.pages + 1, reads: st.reads + items.length, started: st.started || now, last: now });
+  if (items.length) { st.refusals = 0; st.reason = null; }
+  await bsave(st);
+  return { pages: st.pages, reads: st.reads };
 }
 const err = e => ({ reason: e.reason || String(e.message || e).slice(0, 80), status: e.status ?? null, message: e.detail || null });
 
@@ -59,9 +82,17 @@ export default async function (req) {
   if (!mode) {
     const o = { keys: creatorsReady(), db: tursoReady() };
     if (o.db) { const st = await state(); Object.assign(o, { last: st.last, used_today: st.used, cursor: st.cur, laps: st.laps, plan: PLAN.length, fails: st.fails, waiting_sec: Math.max(0, Math.round((st.wait - Date.now()) / 1000)) }); }
+    if (o.db && q.get('browse')) {
+      o.browse = await bstate();
+      const [c] = await one(`SELECT count(*) products, sum(o.discount_pct>0) discounted, sum(o.discount_pct IS NULL) no_discount, sum(o.in_stock=0) out_of_stock, sum(c.rating IS NOT NULL) rated, sum(c.reviews IS NOT NULL) reviewed,
+        sum(o.prev_price IS NOT NULL) price_changed, sum(c.image IS NULL) no_image, min(o.checked) oldest, max(o.checked) newest FROM api_offer o JOIN api_catalog c USING(asin)`).catch(() => [null]);
+      o.saved = c; if (c) { o.by_cat = await one(`SELECT category, count(*) n FROM api_catalog GROUP BY 1 ORDER BY 2 DESC`); o.coupons = (await one(`SELECT count(*) n FROM api_coupons`))[0].n;
+        o.sample = await one(`SELECT c.asin, c.title, o.price, o.list_price, o.discount_pct, o.in_stock, c.rating, c.reviews, o.checked FROM api_offer o JOIN api_catalog c USING(asin) ORDER BY o.checked DESC LIMIT 12`); }
+    }
     return J(o);
   }
   if (!(await fromGitHub(req, 'orood-amazon'))) return J({ ok: false }, 403);
+  if (mode === 'browse') { if (!tursoReady()) return J({ ok: false }, 503); try { return J(await browse(await req.json())); } catch (e) { return J({ ok: false, err: String(e.message).slice(0, 160) }, 500); } }
   if (mode === 'reach') { try { return J({ ok: true, ...(await reach()) }); } catch (e) { return J({ ok: false, ...err(e) }); } }
   if (!creatorsReady() || !tursoReady()) return J({ ok: false, reason: creatorsReady() ? 'no_db' : 'keys_missing' }, 503);
 
