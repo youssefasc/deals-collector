@@ -1,0 +1,21 @@
+name: جامع أمازون القديم — تشغيلة واحدة
+# بيشتغل مرة لما الملفين دول يتغيّروا على الفرع ده بس. مفيش جدول ومفيش كتابة في أي قاعدة بيانات.
+on:
+  push:
+    branches: [restore-amazon-nov]
+    paths: [legacy_amazon/run_once.py, .github/workflows/amazon-legacy-once.yml]
+permissions: {contents: read}
+concurrency: {group: amazon-legacy-once}
+jobs:
+  once:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    container: mcr.microsoft.com/playwright/python:v1.40.0-jammy
+    env: {PYTHONUNBUFFERED: '1', HOME: /root}
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install --no-cache-dir playwright==1.40.0 httpx
+      - run: python legacy_amazon/run_once.py
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: amazon-run, path: out/, if-no-files-found: ignore}
