@@ -35,7 +35,7 @@ jobs:
           end=$((SECONDS+19800))
           while [ $SECONDS -lt $end ]; do
             t=$SECONDS
-            timeout 1500 python3 grocery_http.py | grep -vE "http 404" | tail -3 || true
+            timeout 1500 python3 grocery_http.py | grep -vE "http 404|ingest [0-9]" | tail -5 || true
             s=$((1200-(SECONDS-t))); [ $s -gt 0 ] && sleep $s
           done
       - name: احفظ آخر أسعار

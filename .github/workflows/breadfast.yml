@@ -29,10 +29,10 @@ jobs:
           end=$((SECONDS+19800))
           while [ $SECONDS -lt $end ]; do
             # لفة كاملة، وبعدها لفة سريعة على رفوف العروض بس (عشان العروض تتحدث أسرع)
-            timeout 900 python3 breadfast_collect.py full > log.txt 2>&1; c=$?; grep -E "== |err" log.txt || true
+            c=0; timeout 900 python3 breadfast_collect.py full > log.txt 2>&1 || c=$?; grep -E "== |err" log.txt || true
             if [ $c -eq 3 ]; then echo "بريد فاست طلب نهدى — مستنيين نص ساعة"; sleep 1800; continue; fi
             sleep 30
-            timeout 600 python3 breadfast_collect.py deals > log.txt 2>&1; c=$?; grep -E "== |err" log.txt || true
+            c=0; timeout 600 python3 breadfast_collect.py deals > log.txt 2>&1 || c=$?; grep -E "== |err" log.txt || true
             if [ $c -eq 3 ]; then echo "بريد فاست طلب نهدى — مستنيين نص ساعة"; sleep 1800; continue; fi
             sleep 30
           done

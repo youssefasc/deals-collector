@@ -69,6 +69,9 @@ def mark_checked(store="breadfast"):
         print("mark err", e, flush=True)
 
 
+FAILS = 0
+
+
 def _get(url, params):
     """طلب واحد لبريد فاست بنفس هوية البوت ونفس التأخير."""
     time.sleep(bf.REQUEST_DELAY)
@@ -83,6 +86,8 @@ def _get(url, params):
             time.sleep(5 * (t + 1))
         except Exception:
             time.sleep(5 * (t + 1))
+    global FAILS
+    FAILS += 1
     return None
 
 
@@ -163,6 +168,13 @@ if __name__ == "__main__":
                 "ingest_aliases", 1000)
             open("out/alias_day", "w").write(time.strftime("%Y-%m-%d"))
         last.update({x["sku"]: key(x) for x in items})
+        if mode == "full":
+            import gone
+            out = gone.lap("breadfast", [x["sku"] for x in items], not FAILS, t0, lambda *a: print("==", *a, flush=True))
+            if out:
+                rpc(out, "ingest_products", 50)
+                for x in out:
+                    last.pop(x["pid"], None)   # لو رجع يتكتب متوفر تاني
         json.dump(last, open("out/last.json", "w"))
         mark_checked()
     sys.exit(0 if items else 1)

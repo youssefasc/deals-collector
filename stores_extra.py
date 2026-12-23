@@ -579,7 +579,7 @@ async def carrefour_loop(ctx, db, log, stats, gate, cfg):
         t0, total = time.time(), 0
         home = await page.evaluate(CARREFOUR_JS, "/mafegy/ar/")
         queue = list(dict.fromkeys(CARREFOUR_SEED + (home.get("cats") or [])))
-        done, seen = set(), set()
+        done, seen, bad = set(), set(), 0
         while queue and len(done) < int(cfg("carrefour_max_cats", 300)):
             code = queue.pop(0)
             if code in done:
@@ -592,6 +592,7 @@ async def carrefour_loop(ctx, db, log, stats, gate, cfg):
                 res = await page.evaluate(CARREFOUR_JS, f"/mafegy/ar/c/{code}?currentPage={pg}")
                 if res.get("err"):
                     stats["errors"] += 1
+                    bad += 1
                     log("carrefour error", code, pg, res.get("err"))
                     break
                 if pg == 0:
@@ -620,6 +621,13 @@ async def carrefour_loop(ctx, db, log, stats, gate, cfg):
                 pg += 1
                 await asyncio.sleep(cfg("carrefour_delay", 2.0) + random.uniform(0, 1.0))
         log(f"carrefour done: {total} products from {len(done)} categories in {int(time.time() - t0)}s")
+        try:
+            import gone
+            out = await asyncio.to_thread(gone.lap, "carrefour", seen, not bad and not queue, t0, log)
+            for i in range(0, len(out), 50):
+                await db.ingest(out[i:i + 50])
+        except Exception as e:
+            log("carrefour gone error", repr(e)[:120])
         try:
             await db.client.post(f"{os.environ.get('SUPABASE_URL')}/rest/v1/rpc/mark_checked",
                                  json={"token": os.environ.get("INGEST_TOKEN"), "p_store": "carrefour"})

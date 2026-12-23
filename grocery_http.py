@@ -7,6 +7,7 @@ import json
 - سبينيس: بيلف على المنتجات من خريطة الموقع على دفعات، وبيكمّل من مكان ما وقف المرة اللي فاتت.
 """
 import json, os, re, sys, time, urllib.request, urllib.error, urllib.parse
+import gone
 
 SUPABASE_URL = os.environ["SUPABASE_URL"]
 SUPABASE_KEY = os.environ["SUPABASE_KEY"]
@@ -31,13 +32,18 @@ class Blocked(Exception):
     pass
 
 
+CODE = 0   # آخر رد من الموقع (404 = الصفحة اتشالت)
+
+
 def get(u, headers=None):
-    time.sleep(GAP)
+    global CODE
+    time.sleep(GAP); CODE = 0
     try:
         u = urllib.parse.quote(u, safe=":/?&=%#+,;@~")   # روابط فيها عربي (زي طلبات) لازم تتشفّر
         req = urllib.request.Request(u, headers=headers or {"User-Agent": UA, "Accept-Language": "ar,en;q=0.8"})
         return urllib.request.urlopen(req, timeout=40).read().decode("utf-8", "ignore")
     except urllib.error.HTTPError as e:
+        CODE = e.code
         if e.code in (403, 429):
             raise Blocked(f"{e.code} {u}")
         log("http", e.code, u)
@@ -150,56 +156,113 @@ def _nuxt_items(h):
     return [res(i) for i, v in enumerate(a) if isinstance(v, dict) and "priceBefore" in v and "sku" in v]
 
 
+def _spin_item(it):
+    try:
+        price = float(it.get("price") or 0)
+    except Exception:
+        return None
+    if price <= 0 or not it.get("sku") or not it.get("url_key"):
+        return None
+    pb = it.get("priceBefore")
+    lst = float(pb) if isinstance(pb, (int, float)) and pb > price else None
+    img = it.get("thumbnail") or it.get("small_image") or it.get("image")
+    img = img.get("url") if isinstance(img, dict) else img
+    return {"store": "spinneys", "pid": str(it.get("sku")), "title": (it.get("name") or "")[:300], "image": img,
+            "url": "https://spinneys-egypt.com/ar/product/" + it["url_key"],
+            "price": price, "list_price": lst,
+            "discount_pct": round((1 - price / lst) * 100) if lst else None,
+            "category": classify(it.get("name")), "src_category": "deals" if lst else "all",
+            "in_stock": bool(it.get("inStock")) or it.get("stock_status") == "IN_STOCK" or (isinstance(it.get("stock"), (int, float)) and it.get("stock") > 0)}
+
+
+def spin_plan(st, urls, lists, now):
+    """ترتيب الطلبات: الأقدم مراجعةً الأول. كل نوع ليه نصيب في اللفة عشان محدش ياكل وقت الباقي."""
+    seen, dead, known = st["seen"], st["dead"], st["known"]
+    age = lambda k: seen.get(k, 0)
+    fresh = [k for k in urls if k not in known and k not in dead]                                   # لينكات جديدة لسه متفتحتش
+    deals = sorted((k for k, r in known.items() if r[2] and k in urls and k not in dead and age(k) < now - 6 * 3600), key=age)
+    ls = sorted((u for u in lists if st["lists"].get(u, 0) < now - 12 * 3600), key=lambda u: st["lists"].get(u, 0))
+    # 404: منتج معروف نتأكد منه تاني بعد ٦ ساعات، والباقي مرة كل أسبوعين
+    back = sorted((k for k, v in dead.items() if k in urls and now - v[0] > (6 * 3600 if k in known and v[1] < 2 else 14 * 86400)), key=lambda k: (k not in known, dead[k][0]))
+    rest = sorted((k for k in known if k in urls and k not in dead), key=age)
+    head = [("p", k) for k in fresh[:40]] + [("l", u) for u in ls[:60]] + [("p", k) for k in deals[:70]] + [("p", k) for k in back[:20]]
+    used = {k for _, k in head}
+    return head + [("p", k) for k in rest if k not in used][:SPIN_BATCH]
+
+
 def spinneys():
-    st = rpc("collector_get_state", {"token": TOKEN, "k": "spinneys_cursor"}) or {}
-    st = st if isinstance(st, dict) else {}
-    pos = int(st.get("pos", 0))
-    start = float(st.get("start") or 0) or time.time()
-    sm = get("https://mcprod.spinneys-egypt.com/media/ar-sitemap.xml")
-    if not sm:
-        return 0
-    urls = [u for u in re.findall(r"<loc>([^<]+)</loc>", sm) if "/ar/" in u and not _SKIP.search(u)]
-    log("spinneys urls", len(urls), "from", pos)
-    if pos >= len(urls):
-        pos = 0
-    if pos == 0:
-        start = time.time()
-    n = 0
-    for i in range(pos, min(len(urls), pos + SPIN_BATCH)):
-        if left() < 90:
-            break
-        u = urls[i]
-        pos = i + 1
-        h = get(u)
-        if not h:
-            continue
-        slug = u.rstrip("/").split("/")[-1]
-        items = _nuxt_items(h)
-        it = next((x for x in items if x.get("url_key") == slug), None)
-        if not it:
-            continue
+    """خريطة سبينيس فيها لينكات منتجات اتشالت (404) — بنفتكرها ومنضيعش وقت فيها. وأول صفحة من كل قسم/ماركة
+    فيها لحد ٢٤ منتج بأسعارهم بطلب واحد. (باقي صفحات القسم من /graphql وده ممنوع في robots.txt فمش بنستخدمه)"""
+    f, now = "out/spin.json", time.time()
+    locs = []
+    for n in ("ar-sitemap.xml", "ar-sitemap-1.xml"):
+        locs += re.findall(r"<loc>([^<]+)</loc>", get("https://mcprod.spinneys-egypt.com/media/" + n) or "")
+    ar = [u.split("/ar/", 1)[1].strip("/") for u in locs if "/ar/" in u]
+    urls = {x for x in ar if x and "/" not in x and not _SKIP.search("/ar/" + x)}
+    lists = ["deals"] + sorted({x for x in ar if "/" in x and not x.startswith(("product/", "pages/", "blog/", "cms/", "stores/"))})
+    if len(urls) < 1000:
+        log("spinneys sitemap missing"); return 0
+    try:
+        st = json.load(open(f))
+    except Exception:
+        st = {"seen": {}, "dead": {}, "lists": {}, "known": {}, "asked": 0}
+    if now - st["asked"] > 6 * 3600:
         try:
-            price = float(it.get("price") or 0)
-        except Exception:
-            continue
-        if price <= 0:
-            continue
-        pb = it.get("priceBefore")
-        lst = float(pb) if isinstance(pb, (int, float)) and pb > price else None
-        img = it.get("thumbnail") or it.get("small_image") or it.get("image")
-        img = img.get("url") if isinstance(img, dict) else img
-        push({"store": "spinneys", "pid": str(it.get("sku")), "title": (it.get("name") or "")[:300], "image": img,
-              "url": "https://spinneys-egypt.com/ar/product/" + slug,
-              "price": price, "list_price": lst,
-              "discount_pct": round((1 - price / lst) * 100) if lst else None,
-              "category": classify(it.get("name")), "src_category": "deals" if lst else "all",
-              "in_stock": bool(it.get("inStock")) or it.get("stock_status") == "IN_STOCK" or (isinstance(it.get("stock"), (int, float)) and it.get("stock") > 0)})
-        n += 1
-    if pos >= len(urls):
-        push(None, force=True); mark("spinneys", start)
-    rpc("collector_set_state", {"token": TOKEN, "k": "spinneys_cursor", "v": {"pos": pos, "total": len(urls), "start": start}})
-    log("spinneys done", n, "pos", pos)
-    return n
+            st["known"] = {r["url"].rstrip("/").split("/")[-1]: [k, float(r["price"]), float(r["list_price"]) if r.get("list_price") else None] for k, r in gone.stocked("spinneys").items() if r.get("url")}
+            if not st["asked"]:   # أول مرة: اللي في الخريطة ومش عندنا اتفتح قبل كده وطلع فاضي — نوزع مراجعته على أسبوعين
+                st["dead"] = {k: [int(now - zlib.crc32(k.encode()) % (14 * 86400)), 9] for k in urls if k not in st["known"]}
+            st["asked"] = int(now)
+        except Exception as e:
+            log("spinneys known err", repr(e)[:120])
+    if not st["known"]:
+        return 0
+    plan = spin_plan(st, urls, lists, now)
+    log("spinneys urls", len(urls), "lists", len(lists), "known", len(st["known"]), "404", len(st["dead"]))
+    c = {"req": 0, "list": 0, "404": 0, "out": 0}; got = set()
+
+    def take(it):
+        x = _spin_item(it)
+        if not x:
+            return False
+        k = it["url_key"]
+        push(x); got.add(k); st["seen"][k] = int(time.time()); st["dead"].pop(k, None)
+        st["known"][k] = [x["pid"], x["price"], x["list_price"]]
+        return True
+    try:
+        for kind, k in plan:
+            if left() < 90:
+                break
+            if kind == "p" and k in got:
+                continue
+            h = get("https://spinneys-egypt.com/ar/" + k); c["req"] += 1
+            if kind == "l":
+                if h or CODE == 404:
+                    st["lists"][k] = int(time.time())
+                c["list"] += sum(take(it) for it in _nuxt_items(h or ""))
+                continue
+            if h:
+                its = _nuxt_items(h); me = next((x for x in its if x.get("url_key") == k), None)
+                if me:
+                    take(me)
+                else:                       # لينك قسم مش منتج
+                    for it in its:
+                        take(it)
+                if k not in got:            # صفحة من غير سعر: منرجعلهاش كل لفة
+                    st["dead"][k] = [int(time.time()), 9]
+            elif CODE in (404, 410):
+                n = st["dead"].get(k, [0, 0])[1] + 1
+                st["dead"][k] = [int(time.time()), n]; c["404"] += 1
+                if n >= 2 and k in st["known"]:   # منتج كان عندنا وصفحته اتشالت مرتين = غير متوفر
+                    pid, price, lst = st["known"].pop(k)
+                    push(gone.item("spinneys", {"pid": pid, "price": price, "list_price": lst})); c["out"] += 1
+    finally:
+        push(None, force=True)
+        os.makedirs("out", exist_ok=True); json.dump(st, open(f, "w"))
+    ages = [st["seen"].get(k, 0) for k in st["known"] if k in urls and k not in st["dead"]]
+    if ages and min(ages) > 0:
+        mark("spinneys", min(ages))
+    log("spinneys done", len(got), "products |", c, "| لسه متراجعوش", sum(a == 0 for a in ages), "| أقدم من يوم", sum(a < now - 86400 for a in ages), "من", len(ages))
+    return len(got)
 
 
 # ───────────────────────── هايبر وان ─────────────────────────
@@ -210,16 +273,16 @@ HO_Q = ('{ products(search:"", pageSize:50, currentPage:%d, filter:{}) { page_in
 
 def hyperone():
     import urllib.parse
-    n, page, pages = 0, 1, 1
+    n, page, pages, bad, seen = 0, 1, 1, 0, set()
     while page <= pages and left() > 90:
         h = get("https://www.hyperone.com.eg/graphql?query=" + urllib.parse.quote(HO_Q % page))
         page += 1
         if not h:
-            continue
+            bad += 1; continue
         try:
             d = json.loads(h)["data"]["products"]
         except Exception:
-            continue
+            bad += 1; continue
         pages = min(int(d["page_info"]["total_pages"] or 1), 400)
         for it in d.get("items") or []:
             mp = ((it.get("price_range") or {}).get("minimum_price") or {})
@@ -227,6 +290,7 @@ def hyperone():
             reg = round(float((mp.get("regular_price") or {}).get("value") or 0), 2)
             if price <= 0:
                 continue
+            seen.add(str(it.get("sku")))
             lst = reg if reg > price + 0.01 else None
             push({"store": "hyperone", "pid": str(it.get("sku")), "title": (it.get("name") or "")[:300],
                   "image": (it.get("small_image") or {}).get("url"),
@@ -237,6 +301,8 @@ def hyperone():
             n += 1
     log("hyperone done", n, "pages", page - 1, "/", pages)
     if page > pages and n:
+        for x in gone.lap("hyperone", seen, not bad, T0, log):
+            push(x)
         push(None, force=True); mark("hyperone", T0)
     return n
 
@@ -359,7 +425,7 @@ def noon_minutes():
     h = get(NM + "/categories/")
     cats = sorted(set(re.findall(r'href="/egypt-ar/category/([A-Za-z0-9_]+)/', h or "")))
     log("noon_minutes cats", len(cats))
-    n, full = 0, bool(cats)
+    n, full, seen = 0, bool(cats), set()
     for cat in cats:
         page, pages = 1, 1
         if left() <= 60:
@@ -367,7 +433,7 @@ def noon_minutes():
         while page <= pages and left() > 60:
             h = get(f"{NM}/category/{cat}/" + (f"?page={page}" if page > 1 else ""))
             if not h:
-                break
+                full = False; break
             m = re.search(r'<script id="catalog-json-ld[^>]*>([\s\S]*?)</script>', h)
             try:
                 els = json.loads(m.group(1)).get("itemListElement", []) if m else []
@@ -391,6 +457,7 @@ def noon_minutes():
                     continue
                 if not sku or price <= 0:
                     continue
+                seen.add(str(sku))
                 try:
                     strike = float(str((off.get("priceSpecification") or {}).get("price")).replace(",", ""))
                 except Exception:
@@ -410,6 +477,8 @@ def noon_minutes():
         if page <= pages and left() <= 60:
             full = False
     if full and n:
+        for x in gone.lap("noon_minutes", seen, True, T0, log):
+            push(x)
         push(None, force=True); mark("noon_minutes", T0)
     return n
 
