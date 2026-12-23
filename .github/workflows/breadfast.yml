@@ -19,21 +19,22 @@ jobs:
       - name: افتكر آخر أسعار (عشان نكتب اللي اتغير بس)
         uses: actions/cache/restore@v4
         with: {path: out, key: 'bf2-last-${{ github.run_id }}', restore-keys: 'bf2-last-'}
-      - name: لفة مستمرة ~٥ ساعات ونص
+      - name: لفة مستمرة ~٥ ساعات
+        id: loop
         env:
           SUPABASE_URL: https://unwzvhdwxmlmknvgvrhp.supabase.co
           SUPABASE_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVud3p2aGR3eG1sbWtudmd2cmhwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTUwMjQ5MzUsImV4cCI6MjExMDYwMDkzNX0.g_500nSaAP5lF6N69ofsvozust1BpzbBU7kZXtooAyM
           INGEST_TOKEN: ${{ secrets.INGEST_TOKEN }}
           BF_DELAY: '1.0'
         run: |
-          end=$((SECONDS+19800))
+          end=$((SECONDS+17400)); no=0
           while [ $SECONDS -lt $end ]; do
             # لفة كاملة، وبعدها لفة سريعة على رفوف العروض بس (عشان العروض تتحدث أسرع)
             c=0; timeout 900 python3 breadfast_collect.py full > log.txt 2>&1 || c=$?; grep -E "== |err" log.txt || true
-            if [ $c -eq 3 ]; then echo "بريد فاست طلب نهدى — مستنيين نص ساعة"; sleep 1800; continue; fi
+            if [ $c -eq 3 ]; then no=$((no+1)); if [ $no -ge 2 ]; then echo "== رفض مرتين — الوردية انتهت، والجدول العادي هيجرب بعدين"; echo "refused=1" >> "$GITHUB_OUTPUT"; exit 0; fi; echo "== بريد فاست طلب نهدى — مستنيين نص ساعة"; sleep 1800; continue; fi; no=0
             sleep 30
             c=0; timeout 600 python3 breadfast_collect.py deals > log.txt 2>&1 || c=$?; grep -E "== |err" log.txt || true
-            if [ $c -eq 3 ]; then echo "بريد فاست طلب نهدى — مستنيين نص ساعة"; sleep 1800; continue; fi
+            if [ $c -eq 3 ]; then no=$((no+1)); if [ $no -ge 2 ]; then echo "== رفض مرتين — الوردية انتهت، والجدول العادي هيجرب بعدين"; echo "refused=1" >> "$GITHUB_OUTPUT"; exit 0; fi; echo "== بريد فاست طلب نهدى — مستنيين نص ساعة"; sleep 1800; continue; fi; no=0
             sleep 30
           done
       - name: احفظ آخر أسعار
@@ -41,6 +42,6 @@ jobs:
         uses: actions/cache/save@v4
         with: {path: out, key: 'bf2-last-${{ github.run_id }}'}
       - name: يشغّل نفسه تاني
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.loop.outputs.refused != '1' }}   # لو اترفض منشغلش واحدة تانية فوراً
         env: {GH_TOKEN: '${{ github.token }}'}
         run: gh workflow run breadfast.yml --repo ${{ github.repository }} --ref main

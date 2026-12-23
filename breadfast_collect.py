@@ -82,6 +82,10 @@ def _get(url, params):
             return json.loads(r.read())
         except urllib.error.HTTPError as e:
             if e.code in (401, 403, 429):
+                try:   # مين اللي رفض وليه (للتشخيص بس)
+                    print("== refusal", e.code, {k: e.headers.get(k) for k in ("server", "cf-mitigated", "x-cache", "retry-after", "content-type")}, " ".join(e.read()[:160].decode("utf8", "ignore").split()), flush=True)
+                except Exception:
+                    pass
                 raise RuntimeError("breadfast refused (%s)" % e.code)
             time.sleep(5 * (t + 1))
         except Exception:
