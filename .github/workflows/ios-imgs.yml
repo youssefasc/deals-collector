@@ -1,0 +1,23 @@
+name: فحص صور التطبيق
+on: {push: {branches: [ios-app], paths: ['.github/workflows/ios-imgs.yml']}}
+permissions: {contents: read}
+jobs:
+  c:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python3 - <<'P'
+          import subprocess,urllib.parse,concurrent.futures as f,time
+          L=open('ios/Tests/imgs.txt').read().split()
+          def w(u):return "https://wsrv.nl/?trim=12&w=320&h=320&fit=contain&we&output=webp&q=80&url="+urllib.parse.quote(u.split('://')[1],safe="-_.!~*'()")
+          def g(a):
+              n,u,ua=a;r=subprocess.run(['curl','-sL','-m','30','-A',ua,'-o','/dev/null','-w','%{http_code} %{content_type} %{size_download} %{time_total}s',u],capture_output=True,text=True).stdout
+              return n,r
+          app='Orood/6 CFNetwork/3860 Darwin/27.2.0'
+          for name,fn in (('wsrv',w),('direct',lambda u:u)):
+              t=time.time()
+              with f.ThreadPoolExecutor(30) as p:
+                  for (n,r) in p.map(g,[(u.split('/')[2]+' '+u[-22:],fn(u),app) for u in L]):print(name,n,r)
+              print(name,'TOTAL',round(time.time()-t,1))
+          P
