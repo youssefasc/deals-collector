@@ -28,7 +28,8 @@ enum Route: Hashable { case superMarket, product(Product), productID(String) }
     var notes: [Note] = []            // سجل الإشعارات
     var list: [ListItem] = []         // قايمة مشتريات السوبر ماركت
     var offers: [String: [Product]] = [:]   // منتجات القايمة بأسعارها في كل متجر
-    var mine: MyTab = .items, showList = false
+    var mine: MyTab = .items
+    var showList = false
     var failed = false
     var toast: String?
 
