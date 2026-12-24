@@ -25,7 +25,7 @@ jobs:
         run: |
           DEV=$(xcrun simctl list devices available -j | python3 -c "import sys,json,re;d=json.load(sys.stdin)['devices'];c=[(k,int(re.findall(r'\d+',x['name'])[0]),x['udid']) for k in d if 'iOS' in k for x in d[k] if re.fullmatch(r'iPhone \d+ Pro',x['name'])];c.sort();print(c[-1][2]);print(c[-1],file=sys.stderr)")
           xcrun simctl boot $DEV; xcrun simctl bootstatus $DEV -b >/dev/null
-          xcodebuild -project Orood.xcodeproj -scheme Orood -destination "id=$DEV" -derivedDataPath dd CODE_SIGNING_ALLOWED=NO test 2>&1 | tee test.log | grep -E "error:|SIZES|BAD|^FIELD|^SEEN|^MERGED|^IMG|^LIVE|Test Case.*(passed|failed)|TEST " || true
+          xcodebuild -project Orood.xcodeproj -scheme Orood -destination "id=$DEV" -derivedDataPath dd CODE_SIGNING_ALLOWED=NO test 2>&1 | tee test.log | grep -E "error:|SIZES|BAD|^BANNER|^FIELD|^SEEN|^MERGED|^IMG|^LIVE|Test Case.*(passed|failed)|TEST " || true
           xcrun simctl install $DEV dd/Build/Products/Debug-iphonesimulator/Orood.app
           xcrun simctl status_bar $DEV override --time 9:41 --batteryState charged --batteryLevel 100 || true
           mkdir -p out/shots
@@ -39,7 +39,7 @@ jobs:
           shot notes -mockuser -route favs -seed -sec notes
           shot list -mockuser -route favs -seed -sec list; sleep 14; xcrun simctl io $DEV screenshot out/shots/list.png
           shot list2 -mockuser -route favs -seed -bottom -sec list; sleep 14; xcrun simctl io $DEV screenshot out/shots/list2.png
-          shot reset -mockout; shot msg -mockuser -mockmsg -route home; shot ad_products -mockadmin -route admin:products
+          shot login -mockout; shot msg -mockuser -mockmsg -route home; shot ad_products -mockadmin -route admin:products
           shot product -mockuser -route "product:$SHOT_PRODUCT"
           cp /tmp/orood_*.png out/shots/ 2>/dev/null || echo 'no ui shots'
           xcrun simctl listapps $DEV | grep -A3 eg.orood | head -5; ls ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -i orood || echo "no crashes"

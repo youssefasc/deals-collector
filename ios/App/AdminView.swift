@@ -335,6 +335,6 @@ struct AdminLog: View {
             if !rows.isEmpty { VStack(spacing: 0) { ForEach(Array(rows.enumerated()), id: \.offset) { i, r in if i > 0 { Divider() }; VStack(alignment: .leading, spacing: 0) { Text(names[r["what"] as? String ?? ""] ?? "").font(.cairo(14.5, .extra)); Text(info(r)).font(.cairo(13, .medium)).lineLimit(2); Text("\(r["by_name"] as? String ?? "") · \(ago(parseDate(r["at"] as? String)))").font(.cairo(12, .medium)).foregroundStyle(Color.mute) }.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 14).padding(.vertical, 8) } }.group() }
         }.padding(16) }.navigationTitle("سجل العمليات").task { await load() }.refreshable { await load() }
     }
-    private func info(_ r: J) -> String { let i = r["info"] as? String ?? ""; guard r["what"] as? String == "set" else { return i }; let p = i.components(separatedBy: " · "); return ([keys[p[0]] ?? p[0]] + p.dropFirst()).filter { !$0.isEmpty }.joined(separator: " · ") }
+    private func info(_ r: J) -> String { let i = (r["info"] as? String ?? "").replacingOccurrences(of: "([0-9]{3}••••[0-9]{4})", with: "\u{2066}$1\u{2069}", options: .regularExpression); guard r["what"] as? String == "set" else { return i }; let p = i.components(separatedBy: " · "); return ([keys[p[0]] ?? p[0]] + p.dropFirst()).filter { !$0.isEmpty }.joined(separator: " · ") }
     private func load() async { let r = await acc.admin("log"); done = true; if let x = r["rows"] as? [J] { rows = x; error = nil } else { error = r["e"] as? String == "net" ? Acc.offline : Acc.text(r) } }
 }

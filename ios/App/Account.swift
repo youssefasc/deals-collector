@@ -156,7 +156,7 @@ struct Saved: Codable { var favs: [Product] = []; var muted: Set<String> = []; v
     func boot() async {
         guard let r = try? await (token == nil ? Acc.call("boot", [:]) : call("boot")) else { ready = true; return }
         if let c = r["config"] as? J { app?.overlay(c) }
-        if let u = Self.user(r["user"]) { user = u; Disk.save(u, "user") }
+        if token != nil, let u = Self.user(r["user"]) { user = u; Disk.save(u, "user") }
         messages = ((r["messages"] as? [J]) ?? []).compactMap { m in guard let i = (m["id"] as? NSNumber)?.intValue, let b = m["body"] as? String else { return nil }; return AccMessage(id: i, body: b, at: parseDate(m["at"] as? String)) }
         ready = true
         guard token != nil else { return }
@@ -180,7 +180,7 @@ actor AccMock {
         case "login": tries += 1; return b["pin"] as? String == "482915" ? ["ok": true, "token": "mock", "user": u] : ["ok": false, "e": "bad", "left": 5 - tries]
         case "start": polls = 0; return ["ok": true, "code": String(repeating: "a", count: 32), "poll": "p", "pick": 47, "ttl": 600]
         case "poll": polls += 1; return polls < 4 ? ["ok": true, "status": "wait"] : ["ok": true, "status": "ok", "token": "mock", "user": u]
-        case "boot": return ["ok": true, "config": cfg, "user": (try? JSONSerialization.jsonObject(with: JSONEncoder().encode(Self.startUser))) ?? u, "messages": Self.args.contains("-mockmsg") ? [["id": 3, "body": "خصومات نهاية الأسبوع بدأت الآن في كل المتاجر.", "at": now]] : []]
+        case "boot": return b["token"] == nil ? ["ok": true, "config": cfg] : ["ok": true, "config": cfg, "user": Self.startUser.flatMap { try? JSONSerialization.jsonObject(with: JSONEncoder().encode($0)) } ?? u, "messages": Self.args.contains("-mockmsg") ? [["id": 3, "body": "خصومات نهاية الأسبوع بدأت الآن في كل المتاجر.", "at": now]] : []]
         case "load": return ["ok": true, "data": NSNull()]
         case "admin":
             switch b["act"] as? String {
