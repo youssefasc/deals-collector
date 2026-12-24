@@ -152,6 +152,25 @@ async def main():
             if rb["s"] != 200: raise Refused(f"robots {rb['s']}")
             if not allowed(rb["t"], url_of(depts, cur)):
                 await sv.post({"refused": "robots.txt"}); return log("robots.txt بيمنع صفحات البحث دي — وقفت")
+            D = "p_n_deal_type%3A26901036031"
+            P = {"deal kitchen": f"/s?i=kitchen&rh={D}", "deal node home": f"/s?rh=n%3A18021934031%2C{D}", "deal i+node": f"/s?i=kitchen&rh=n%3A18021934031%2C{D}",
+                 "deal phones": f"/s?rh=n%3A21832868031%2C{D}&fs=true", "deal all": f"/s?rh={D}", "pct-off": "/s?i=kitchen&rh=n%3A18021934031&pct-off=20-90",
+                 "p_8": "/s?i=kitchen&rh=n%3A18021934031%2Cp_8%3A20-90", "best": "/s?i=kitchen&rh=n%3A18021934031&s=exact-aware-popularity-rank",
+                 "deal best": f"/s?i=kitchen&rh=n%3A18021934031%2C{D}&s=exact-aware-popularity-rank"}
+            for name, u in P.items():
+                u += "&language=ar_AE&page=1"
+                if not allowed(rb["t"], u): log("PROBE", name, "robots no"); continue
+                await asyncio.sleep(14)
+                res = await page.evaluate(READ, SITE + u)
+                if res.get("blocked") or res.get("err") in (403, 429, 503): raise Refused(str(res.get("err")))
+                it = [x for x in map(item, res.get("items") or []) if x]
+                log("PROBE", name, res.get("err"), len(it), "disc", sum(1 for x in it if x["discount_pct"]), "ge10", sum(1 for x in it if (x["discount_pct"] or 0) >= 10), "next", res.get("next"), "rev", sorted([x["reviews"] or 0 for x in it])[-5:])
+            u = "/s?i=fashion&rh=n%3A18018166031%2Cp_36%3A10000-25000&language=ar_AE&page=1"
+            await asyncio.sleep(14)
+            h = await page.evaluate("""async u => { const d = new DOMParser().parseFromString(await (await fetch(u)).text(), 'text/html');
+              return [...d.querySelectorAll('[data-component-type="s-search-result"][data-asin]')].slice(0, 6).map(e => ({h2: [...e.querySelectorAll('h2')].map(h => [h.getAttribute('aria-label'), h.textContent.trim().slice(0, 90)]), alt: e.querySelector('img.s-image')?.alt?.slice(0, 120)})); }""", SITE + u)
+            for x in h: log("TITLE", x)
+            await b.close(); return
             log("robots.txt: مسموح")
             while time.time() < end:
                 k = form.get(cur["d"], 0)
