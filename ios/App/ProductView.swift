@@ -61,7 +61,7 @@ struct ProductView: View {
         let lp = p.listPrice ?? 0
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 12) {
-                Pic(url: picture, fallback: p.image, size: 80).padding(16).frame(height: 300).frame(maxWidth: .infinity).background(.white, in: .rect(cornerRadius: 18)).overlay(RoundedRectangle(cornerRadius: 18).stroke(Color(hex: 0xf0f1f4)))
+                Pic(url: picture, px: 1000, size: 80).padding(16).frame(height: 300).frame(maxWidth: .infinity).background(.white, in: .rect(cornerRadius: 18)).overlay(RoundedRectangle(cornerRadius: 18).stroke(Color(hex: 0xf0f1f4)))
                     .overlay(alignment: .topLeading) { if p.pct > 0 { Text("-\(p.pct)%").font(.cairo(15, .black)).environment(\.layoutDirection, .leftToRight).padding(.horizontal, 12).padding(.vertical, 2).foregroundStyle(.white).background(Color.dark, in: .capsule).padding(12) } }
                 StoreTag(id: p.store, size: 13)
                 Text(p.title).font(.cairo(18, .extra)).textSelection(.enabled).accessibilityAddTraits(.isHeader)

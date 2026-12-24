@@ -23,7 +23,7 @@ jobs:
         run: |
           DEV=$(xcrun simctl list devices available -j | python3 -c "import sys,json,re;d=json.load(sys.stdin)['devices'];c=[(k,int(re.findall(r'\d+',x['name'])[0]),x['udid']) for k in d if 'iOS' in k for x in d[k] if re.fullmatch(r'iPhone \d+ Pro',x['name'])];c.sort();print(c[-1][2]);print(c[-1],file=sys.stderr)")
           xcrun simctl boot $DEV; xcrun simctl bootstatus $DEV -b >/dev/null
-          xcodebuild -project Orood.xcodeproj -scheme Orood -destination "id=$DEV" -derivedDataPath dd CODE_SIGNING_ALLOWED=NO test 2>&1 | tee test.log | grep -E "error:|SIZES|BAD|Test Case.*(passed|failed)|TEST " || true
+          xcodebuild -project Orood.xcodeproj -scheme Orood -destination "id=$DEV" -derivedDataPath dd CODE_SIGNING_ALLOWED=NO test 2>&1 | tee test.log | grep -E "error:|SIZES|BAD|^IMG|^LIVE|Test Case.*(passed|failed)|TEST " || true
           xcrun simctl install $DEV dd/Build/Products/Debug-iphonesimulator/Orood.app
           xcrun simctl status_bar $DEV override --time 9:41 --batteryState charged --batteryLevel 100 || true
           mkdir -p out/shots
@@ -34,6 +34,9 @@ jobs:
           done
           shot() { xcrun simctl terminate $DEV eg.orood.app 2>/dev/null || true; n=$1; shift; xcrun simctl launch $DEV eg.orood.app "$@"; sleep 14; xcrun simctl io $DEV screenshot out/shots/$n.png; }
           shot home_low -route home -bottom; shot product_low -route "product:${SHOT_LOW}" -bottom; shot favs_full -route favs -seed; shot store -route deals
+          xcrun simctl privacy $DEV grant notifications eg.orood.app 2>/dev/null || true
+          xcrun simctl terminate $DEV eg.orood.app 2>/dev/null || true
+          (xcrun simctl launch --console-pty $DEV eg.orood.app -route favs -testdrop > drop.log 2>&1 &) ; sleep 9; for k in 1 2 3; do sleep 2; xcrun simctl io $DEV screenshot out/shots/drop$k.png; done; grep TESTDROP drop.log || tail -5 drop.log
           xcrun simctl listapps $DEV | grep -A3 eg.orood | head -5; ls ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -i orood || echo "no crashes"
         env: {SHOT_PRODUCT: "hyperone:6223000350027", SHOT_LOW: "talabat:942986"}
       - name: Save output to a branch

@@ -1,6 +1,7 @@
 import SwiftUI
 
 @main struct OroodApp: App {
+    @UIApplicationDelegateAdaptor(Delegate.self) private var delegate
     @State private var app = AppState()
     @Environment(\.scenePhase) private var phase
     init() {
@@ -12,15 +13,19 @@ import SwiftUI
         WindowGroup {
             Root().environment(app).tint(Color(hex: 0xe8501a)).preferredColorScheme(.light)
                 .environment(\.layoutDirection, .rightToLeft).environment(\.locale, Locale(identifier: "ar_EG@numbers=latn")).dynamicTypeSize(...DynamicTypeSize.accessibility1)
-                .task { debugRoute(); await app.refreshHome() }
-                .onChange(of: phase) { _, n in if n == .active { Task { await app.refreshHome() } } }
-                .onOpenURL { _ in }
+                .task {
+                    Delegate.open = { id in app.tab = .favs; app.paths[.favs] = [.productID(id)] }
+                    debugRoute(); await app.refreshHome()
+                }
+                .onChange(of: phase) { _, n in if n == .active { Task { await app.refreshHome() }; Task { await FavWatch.check() } } else if n == .background { FavWatch.schedule() } }
         }
+        .backgroundTask(.appRefresh(FavWatch.task)) { FavWatch.schedule(); await FavWatch.check() }
     }
     // لصور المراجعة بس: orood --route deals
     private func debugRoute() {
         let a = ProcessInfo.processInfo.arguments
         guard let i = a.firstIndex(of: "-route"), i + 1 < a.count else { return }
+        if a.contains("-testdrop") { Task { try? await Task.sleep(for: .seconds(4)); guard var p = (try? await API.feed("search?q=\(API.enc("قهوة"))&sort=rel&limit=1&offset=0"))?.first else { return }; p.best = []; p.price += 20; app.favs = [p]; Disk.save(app.favs, "favs"); Disk.save([String: FavWatch.Mark](), "marks"); print("TESTDROP", await FavWatch.check(), await FavWatch.check()) } }
         let r = a[i + 1]; Shot.bottom = a.contains("-bottom")
         if r == "favs" && a.contains("-seed") { Task { let x = (try? await API.feed("search?q=\(API.enc("قهوة"))&sort=rel&limit=4&offset=0")) ?? []; app.favs = x.enumerated().map { var p = $1; p.best = []; if $0 == 1 { p.price += 15 }; return p } } }
         if r.hasPrefix("product:") { app.paths[.home] = [.productID(String(r.dropFirst(8)))] } else if r.hasPrefix("search:") { let q = String(r.dropFirst(7)); app.openDeals { $0.q = q } }
@@ -108,12 +113,13 @@ struct FavsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 PageHead(a: "", b: "المفضلة", sub: "بنقولك السعر بقى كام من ساعة ما حفظته")
-                if app.favs.isEmpty { EmptyBox(icon: "❤️", text: "لسه محفظتش حاجة.\nافتح أي منتج ودوس على القلب عشان تلاقيه هنا.", button: "شوف العروض") { app.openDeals { _ in } } }
+                if !app.favs.isEmpty { AlertsRow() }
+                if app.favs.isEmpty { EmptyBox(icon: "❤️", text: "لسه محفظتش حاجة.\nافتح أي منتج ودوس على القلب، وهنبعتلك إشعار لما سعره ينزل.", button: "شوف العروض") { app.openDeals { _ in } } }
                 ForEach(app.favs) { f in
                     let n = now[f.id]
                     NavigationLink(value: Route.product(n ?? f)) {
                         HStack(spacing: 12) {
-                            Pic(url: thumb(f.image), fallback: f.image).frame(width: 84, height: 84)
+                            Pic(url: f.image).frame(width: 84, height: 84)
                             VStack(alignment: .leading, spacing: 4) {
                                 StoreTag(id: f.store); Text(f.title).font(.cairo(13)).lineLimit(2).multilineTextAlignment(.leading)
                                 HStack(spacing: 8) { Text("\(fmt((n ?? f).price)) ج").font(.cairo(17, .black)); if let n { change(n, f) } }

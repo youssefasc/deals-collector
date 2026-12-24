@@ -9,43 +9,97 @@ extension Color {
 enum W: String { case medium = "Medium", bold = "Bold", extra = "ExtraBold", black = "Black" }
 extension Font { static func cairo(_ s: CGFloat, _ w: W = .bold) -> Font { .custom("OroodCairo-" + w.rawValue, size: s) } }
 
-// صورة بكاش في الذاكرة والجهاز، وبتجرب الرابط الأصلي لو المصغّر فشل
-final class ImageStore {
+// الصور من المتجر نفسه مباشرة (نسخة صغيرة لو المتجر بيدّيها)، والتصغير وقص الأبيض على الموبايل.
+// خدمة wsrv.nl بقت احتياطي بس: كانت بترفض بريدفاست وبتعلّق على كارفور.
+final class ImageStore: @unchecked Sendable {
     static let shared = ImageStore()
-    private let mem: NSCache<NSString, UIImage> = { let c = NSCache<NSString, UIImage>(); c.totalCostLimit = 90 << 20; return c }()
-    private let session: URLSession = { let c = URLSessionConfiguration.default; c.urlCache = URLCache(memoryCapacity: 10 << 20, diskCapacity: 250 << 20); c.requestCachePolicy = .returnCacheDataElseLoad; c.timeoutIntervalForRequest = 25; return URLSession(configuration: c) }()
-    func cached(_ u: String) -> UIImage? { mem.object(forKey: u as NSString) }
-    func load(_ u: String) async -> UIImage? {
-        if let i = cached(u) { return i }
-        guard let url = URL(string: u), let (d, _) = try? await session.data(from: url), let raw = UIImage(data: d) else { return nil }
-        let i = await raw.byPreparingForDisplay() ?? raw      // PNG بألوان محدودة: التجهيز بيفشل، فبنعرضها زي ما هي
-        mem.setObject(i, forKey: u as NSString, cost: Int(i.size.width * i.size.height * i.scale * i.scale * 4)); return i
+    private let mem: NSCache<NSString, UIImage> = { let c = NSCache<NSString, UIImage>(); c.totalCostLimit = 120 << 20; return c }()
+    private let session: URLSession = {
+        let c = URLSessionConfiguration.default; c.urlCache = nil; c.timeoutIntervalForRequest = 15; c.timeoutIntervalForResource = 40; c.httpMaximumConnectionsPerHost = 8
+        c.httpAdditionalHeaders = ["Accept": "image/webp,image/png,image/jpeg,image/*;q=0.8"]; return URLSession(configuration: c)
+    }()
+    private let dir: URL = { let u = URL.cachesDirectory.appending(path: "img"); try? FileManager.default.createDirectory(at: u, withIntermediateDirectories: true); return u }()
+
+    static func small(_ u: String, _ px: Int) -> String {
+        guard let h = URL(string: u)?.host() else { return u }
+        let q = u.contains("?") ? "&" : "?"
+        if h == "talabat.dhmedia.io" || h == "images.deliveryhero.io" || h.hasSuffix("spinneys-egypt.com") || h.hasSuffix("hyperone.com.eg") { return u + q + "width=\(px)" }
+        if h == "cdn.mafrservices.com" { return u + q + "im=Resize=\(px)" }
+        if h == "f.nooncdn.com" { return u.replacingOccurrences(of: "width=400", with: "width=\(px)") }
+        return u
+    }
+    private func key(_ u: String, _ px: Int) -> String { "\(px)|" + u }
+    private func file(_ k: String) -> URL { var h: UInt64 = 5381; for b in k.utf8 { h = h &* 33 &+ UInt64(b) }; return dir.appending(path: String(h, radix: 36) + "-\(k.utf8.count)") }
+    func cached(_ u: String, _ px: Int) -> UIImage? { mem.object(forKey: key(u, px) as NSString) }
+
+    func load(_ u: String, _ px: Int, trim: Bool = true) async -> UIImage? {
+        if let i = cached(u, px) { return i }
+        let k = key(u, px), f = file(k)
+        if let d = try? Data(contentsOf: f), let i = Self.decode(d, px, trim: false) { keep(i, k); return i }
+        let direct = Self.small(u, px), proxy = "https://wsrv.nl/?w=\(px)&h=\(px)&fit=contain&we&output=webp&q=80&url=" + API.enc(u.replacingOccurrences(of: "^https?://", with: "", options: .regularExpression))
+        // المتجر الأول، ولو اتأخر ٥ ثواني بنجرب الباقي معاه واللي يسبق يكسب
+        let got = await withTaskGroup(of: UIImage?.self) { g -> UIImage? in
+            g.addTask { await self.fetch(direct, px, trim) }
+            var left = 1, extra = false
+            g.addTask { try? await Task.sleep(for: .seconds(5)); return nil }; left += 1
+            while left > 0, let r = await g.next() {
+                left -= 1
+                if let r { g.cancelAll(); return r }
+                if !extra, !Task.isCancelled { extra = true; if direct != u { g.addTask { await self.fetch(u, px, trim) }; left += 1 }; g.addTask { await self.fetch(proxy, px, trim) }; left += 1 }
+            }
+            return nil
+        }
+        guard let got else { return nil }
+        keep(got, k); if let d = got.jpegData(compressionQuality: 0.88) { try? d.write(to: f, options: .atomic) }
+        return got
+    }
+    private func keep(_ i: UIImage, _ k: String) { mem.setObject(i, forKey: k as NSString, cost: (i.cgImage?.bytesPerRow ?? 0) * (i.cgImage?.height ?? 0)) }
+    private func fetch(_ s: String, _ px: Int, _ trim: Bool) async -> UIImage? {
+        guard let url = URL(string: s) ?? URL(string: s.addingPercentEncoding(withAllowedCharacters: .urlFragmentAllowed) ?? ""), let (d, _) = try? await session.data(from: url) else { return nil }
+        return Self.decode(d, px, trim: trim)
+    }
+    /// بيرسم الصورة على خلفية بيضا بالمقاس المطلوب، وبيقص الفراغ الأبيض اللي حواليها (زي الموقع)
+    static func decode(_ d: Data, _ px: Int, trim: Bool) -> UIImage? {
+        guard let src = CGImageSourceCreateWithData(d as CFData, [kCGImageSourceShouldCache: false] as CFDictionary),
+              let cg = CGImageSourceCreateThumbnailAtIndex(src, 0, [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: px] as CFDictionary) ?? UIImage(data: d)?.cgImage else { return nil }
+        let k = min(1, CGFloat(px) / CGFloat(max(cg.width, cg.height))), w = max(1, Int(CGFloat(cg.width) * k)), h = max(1, Int(CGFloat(cg.height) * k))
+        guard let c = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return UIImage(cgImage: cg) }
+        c.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 1)); c.fill(CGRect(x: 0, y: 0, width: w, height: h)); c.interpolationQuality = .high
+        c.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: h))
+        guard let out = c.makeImage() else { return UIImage(cgImage: cg) }
+        guard trim, let p = c.data?.assumingMemoryBound(to: UInt8.self) else { return UIImage(cgImage: out) }
+        func ink(_ x: Int, _ y: Int) -> Bool { let i = (y * w + x) * 4; return p[i] < 243 || p[i + 1] < 243 || p[i + 2] < 243 }
+        func row(_ y: Int) -> Bool { var n = 0; for x in stride(from: 0, to: w, by: 2) where ink(x, y) { n += 1; if n > 1 { return true } }; return false }
+        func col(_ x: Int) -> Bool { var n = 0; for y in stride(from: 0, to: h, by: 2) where ink(x, y) { n += 1; if n > 1 { return true } }; return false }
+        guard let t = (0..<h).first(where: row), let b = (0..<h).last(where: row), let l = (0..<w).first(where: col), let r = (0..<w).last(where: col), b - t > h / 12, r - l > w / 12 else { return UIImage(cgImage: out) }
+        let m = 4, box = CGRect(x: max(0, l - m), y: max(0, t - m), width: min(w, r + m) - max(0, l - m), height: min(h, b + m) - max(0, t - m))
+        return UIImage(cgImage: out.cropping(to: box) ?? out)
     }
 }
-func thumb(_ u: String?, big: Bool = false) -> String? {
-    guard let u, !u.isEmpty else { return nil }
-    if big { return u }
-    guard u.hasPrefix("http") else { return u }
-    return "https://wsrv.nl/?trim=12&w=320&h=320&fit=contain&we&output=webp&q=80&url=" + API.enc(u.replacingOccurrences(of: "^https?://", with: "", options: .regularExpression))
-}
 struct Pic: View {
-    let url: String?; var fallback: String? = nil; var placeholder = "📦"; var size: CGFloat = 40
+    let url: String?; var px = 400; var trim = true; var placeholder = "📦"; var size: CGFloat = 40
     @State private var img: UIImage?
     @State private var dead = false
+    @State private var shown: String?
     var body: some View {
         ZStack {
-            if let i = img ?? url.flatMap(ImageStore.shared.cached) { Image(uiImage: i).resizable().scaledToFit().transition(.opacity) }
-            else if dead || url == nil { Text(placeholder).font(.system(size: size)).opacity(0.35) }
+            if let i = img { Image(uiImage: i).resizable().scaledToFit().transition(.opacity) }
+            else if dead || (url ?? "").isEmpty { Text(placeholder).font(.system(size: size)).opacity(0.35) }
+            else { RoundedRectangle(cornerRadius: 12).fill(Color(hex: 0xf4f5f8)).padding(size * 0.4) }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .task(id: url) {
-            guard let url else { return }
-            if ImageStore.shared.cached(url) != nil { return }
-            img = nil; dead = false
-            var i = await ImageStore.shared.load(url)
-            if i == nil, let fallback, !Task.isCancelled { i = await ImageStore.shared.load(fallback) }
-            if Task.isCancelled { return }
-            withAnimation(.easeOut(duration: 0.2)) { img = i; dead = i == nil }
+            guard let url, url.hasPrefix("http") else { dead = true; return }
+            if shown == url, img != nil { return }
+            if shown != url { img = nil }
+            shown = url; dead = false
+            if let c = ImageStore.shared.cached(url, px) { img = c; return }
+            for wait in [0.0, 2, 6] {       // النت ممكن يقطع لحظة: بنعيد المحاولة لوحدنا
+                if wait > 0 { try? await Task.sleep(for: .seconds(wait)) }
+                if Task.isCancelled { return }
+                if let i = await ImageStore.shared.load(url, px, trim: trim) { if !Task.isCancelled { withAnimation(.easeOut(duration: 0.2)) { img = i; dead = false } }; return }
+                if !Task.isCancelled { dead = true }
+            }
         }
         .accessibilityHidden(true)
     }
@@ -55,7 +109,7 @@ struct StoreLogo: View {
     let store: Store; let size: CGFloat
     var body: some View {
         let u = app.logoURL(store)
-        if store.logo == nil, let i = UIImage(named: "store_" + store.id) { Image(uiImage: i).resizable().scaledToFit().frame(width: size, height: size).clipShape(.rect(cornerRadius: size * 0.28)).accessibilityHidden(true) } else { Pic(url: u, placeholder: String(store.name.prefix(1)), size: size * 0.6).scaleEffect(u.contains("maskable") ? 1.9 : 1).frame(width: size, height: size).clipShape(.rect(cornerRadius: size * 0.28)) }
+        if store.logo == nil, let i = UIImage(named: "store_" + store.id) { Image(uiImage: i).resizable().scaledToFit().frame(width: size, height: size).clipShape(.rect(cornerRadius: size * 0.28)).accessibilityHidden(true) } else { Pic(url: u, px: 128, trim: false, placeholder: String(store.name.prefix(1)), size: size * 0.6).scaleEffect(u.contains("maskable") ? 1.9 : 1).frame(width: size, height: size).clipShape(.rect(cornerRadius: size * 0.28)) }
     }
 }
 struct StoreTag: View {

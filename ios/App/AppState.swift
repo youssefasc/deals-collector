@@ -121,7 +121,7 @@ enum Route: Hashable { case superMarket, product(Product), productID(String) }
     // MARK: المفضلة (محفوظة على الموبايل وبتفضل بعد أي تحديث)
     func isFav(_ id: String) -> Bool { favs.contains { $0.id == id } }
     func toggleFav(_ p: Product) {
-        if isFav(p.id) { favs.removeAll { $0.id == p.id }; say("اتشال من المفضلة") } else { var q = p; q.best = []; favs.insert(q, at: 0); say("اتضاف للمفضلة ❤️") }
+        if isFav(p.id) { favs.removeAll { $0.id == p.id }; say("اتشال من المفضلة") } else { var q = p; q.best = []; favs.insert(q, at: 0); say("اتضاف للمفضلة ❤️ هنبلغك لما السعر ينزل"); Task { if await FavWatch.status() == .notDetermined { _ = await FavWatch.ask() } } }
         Disk.save(favs, "favs")
     }
     func say(_ t: String) { toast = t; Task { try? await Task.sleep(for: .seconds(2)); if toast == t { toast = nil } } }
