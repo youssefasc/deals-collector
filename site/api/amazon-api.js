@@ -43,7 +43,7 @@ export function statements(items, category, now) {
       ON CONFLICT(asin) DO UPDATE SET title=excluded.title, brand=coalesce(excluded.brand,brand), image=coalesce(excluded.image,image), url=coalesce(excluded.url,url),
       rating=coalesce(excluded.rating,rating), reviews=coalesce(excluded.reviews,reviews),
       category=coalesce(category,excluded.category), updated=excluded.updated
-      WHERE title IS NOT excluded.title OR image IS NOT coalesce(excluded.image,image) OR rating IS NOT coalesce(excluded.rating,rating) OR reviews IS NOT coalesce(excluded.reviews,reviews)`, [x.asin, x.title, x.brand ?? null, x.image, x.url, x.rating ?? null, x.reviews ?? null, category && classify(category, x.title), now, now]]);
+      WHERE title IS NOT excluded.title OR image IS NOT coalesce(excluded.image,image) OR rating IS NOT coalesce(excluded.rating,rating) OR reviews IS NOT coalesce(excluded.reviews,reviews) OR (category IS NULL AND excluded.category IS NOT NULL)`, [x.asin, x.title, x.brand ?? null, x.image, x.url, x.rating ?? null, x.reviews ?? null, category && classify(category, x.title), now, now]]);
     st.push([`INSERT INTO api_offer(asin,price,list_price,prev_price,discount_pct,basis,in_stock,availability,deal_end,deal_badge,prime_only,checked,changed) VALUES(?,?,?,NULL,?,?,?,?,?,?,?,?,?)
       ON CONFLICT(asin) DO UPDATE SET prev_price=CASE WHEN excluded.price IS NOT NULL AND price IS NOT NULL AND excluded.price<>price THEN price ELSE prev_price END,
       changed=CASE WHEN excluded.price IS NOT price OR excluded.in_stock IS NOT in_stock THEN excluded.checked ELSE changed END,
@@ -61,6 +61,8 @@ async function browse(b) {
   const st = await bstate(), now = new Date().toISOString();
   if (b.hello) {
     await run([...TABLES.filter(t => !t.includes('ao_checked')), ...EXTRA_TABLES]);
+    // مرة واحدة: أقسام اتسجلت الصبح من أسماء غلط (kitchen = كل العروض) — نفضيها وتتملي صح مع القراية الجاية
+    if (b.v === 3 && st.cur?.v !== 3) await run([[`UPDATE api_catalog SET category=NULL WHERE first_seen>'2026-12-24T07:13' AND category NOT IN ('electronics','health','beauty','grocery')`, []]]);
     return { ...st, depts: DEPTS.map(d => [d[0], d[2]]), waiting_sec: Math.max(0, Math.round((st.wait - Date.now()) / 1000)) };
   }
   if (b.refused) {                // أول رفض: يوم راحة. تاني رفض ورا بعض: وقوف لحد المراجعة

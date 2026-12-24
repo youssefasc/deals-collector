@@ -1,4 +1,6 @@
-"""جامع Amazon.eg الهادي المستمر — منطق 561970e (أقسام × شرايح سعر × صفحات، كل المنتجات مش العروض بس).
+"""جامع Amazon.eg الهادي المستمر — منطق 561970e (أقسام × شرايح سعر × صفحات).
+
+- ٣ من كل ٤ طلبات للعروض (فلتر الخصومات بتاع أمازون) والرابع لباقي المنتجات، وكل قسم بياخد ٣ صفحات وبعدين اللي بعده.
 
 - المتصفح بهويته الحقيقية، طلب واحد في المرة كل ~١٥ ثانية.
 - بيقرا robots.txt الأول وبيلتزم بيه.
@@ -29,7 +31,8 @@ READ = """async (u) => {
     const items = [...d.querySelectorAll('[data-component-type="s-search-result"][data-asin]')]
       .filter(e => e.dataset.asin && !e.querySelector('.puis-sponsored-label-text'))
       .map(e => ({asin: e.dataset.asin,
-        title: (e.querySelector('h2')?.getAttribute('aria-label') || t(e, 'h2') || '').trim(),
+        title: (([...e.querySelectorAll('h2')].pop()?.getAttribute('aria-label') || [...e.querySelectorAll('h2')].pop()?.textContent || '').trim()).replace(/^(الإعلان المدعوم|Sponsored Ad)\\s*[-–]\\s*/, ''),
+        brand: e.querySelectorAll('h2').length > 1 ? t(e, 'h2').trim().slice(0, 60) : null,
         price: t(e, '.a-price:not(.a-text-price) .a-offscreen'), list: t(e, '.a-price.a-text-price[data-a-strike="true"] .a-offscreen'),
         stars: t(e, '.a-icon-star-small .a-icon-alt, .a-icon-star-mini .a-icon-alt, .a-icon-star .a-icon-alt'),
         reviews: t(e, 'a[href*="customerReviews"] .s-underline-text, a[href*="customerReviews"] span[aria-hidden="true"], a[href*="customerReviews"] .a-size-small, a[href*="customerReviews"] .a-size-mini'),
@@ -62,7 +65,7 @@ def item(x):
     if not price and not x["oos"]: return None
     lst = lst if price and lst and lst > price else None
     star = re.search(r"\d(?:\.\d)?", (x["stars"] or "").translate(AR)); c = COUPON.search(txt)
-    return {"asin": a, "title": x["title"][:300], "brand": None, "url": f"{SITE}/dp/{a}?tag={TAG}",
+    return {"asin": a, "title": x["title"][:300], "brand": x.get("brand"), "url": f"{SITE}/dp/{a}?tag={TAG}",
             "image": re.sub(r"\._[^/]*_\.", "._AC_SL500_.", x["img"]) if x["img"] else None,
             "price": price, "list_price": lst, "discount_pct": round((1 - price / lst) * 100) if lst else None,
             "rating": float(star.group()) if star else None, "reviews": count(x["reviews"]),
@@ -106,43 +109,57 @@ class Server:
         raise RuntimeError("storage unavailable")
 
 
-# أقسام الصف الأول بترجع فاضية بشكل رابط وتشتغل بشكل تاني — بنجرب بالترتيب ونفتكر اللي نفع لكل قسم
-ALIAS = {"18020637031": "grocery", "18018103031": "electronics", "18020638031": "grocery", "18021876031": "hpc", "18017989031": "beauty", "18021934031": "kitchen",
-         "18018166031": "fashion", "18022561031": "videogames", "18017932031": "baby", "18022504031": "toys", "18022447031": "sporting", "18021991031": "tools",
-         "18022276031": "office-products", "18017875031": "automotive", "18022333031": "pets", "18019024031": "garden", "18017808031": "arts-crafts",
-         "18022048031": "industrial", "18022219031": "mi"}
+DEAL = "p_n_deal_type%3A26901036031"
+# (المفتاح، القسم عندنا، أسماء القسم المحتملة) — رقم = قسم بالرقم، والاسم الغلط أمازون بترجعله "كل العروض" فبنكشفه ونتخطاه
+SOURCES = [("phones", "phones", ["21832868031"]), ("grocery", "grocery", ["grocery"]), ("beauty", "beauty", ["beauty"]), ("home", "home", ["home"]),
+           ("fashion", "fashion", ["fashion", "apparel", "clothing"]), ("hpc", "health", ["hpc"]), ("toys", "kids", ["toys"]), ("computers", "computers", ["21832872031"]),
+           ("baby", "kids", ["baby", "baby-products"]), ("sporting", "sports", ["sporting", "sporting-goods"]), ("audio", "audio", ["21832869031"]),
+           ("tools", "home", ["tools", "hi", "home-improvement"]), ("games", "gaming", ["videogames", "video-games"]), ("kitchen", "home", ["kitchen", "appliances"]),
+           ("watch", "smartwatches", ["21832878031"]), ("office", "books_office", ["office-products", "stationery"]), ("auto", "auto", ["automotive"]),
+           ("pets", "other", ["pets", "pet-supplies"]), ("tvs", "tvs_node", ["21832881031"]), ("garden", "home", ["garden", "lawn-garden"]),
+           ("electronics", "electronics", ["electronics"]), ("shoes", "fashion", ["shoes"]), ("luggage", "fashion", ["luggage"]), ("crafts", "other", ["arts-crafts"]),
+           ("industrial", "other", ["industrial"]), ("mi", "other", ["mi"]), ("grocery2", "grocery", ["18020637031"])]
+TURN = 3            # صفحات لكل قسم في الدور
+ALL = f"/s?rh={DEAL}&language=ar_AE&page=1"
 
 
-def forms(node):
-    a = ALIAS.get(node)
-    return ["/s?rh=n%3A{n}%2C{pr}&fs=true", "/s?rh=n%3A{n}%2C{pr}"] + ([f"/s?i={a}&rh=n%3A{{n}}%2C{{pr}}", f"/s?i={a}&rh={{pr}}"] if a else [])
+def url_of(name, deal, b, page):
+    """b=0 الأشهر من غير سعر، و1..8 شرايح السعر."""
+    rh = ([f"n%3A{name}"] if name.isdigit() else []) + ([DEAL] if deal else [])
+    if b: rh.append(f"p_36%3A{BANDS[b - 1][0] * 100}-{BANDS[b - 1][1] * 100}")
+    return "/s?" + ("" if name.isdigit() else f"i={name}&") + "rh=" + "%2C".join(rh) + ("&fs=true" if name.isdigit() else "") + f"&language=ar_AE&page={page}"
 
 
-def url_of(depts, c, k=0):
-    (lo, hi), node = BANDS[c["b"]], depts[c["d"]][0]
-    return forms(node)[k].format(n=node, pr=f"p_36%3A{lo * 100}-{hi * 100}") + f"&language=ar_AE&page={c['p']}"
-
-
-def advance(depts, c, more):
-    """شريحة السعر الواحدة بتلف على كل الأقسام، وبعدين الشريحة اللي بعدها (تنوع من أول لفة)."""
-    if more and c["p"] < MAX_PAGES: return {**c, "p": c["p"] + 1}
-    if c["d"] + 1 < len(depts): return {**c, "d": c["d"] + 1, "p": 1}
-    b = c["b"] + 1
-    return {"v": 2, "d": 0, "b": b % len(BANDS), "p": 1, **({"lap": 1} if b >= len(BANDS) else {})}
+class Lane:
+    """مؤشر لكل قسم: [شريحة، صفحة، لفات]. بياخد TURN صفحات من القسم وبعدين ينقل على اللي بعده."""
+    def __init__(self, st, deal):
+        self.deal, self.i, self.t, self.pos = deal, st.get("i", 0) % len(SOURCES), st.get("t", 0), dict(st.get("pos") or {})
+    def dump(self): return {"i": self.i, "t": self.t, "pos": self.pos}
+    def here(self):
+        k = SOURCES[self.i][0]; return self.pos.setdefault(k, [0 if self.deal else 1, 1, 0])
+    def skip(self): self.i, self.t = (self.i + 1) % len(SOURCES), 0
+    def step(self, more):
+        p = self.here()
+        if more and p[1] < MAX_PAGES: p[1] += 1
+        elif p[0] < len(BANDS): p[0], p[1] = p[0] + 1, 1
+        else: p[0], p[1], p[2] = (0 if self.deal else 1), 1, p[2] + 1
+        self.t += 1
+        if self.t >= TURN: self.skip()
 
 
 async def main():
     sv, end = Server(), time.time() + MINUTES * 60
-    st = await sv.post({"hello": 1})
+    st = await sv.post({"hello": 1, "v": 3})
     if st.get("paused") or st.get("waiting_sec"):
         return log("واقف من غير أي طلب لأمازون:", {k: st.get(k) for k in ("paused", "waiting_sec", "refusals", "reason")})
-    depts, cur, form, good = st["depts"], st["cur"], {}, set()
-    if cur.get("v") != 2: cur = {"v": 2, "d": 6, "b": 1, "p": 1}      # ترتيب جديد: نبدأ بالأقسام اللي لسه متلمتش
+    c = st["cur"] if st["cur"].get("v") == 3 else {}
+    deals, rest, turn = Lane(c.get("deals") or {}, True), Lane(c.get("rest") or {}, False), c.get("n", 0)
+    names, tryi = {}, {}          # الاسم الشغال لكل قسم في الوردية دي (None = مفيش)
     async with async_playwright() as p:
         b = await p.chromium.launch(args=["--no-sandbox"])
         page = await (await b.new_context(locale="ar-EG")).new_page()
         await page.route(re.compile(r".*\.(png|jpe?g|gif|webp|svg|woff2?|ttf|mp4)(\?.*)?$"), lambda r: r.abort())
-        n = got = errs = 0
+        n = got = disc = errs = 0
         try:
             r = await page.goto(SITE + "/", wait_until="domcontentloaded", timeout=45000)
             log("identity:", await page.evaluate("navigator.userAgent"), "| home", r.status)
@@ -150,39 +167,48 @@ async def main():
             await asyncio.sleep(3)
             rb = await page.evaluate("async () => { const r = await fetch('/robots.txt'); return {s: r.status, t: await r.text()}; }")
             if rb["s"] != 200: raise Refused(f"robots {rb['s']}")
-            if not allowed(rb["t"], url_of(depts, cur)):
+            if not allowed(rb["t"], ALL):
                 await sv.post({"refused": "robots.txt"}); return log("robots.txt بيمنع صفحات البحث دي — وقفت")
             log("robots.txt: مسموح")
-            while time.time() < end:
-                k = form.get(cur["d"], 0)
-                u = url_of(depts, cur, k)
-                if not allowed(rb["t"], u):
-                    if cur["d"] not in good and k + 1 < len(forms(depts[cur["d"]][0])): form[cur["d"]] = k + 1; continue
-                    log("robots.txt بيمنع", u); cur = {x: y for x, y in advance(depts, cur, False).items() if x != "lap"}; continue
-                res = await page.evaluate(READ, SITE + u); n += 1
-                if res.get("blocked"): raise Refused("captcha")
-                if res.get("err") in (403, 429, 503): raise Refused(f"search {res['err']}")
-                if res.get("err"):
+
+            async def read(u):
+                nonlocal n, errs
+                while True:
+                    res = await page.evaluate(READ, SITE + u); n += 1
+                    if res.get("blocked"): raise Refused("captcha")
+                    if res.get("err") in (403, 429, 503): raise Refused(f"search {res['err']}")
+                    await asyncio.sleep(DELAY + random.uniform(0, 4))
+                    if not res.get("err"): errs = 0; return res
                     errs += 1; log("page error", str(res["err"])[:100])
-                    if errs >= 3: break
-                    await asyncio.sleep(60); continue
-                errs = 0
-                if not res["items"] and cur["p"] == 1 and cur["d"] not in good:
-                    if k + 1 < len(forms(depts[cur["d"]][0])):      # جرب شكل الرابط اللي بعده
-                        form[cur["d"]] = k + 1; await asyncio.sleep(DELAY + random.uniform(0, 4)); continue
-                    log("قسم فاضي بكل الأشكال", depts[cur["d"]]); form.pop(cur["d"], None)
-                elif res["items"] and cur["d"] not in good:
-                    good.add(cur["d"]); log("قسم", cur["d"] + 1, depts[cur["d"]][1], "شكل", k + 1, "منتجات", len(res["items"]))
-                items = [i for i in map(item, res["items"]) if i]; got += len(items)
-                nxt = advance(depts, cur, res["next"])
-                o = await sv.post({"items": items, "cat": depts[cur["d"]][1], "cur": nxt})
-                if n == 1 or n % 20 == 0:
-                    log(f"{n} طلب، {got} قراية | قسم {cur['d'] + 1}/{len(depts)} شريحة {cur['b'] + 1} صفحة {cur['p']} | تقييم {sum(1 for i in items if i['rating'])}/{len(items)} خصم {sum(1 for i in items if i['discount_pct'])} | {o}")
-                cur = {x: nxt[x] for x in ("v", "d", "b", "p")}
-                await asyncio.sleep(DELAY + random.uniform(0, 4))
+                    if errs >= 3: raise RuntimeError("page errors")
+                    await asyncio.sleep(60)
+
+            mixed = {x["asin"] for x in (await read(ALL))["items"]}      # صفحة "كل العروض" للمقارنة
+            while time.time() < end:
+                if all(names.get(k[0], 1) is None for k in SOURCES): log("مفيش ولا قسم شغال"); break
+                lane = rest if turn % 4 == 3 else deals
+                key, cat, cands = SOURCES[lane.i]
+                if key in names and names[key] is None: lane.skip(); continue
+                if key not in names:                    # أول مرة في الوردية: نتأكد إن اسم القسم صح
+                    k = tryi.get(key, 0); u = url_of(cands[k], True, 0, 1)
+                    asins = {x["asin"] for x in (await read(u))["items"]} if allowed(rb["t"], u) else set()
+                    same = len(asins & mixed) / len(asins) if asins else 1
+                    if asins and same < 0.7: names[key] = cands[k]; log("قسم شغال:", key, cands[k], len(asins), f"تشابه {same:.0%}")
+                    elif k + 1 < len(cands): tryi[key] = k + 1
+                    else: names[key] = None; log("قسم ملوش اسم شغال:", key, cands, len(asins), f"تشابه {same:.0%}")
+                    continue
+                pos = lane.here(); u = url_of(names[key], lane.deal, pos[0], pos[1])
+                if not allowed(rb["t"], u): log("robots.txt بيمنع", u); lane.skip(); turn += 1; continue
+                at = f"{'عروض' if lane.deal else 'عام'} {key} شريحة {pos[0]} صفحة {pos[1]}"
+                res = await read(u)
+                items = [i for i in map(item, res["items"]) if i]; got += len(items); d = sum(1 for i in items if i["discount_pct"]); disc += d
+                lane.step(res["next"]); turn += 1
+                o = await sv.post({"items": items, "cat": cat, "cur": {"v": 3, "n": turn % 4, "deals": deals.dump(), "rest": rest.dump()}})
+                if n < 6 or n % 20 == 0: log(f"{n} طلب، {got} قراية، {disc} بخصم | {at} | {len(items)} منتج {d} خصم | {o}")
         except Refused as e:
             log("أمازون رفضت:", e, "— وقفت فوراً"); log(await sv.post({"refused": str(e)}))
-        log(f"خلصت: {n} طلب، {got} قراية منتج"); await b.close()
+        except RuntimeError as e: log("وقفت:", e)
+        log(f"خلصت: {n} طلب، {got} قراية منتج، {disc} بخصم"); await b.close()
 
 
 if __name__ == "__main__": asyncio.run(main())
