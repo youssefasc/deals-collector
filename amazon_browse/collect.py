@@ -133,7 +133,7 @@ def advance(depts, c, more):
 
 async def main():
     sv, end = Server(), time.time() + MINUTES * 60
-    st = await sv.post({"hello": 1})
+    st = {"depts": [["18021934031", "home"]], "cur": {"v": 2, "d": 0, "b": 1, "p": 1}}  # تجربة من غير تخزين
     if st.get("paused") or st.get("waiting_sec"):
         return log("واقف من غير أي طلب لأمازون:", {k: st.get(k) for k in ("paused", "waiting_sec", "refusals", "reason")})
     depts, cur, form, good = st["depts"], st["cur"], {}, set()
@@ -200,7 +200,7 @@ async def main():
                 cur = {x: nxt[x] for x in ("v", "d", "b", "p")}
                 await asyncio.sleep(DELAY + random.uniform(0, 4))
         except Refused as e:
-            log("أمازون رفضت:", e, "— وقفت فوراً"); log(await sv.post({"refused": str(e)}))
+            log("أمازون رفضت:", e, "— وقفت فوراً"); log("REFUSED-PROBE")
         log(f"خلصت: {n} طلب، {got} قراية منتج"); await b.close()
 
 
