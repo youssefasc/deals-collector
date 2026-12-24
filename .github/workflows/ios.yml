@@ -1,7 +1,7 @@
 name: تطبيق الآيفون (بناء واختبار)
 on:
   push: {branches: [ios-app], paths: ['ios/**', '.github/workflows/ios.yml']}
-permissions: {contents: read}
+permissions: {contents: write}
 concurrency: {group: ios, cancel-in-progress: true}
 jobs:
   build:
@@ -20,7 +20,7 @@ jobs:
       - name: Test and screenshots
         if: always() && hashFiles('ios/out/Orood.ipa') != ''
         run: |
-          DEV=$(xcrun simctl list devices available -j | python3 -c "import sys,json;d=json.load(sys.stdin)['devices'];c=[(k,x) for k in d if 'iOS' in k for x in d[k] if x['name'].startswith('iPhone')];c.sort(key=lambda z:(z[0],'Pro' in z[1]['name'] and 'Max' not in z[1]['name']));print(c[-1][1]['udid']);print(c[-1],file=sys.stderr)")
+          DEV=$(xcrun simctl list devices available -j | python3 -c "import sys,json,re;d=json.load(sys.stdin)['devices'];c=[(k,int(re.findall(r'\d+',x['name'])[0]),x['udid']) for k in d if 'iOS' in k for x in d[k] if re.fullmatch(r'iPhone \d+ Pro',x['name'])];c.sort();print(c[-1][2]);print(c[-1],file=sys.stderr)")
           xcrun simctl boot $DEV; xcrun simctl bootstatus $DEV -b >/dev/null
           xcodebuild -project Orood.xcodeproj -scheme Orood -destination "id=$DEV" -derivedDataPath dd CODE_SIGNING_ALLOWED=NO test 2>&1 | tee test.log | grep -E "error:|SIZES|BAD|Test Case.*(passed|failed)|TEST " || true
           xcrun simctl install $DEV dd/Build/Products/Debug-iphonesimulator/Orood.app
@@ -33,6 +33,8 @@ jobs:
           done
           xcrun simctl listapps $DEV | grep -A3 eg.orood | head -5; ls ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -i orood || echo "no crashes"
         env: {SHOT_PRODUCT: "hyperone:6223000350027"}
-      - uses: actions/upload-artifact@v4
+      - name: Save output to the ios-out branch
         if: always()
-        with: {name: ios, path: ios/out, retention-days: 14}
+        run: |
+          cd out && git init -q -b ios-out && git config user.name bot && git config user.email bot@users.noreply.github.com && git add -A && git commit -qm "build ${{ github.run_number }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ios-out
