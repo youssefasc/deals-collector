@@ -1,0 +1,26 @@
+carrefouregypt.com 200 image/png 2188 https://t0.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=http://carrefouregypt.com&size=128
+talabat.com 200 image/png 1360 https://t0.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=http://talabat.com&size=128
+noon.com 200 image/png 1051 https://t2.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=http://noon.com&size=128
+spinneys-egypt.com 200 image/png 2051 https://t0.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=http://spinneys-egypt.com&size=128
+hyperone.com.eg 404 image/png 726 https://t1.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=http://hyperone.com.eg&size=128
+breadfast.com 200 image/png 1699 https://t3.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=http://breadfast.com&size=128
+talabat: Food, grocery & more https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/4c/3a/7c/4c3a7c02-daef-d491-54ee-6377a8f0793a/AppIcon-0-0-1x_U007ephone-0-1-85-220.png/512x512bb.jpg
+noon Shopping, Food, Grocery https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/65/06/33/650633a6-30d9-0b66-2993-e465b51c7f98/AppIcon-0-0-1x_U007epad-0-1-0-85-220.png/512x512bb.jpg
+Q talabat: Food, grocery & more | Talabat General Trading and Contracting Company | https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/4c/3a/7c/4c3a7c02-daef-d491-54ee-6377a8f0793a/AppIcon-0-0-1x_U007ephone-0-1-85-220.png/512x512bb.jpg
+Q Breadfast: Groceries And More | Breadfast, Inc | https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/27/e9/7e/27e97e1c-2b8b-3291-e194-5bc5601e7de7/AppIcon-0-0-1x_U007emarketing-0-11-0-85-220.png/512x512bb.jpg
+Q Talabat Rider | Talabat General Trading and Contracting Company | https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/82/24/31/82243189-1946-aebd-d07b-311605aee5dc/AppIcon-0-0-1x_U007ephone-0-1-85-220.png/512x512bb.jpg
+Q instashop: Groceries & more | InstaShop Ltd | https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/69/a7/c4/69a7c44c-812c-a5e0-1731-dc50b600e05a/AppIcon-0-0-1x_U007emarketing-0-11-0-sRGB-85-220.png/512x512bb.jpg
+Q noon Shopping, Food, Grocery | Noon E Commerce Owned by Noon AD Holdings One Person Company LLC | https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/65/06/33/650633a6-30d9-0b66-2993-e465b51c7f98/AppIcon-0-0-1x_U007epad-0-1-0-85-220.png/512x512bb.jpg
+Q talabat: Food, grocery & more | Talabat General Trading and Contracting Company | https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/4c/3a/7c/4c3a7c02-daef-d491-54ee-6377a8f0793a/AppIcon-0-0-1x_U007ephone-0-1-85-220.png/512x512bb.jpg
+Q Instagram | Instagram, Inc. | https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/5d/98/51/5d98512a-c223-3a97-feee-5a77f92cf44a/Prod-0-0-1x_U007epad-0-0-0-1-0-0-sRGB-85-220.png/512x512bb.jpg
+Q Breadfast: Groceries And More | Breadfast, Inc | https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/27/e9/7e/27e97e1c-2b8b-3291-e194-5bc5601e7de7/AppIcon-0-0-1x_U007emarketing-0-11-0-85-220.png/512x512bb.jpg
+Q Spinneys‎ Egypt | Spinneys Egypt | https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/a7/72/e1/a772e14f-6827-95a6-b362-c0a421e9f58f/AppIcon-0-0-1x_U007emarketing-0-11-0-85-220.png/512x512bb.jpg
+Q Seoudi Supermarket | Seoudi Supermarket | https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/af/9d/bf/af9dbf67-d1ae-c953-83dd-66558b8c9ae6/AppIcon-0-0-1x_U007emarketing-0-11-0-85-220.png/512x512bb.jpg
+Q MAF Carrefour Online Shopping | MAF HYPERMARKETS L.L.C (AL SHANDAGHA BR) | https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/40/81/07/4081078f-26b8-8731-312c-0276d51b9361/AppIcon-0-0-1x_U007emarketing-0-11-0-85-220.png/512x512bb.jpg
+Q Gomla Market | GOMLA MARKET SAE | https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/32/df/2a/32df2acc-20d5-2d27-6406-d404ca58539c/AppIcon-0-0-1x_U007emarketing-0-11-0-85-220.png/512x512bb.jpg
+breadfast.com.g:      PNG image data, 128 x 128, 8-bit colormap, non-interlaced
+carrefouregypt.com.g: PNG image data, 48 x 48, 8-bit/color RGBA, non-interlaced
+hyperone.com.eg.g:    PNG image data, 16 x 16, 8-bit/color RGBA, non-interlaced
+noon.com.g:           PNG image data, 128 x 128, 8-bit colormap, non-interlaced
+spinneys-egypt.com.g: PNG image data, 128 x 128, 8-bit colormap, non-interlaced
+talabat.com.g:        PNG image data, 64 x 64, 8-bit colormap, non-interlaced
