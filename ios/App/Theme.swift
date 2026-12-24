@@ -17,7 +17,7 @@ final class ImageStore {
     func cached(_ u: String) -> UIImage? { mem.object(forKey: u as NSString) }
     func load(_ u: String) async -> UIImage? {
         if let i = cached(u) { return i }
-        guard let url = URL(string: u), let (d, r) = try? await session.data(from: url), (r as? HTTPURLResponse)?.statusCode ?? 0 < 400, let i = await UIImage(data: d)?.byPreparingForDisplay() else { return nil }
+        guard let url = URL(string: u), let (d, _) = try? await session.data(from: url), let i = await UIImage(data: d)?.byPreparingForDisplay() else { return nil }
         mem.setObject(i, forKey: u as NSString, cost: Int(i.size.width * i.size.height * i.scale * i.scale * 4)); return i
     }
 }

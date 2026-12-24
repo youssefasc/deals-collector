@@ -29,7 +29,7 @@ struct TopBar: View {
             }.padding(.horizontal, 14).frame(height: 48).background(.white, in: .rect(cornerRadius: 14)).overlay(RoundedRectangle(cornerRadius: 14).stroke(focus ? Color.brand : Color(hex: 0xe6ddd1), lineWidth: 1.5))
         }
         .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, bottom)
-        .background { HeaderBG().ignoresSafeArea(edges: .top) }
+        .background { HeaderBG().padding(.top, -140) }
         .onAppear { q = app.filter.q }.onChange(of: app.filter.q) { q = $1 }
     }
     private func clock(_ d: Date) -> String {
@@ -74,7 +74,7 @@ struct HomeView: View {
                     .font(.cairo(12.5, .medium)).foregroundStyle(Color.mute).padding(16).padding(.vertical, 8)
             }.foregroundStyle(Color.ink)
         }
-        .background(Color.bg).refreshable { await app.refreshHome() }.toolbar(.hidden, for: .navigationBar)
+        .background(Color.bg).refreshable { await app.refreshHome() }.toolbar(.hidden, for: .navigationBar).defaultScrollAnchor(Shot.bottom ? .bottom : .top)
     }
     private func sec(_ t: String, _ sub: String?, _ more: String, _ act: @escaping () -> Void) -> some View {
         HStack(alignment: .bottom) {

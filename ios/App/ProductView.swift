@@ -17,7 +17,7 @@ struct ProductView: View {
         ScrollView {
             if let p { content(p) } else if missing { EmptyBox(icon: "🤷‍♂️", text: "المنتج مش موجود أو اتشال", button: "شوف العروض") { app.openDeals { _ in } } } else { Skeleton(height: 520).padding(16) }
         }
-        .background(Color.bg)
+        .background(Color.bg).defaultScrollAnchor(Shot.bottom ? .bottom : .top)
         .safeAreaInset(edge: .bottom) { if let p { buyBar(p) } }
         .navigationBarTitleDisplayMode(.inline).toolbar(.hidden, for: .tabBar)
         .toolbar {

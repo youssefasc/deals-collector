@@ -16,9 +16,9 @@ struct Card: View {
                 StoreTag(id: p.store)
                 Text(p.title).font(.cairo(13)).foregroundStyle(Color.ink).lineLimit(2, reservesSpace: true).multilineTextAlignment(.leading)
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    (Text(fmt(p.price)).font(.cairo(17, .black)).foregroundStyle(Color.ink) + Text(" ج.م").font(.cairo(11)).foregroundStyle(Color.mute))
-                    if was > 0 { Text(fmt(was)).strikethrough().font(.cairo(12)).foregroundStyle(Color(hex: 0x8a93a3)) }
-                }.lineLimit(1).minimumScaleFactor(0.8)
+                    (Text(fmt(p.price)).font(.cairo(17, .black)).foregroundStyle(Color.ink) + Text(" ج.م").font(.cairo(11)).foregroundStyle(Color.mute)).fixedSize()
+                    if was > 0 { Text(fmt(was)).strikethrough().font(.cairo(12)).foregroundStyle(Color(hex: 0x8a93a3)).lineLimit(1).minimumScaleFactor(0.7) }
+                }
                 if let u = unitPrice(p.title, p.price) { Text(u).font(.cairo(12)).foregroundStyle(Color.mute) }
                 if was - p.price >= 1, !p.fake { Text("وفّر \(fmt(was - p.price)) جنيه").font(.cairo(11.5, .extra)).padding(.horizontal, 9).padding(.vertical, 1).foregroundStyle(Color(hex: 0x3d2f00)).background(Color(hex: 0xffe066), in: .capsule) }
                 CompareLine(p: p)

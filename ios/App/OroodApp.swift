@@ -21,11 +21,14 @@ import SwiftUI
     private func debugRoute() {
         let a = ProcessInfo.processInfo.arguments
         guard let i = a.firstIndex(of: "-route"), i + 1 < a.count else { return }
-        let r = a[i + 1]
+        let r = a[i + 1]; Shot.bottom = a.contains("-bottom")
+        if r == "favs" && a.contains("-seed") { Task { let x = (try? await API.feed("search?q=\(API.enc("قهوة"))&sort=rel&limit=4&offset=0")) ?? []; app.favs = x.enumerated().map { var p = $1; p.best = []; if $0 == 1 { p.price += 15 }; return p } } }
         if r.hasPrefix("product:") { app.paths[.home] = [.productID(String(r.dropFirst(8)))] } else if r.hasPrefix("search:") { let q = String(r.dropFirst(7)); app.openDeals { $0.q = q } }
         else if r == "market" { app.paths[.home] = [.superMarket] } else if let t = TabID(rawValue: r) { if t == .deals { app.openDeals { _ in } } else { app.tab = t } }
     }
 }
+
+enum Shot { nonisolated(unsafe) static var bottom = false }
 
 struct Root: View {
     @Environment(AppState.self) private var app
@@ -68,7 +71,7 @@ struct CatsView: View {
                 PageHead(a: "", b: "الأقسام", sub: "اختار القسم اللي يهمك")
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 10, alignment: .top)], spacing: 10) {
                     ForEach(app.cats.dropFirst()) { c in
-                        Button { app.openDeals { $0.cat = c.id } } label: { VStack(spacing: 6) { Text(c.icon).font(.system(size: 34)); Text(c.name).font(.cairo(13.5, .extra)).foregroundStyle(Color.ink).multilineTextAlignment(.center).lineLimit(2, reservesSpace: true) }.frame(maxWidth: .infinity).padding(.vertical, 14).padding(.horizontal, 6).background(.white, in: .rect(cornerRadius: 18)).overlay(RoundedRectangle(cornerRadius: 18).stroke(Color(hex: 0xeef1f5))) }.buttonStyle(Press()).accessibilityElement(children: .combine)
+                        Button { app.openDeals { $0.cat = c.id } } label: { VStack(spacing: 6) { Text(c.icon).font(.system(size: 34)); Text(c.name).font(.cairo(13.5, .extra)).foregroundStyle(Color.ink).multilineTextAlignment(.center).lineLimit(2, reservesSpace: true).minimumScaleFactor(0.8) }.frame(maxWidth: .infinity).padding(.vertical, 14).padding(.horizontal, 6).background(.white, in: .rect(cornerRadius: 18)).overlay(RoundedRectangle(cornerRadius: 18).stroke(Color(hex: 0xeef1f5))) }.buttonStyle(Press()).accessibilityElement(children: .combine)
                     }
                 }
             }.padding(16)
