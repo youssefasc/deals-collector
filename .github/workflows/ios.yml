@@ -27,15 +27,15 @@ jobs:
           xcrun simctl install $DEV dd/Build/Products/Debug-iphonesimulator/Orood.app
           xcrun simctl status_bar $DEV override --time 9:41 --batteryState charged --batteryLevel 100 || true
           mkdir -p out/shots
-          for r in home deals "product:${SHOT_PRODUCT}" market cats stores favs "search:لبن جهينه"; do
+          for r in home deals "product:${SHOT_PRODUCT}" stores; do
             xcrun simctl terminate $DEV eg.orood.app 2>/dev/null || true
             xcrun simctl launch $DEV eg.orood.app -route "$r"; sleep 14
             n=$(echo "$r" | cut -d: -f1); xcrun simctl io $DEV screenshot out/shots/$n.png
           done
           shot() { xcrun simctl terminate $DEV eg.orood.app 2>/dev/null || true; n=$1; shift; xcrun simctl launch $DEV eg.orood.app "$@"; sleep 14; xcrun simctl io $DEV screenshot out/shots/$n.png; }
-          shot home_low -route home -bottom; shot product_low -route "product:${SHOT_PRODUCT}" -bottom; shot favs_full -route favs -seed; shot store -route deals
+          shot home_low -route home -bottom; shot product_low -route "product:${SHOT_LOW}" -bottom; shot favs_full -route favs -seed; shot store -route deals
           xcrun simctl listapps $DEV | grep -A3 eg.orood | head -5; ls ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -i orood || echo "no crashes"
-        env: {SHOT_PRODUCT: "hyperone:6223000350027"}
+        env: {SHOT_PRODUCT: "hyperone:6223000350027", SHOT_LOW: "talabat:942986"}
       - name: Save output to a branch
         if: always()
         run: |

@@ -17,7 +17,8 @@ final class ImageStore {
     func cached(_ u: String) -> UIImage? { mem.object(forKey: u as NSString) }
     func load(_ u: String) async -> UIImage? {
         if let i = cached(u) { return i }
-        guard let url = URL(string: u), let (d, _) = try? await session.data(from: url), let i = await UIImage(data: d)?.byPreparingForDisplay() else { return nil }
+        guard let url = URL(string: u), let (d, _) = try? await session.data(from: url), let raw = UIImage(data: d) else { return nil }
+        let i = await raw.byPreparingForDisplay() ?? raw      // PNG بألوان محدودة: التجهيز بيفشل، فبنعرضها زي ما هي
         mem.setObject(i, forKey: u as NSString, cost: Int(i.size.width * i.size.height * i.scale * i.scale * 4)); return i
     }
 }
@@ -54,7 +55,7 @@ struct StoreLogo: View {
     let store: Store; let size: CGFloat
     var body: some View {
         let u = app.logoURL(store)
-        Pic(url: u, placeholder: String(store.name.prefix(1)), size: size * 0.6).scaleEffect(u.contains("maskable") ? 1.9 : 1).frame(width: size, height: size).clipShape(.rect(cornerRadius: size * 0.28))
+        if store.logo == nil, let i = UIImage(named: "store_" + store.id) { Image(uiImage: i).resizable().scaledToFit().frame(width: size, height: size).clipShape(.rect(cornerRadius: size * 0.28)).accessibilityHidden(true) } else { Pic(url: u, placeholder: String(store.name.prefix(1)), size: size * 0.6).scaleEffect(u.contains("maskable") ? 1.9 : 1).frame(width: size, height: size).clipShape(.rect(cornerRadius: size * 0.28)) }
     }
 }
 struct StoreTag: View {
