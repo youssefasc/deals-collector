@@ -5,7 +5,7 @@ permissions: {contents: write}
 concurrency: {group: ios, cancel-in-progress: true}
 jobs:
   build:
-    strategy: {fail-fast: false, matrix: {os: [xcode-27, macos-26]}}
+    strategy: {fail-fast: false, matrix: {os: [xcode-27, macos-26, macos-15]}}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     defaults: {run: {working-directory: ios}}
@@ -31,15 +31,16 @@ jobs:
           mkdir -p out/shots
           for r in home deals; do
             xcrun simctl terminate $DEV eg.orood.app 2>/dev/null || true
-            xcrun simctl launch $DEV eg.orood.app -route "$r"; sleep 14
+            xcrun simctl launch $DEV eg.orood.app -mockuser -route "$r"; sleep 14
             n=$(echo "$r" | cut -d: -f1); xcrun simctl io $DEV screenshot out/shots/$n.png
           done
           shot() { xcrun simctl terminate $DEV eg.orood.app 2>/dev/null || true; n=$1; shift; xcrun simctl launch $DEV eg.orood.app "$@"; sleep 14; xcrun simctl io $DEV screenshot out/shots/$n.png; }
-          shot my -route favs -seed; sleep 8; xcrun simctl io $DEV screenshot out/shots/my.png
-          shot notes -route favs -seed -sec notes
-          shot list -route favs -seed -sec list; sleep 14; xcrun simctl io $DEV screenshot out/shots/list.png
-          shot list2 -route favs -seed -bottom -sec list; sleep 14; xcrun simctl io $DEV screenshot out/shots/list2.png
-          shot product -route "product:$SHOT_PRODUCT"
+          shot my -mockuser -route favs -seed; sleep 8; xcrun simctl io $DEV screenshot out/shots/my.png
+          shot notes -mockuser -route favs -seed -sec notes
+          shot list -mockuser -route favs -seed -sec list; sleep 14; xcrun simctl io $DEV screenshot out/shots/list.png
+          shot list2 -mockuser -route favs -seed -bottom -sec list; sleep 14; xcrun simctl io $DEV screenshot out/shots/list2.png
+          shot reset -mockout; shot msg -mockuser -mockmsg -route home; shot ad_products -mockadmin -route admin:products
+          shot product -mockuser -route "product:$SHOT_PRODUCT"
           cp /tmp/orood_*.png out/shots/ 2>/dev/null || echo 'no ui shots'
           xcrun simctl listapps $DEV | grep -A3 eg.orood | head -5; ls ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -i orood || echo "no crashes"
         env: {SHOT_PRODUCT: "hyperone:6223000350027", SHOT_LOW: "talabat:942986"}

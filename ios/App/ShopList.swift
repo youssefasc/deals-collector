@@ -25,7 +25,7 @@ func shopSums(_ list: [ListItem], offers: [String: [Product]], stores: [String])
 }
 
 extension AppState {
-    func saveList() { Disk.save(list, "list") }
+    func saveList() { Disk.save(list, "list"); changed() }
     func addToList(_ p: Product) {
         // نفس المنتج من متجر تاني = نفس السطر، بنزود الكمية بس
         if let i = list.firstIndex(where: { $0.id == p.id || (offers[$0.id] ?? []).contains { $0.id == p.id } }) { list[i].qty += 1; list[i].done = false; say("الكمية بقت \(list[i].qty) في قايمة المشتريات 🛒") }

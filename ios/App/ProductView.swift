@@ -73,9 +73,9 @@ struct ProductView: View {
                 HStack(spacing: 8) {
                     let on = app.isFav(id), n = app.list.first { $0.id == id }?.qty ?? 0
                     act(on ? "في منتجاتي" : "ضيف لمنتجاتي", on ? "checkmark" : "plus", on) { app.toggleFav(p) }
-                    act(n > 0 ? "في القايمة (\(n))" : "قايمة المشتريات", n > 0 ? "cart.fill" : "cart.badge.plus", n > 0) { app.addToList(p) }
+                    if app.feature("list") { act(n > 0 ? "في القايمة (\(n))" : "قايمة المشتريات", n > 0 ? "cart.fill" : "cart.badge.plus", n > 0) { app.addToList(p) } }
                 }
-                if !group.isEmpty { compare }
+                if !group.isEmpty, app.feature("compare") { compare }
                 verdict(p)
                 HStack(spacing: 8) { kv("أقل سعر", fmt(p.lowPrice)); kv("أعلى سعر", fmt(p.highPrice)); kv("قوة اللقطة", fmt(p.score ?? 0)) }
                 Text("📈 تاريخ السعر").font(.cairo(15, .black)).padding(.top, 4)

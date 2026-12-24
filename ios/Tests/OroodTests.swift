@@ -28,4 +28,20 @@ final class OroodTests: XCTestCase {
         let p = try await API.product(r[0].id); XCTAssertNotNil(p?.url); _ = try await API.history(r[0].id)
         let g = try await API.products(r.prefix(3).map(\.id)); XCTAssertEqual(g.count, 3)
     }
+    func testAccountHelpers() throws {
+        XCTAssertEqual(Acc.phone("+20 101 234 5678"), "01012345678"); XCTAssertEqual(Acc.phone("٠١٠١٢٣٤٥٦٧٨"), "01012345678"); XCTAssertTrue(Acc.validPhone("01512345678")); XCTAssertFalse(Acc.validPhone("01312345678"))
+        XCTAssertTrue(newer("1.10.0", than: "1.9.2")); XCTAssertFalse(newer("1.3.0", than: "1.3.0"))
+        func p(_ i: String) throws -> Product { try JSONDecoder().decode(Product.self, from: Data(#"{"id":"\#(i)","store":"talabat","title":"x","price":5}"#.utf8)) }
+        let a = Saved(favs: [try p("a"), try p("b")], muted: ["a"], bases: ["a": 5], list: [ListItem(p: try p("l"), qty: 2)]), b = Saved(favs: [try p("b"), try p("c")], muted: ["b", "c"], bases: ["c": 4], list: [ListItem(p: try p("l")), ListItem(p: try p("m"))])
+        let j = Saved.join(a, b); XCTAssertEqual(j.favs.map(\.id), ["a", "b", "c"]); XCTAssertEqual(j.muted, ["a", "c"]); XCTAssertEqual(j.bases["c"], 4); XCTAssertEqual(j.list.map(\.qty), [2, 1])
+        let back = try JSONDecoder().decode(Saved.self, from: JSONEncoder().encode(j)); XCTAssertEqual(back.favs.count, 3); XCTAssertEqual(try JSONDecoder().decode(Saved.self, from: Data("{}".utf8)).favs.count, 0)
+        Hide.set(ids: ["a"], stores: ["noon"]); XCTAssertEqual(cheapTop(j.favs).map(\.id), ["b", "c"]); Hide.set(ids: [], stores: [])
+    }
+    func testRealAccountServer() async throws {      // السيرفر الحقيقي، من غير ما يعمل حساب
+        let b = try await Acc.call("boot", [:]); XCTAssertEqual(b["ok"] as? Bool, true); XCTAssertNotNil(b["config"])
+        let l = try await Acc.call("login", ["phone": "01000000000", "pin": "135792"]); XCTAssertEqual(l["e"] as? String, "bad")
+        let a = try await Acc.call("admin", ["token": String(repeating: "0", count: 64), "act": "users", "a": [String: Any]()]); XCTAssertEqual(a["e"] as? String, "auth"); XCTAssertNil(a["rows"])
+        let k = try await Acc.call("bot", ["key": "x", "act": "take"]); XCTAssertEqual(k["e"] as? String, "forbidden")
+        let w = try await Acc.call("start", ["kind": "signup", "phone": "01000000000", "pin": "123456", "name": "تجربة"]); XCTAssertEqual(w["e"] as? String, "weak_pin")
+    }
 }

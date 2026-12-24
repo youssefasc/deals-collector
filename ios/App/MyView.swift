@@ -10,8 +10,8 @@ struct MyView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 PageHead(a: "", b: "منتجاتي", sub: app.showList ? "طلبات البيت وإجماليها في كل متجر" : "بنتابع أسعارها ونبلغك بأي نزول")
-                HStack(spacing: 4) { seg("بتابعها", "bell.fill", false); seg("قايمة المشتريات", "cart.fill", true) }
-                    .padding(4).background(.white, in: .rect(cornerRadius: 15)).overlay(RoundedRectangle(cornerRadius: 15).stroke(Color(hex: 0xe3e6ec)))
+                if app.feature("list") { HStack(spacing: 4) { seg("بتابعها", "bell.fill", false); seg("قايمة المشتريات", "cart.fill", true) }
+                    .padding(4).background(.white, in: .rect(cornerRadius: 15)).overlay(RoundedRectangle(cornerRadius: 15).stroke(Color(hex: 0xe3e6ec))) }
                 if app.showList { ShopList() } else { tracked }
             }.padding(16)
         }.background(alignment: .top) { HeaderBG().frame(height: 200).ignoresSafeArea() }.background(Color.bg).toolbar(.hidden, for: .navigationBar).defaultScrollAnchor(Shot.bottom ? .bottom : .top)
@@ -84,7 +84,7 @@ struct MyView: View {
             }
         }.foregroundStyle(Color.ink).padding(12).background(.white, in: .rect(cornerRadius: 18)).overlay(RoundedRectangle(cornerRadius: 18).stroke(Color(hex: 0xeef1f5)))
         .contextMenu {
-            Button("ضيف لقايمة المشتريات", systemImage: "cart.badge.plus") { app.addToList(cur) }
+            if app.feature("list") { Button("ضيف لقايمة المشتريات", systemImage: "cart.badge.plus") { app.addToList(cur) } }
             Button("شيل من منتجاتي", systemImage: "trash", role: .destructive) { app.toggleFav(f) }
         }
     }

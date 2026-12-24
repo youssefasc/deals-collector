@@ -76,6 +76,15 @@ func parseDate(_ s: String?) -> Date? { guard let s, s.count >= 19 else { return
 
 private let numFmt: NumberFormatter = { let f = NumberFormatter(); f.locale = Locale(identifier: "en_US"); f.numberStyle = .decimal; f.maximumFractionDigits = 0; f.roundingMode = .halfUp; return f }()
 func fmt(_ n: Double?) -> String { n.flatMap { numFmt.string(from: NSNumber(value: $0)) } ?? "" }
+/// اللي المدير خفاه من لوحة التطبيق
+enum Hide {
+    private static let lock = NSLock()
+    nonisolated(unsafe) private static var ids = Set<String>(), stores = Set<String>()
+    static func set(ids i: Set<String>, stores s: Set<String>) { lock.withLock { ids = i; stores = s } }
+    static func ok(_ p: Product) -> Bool { lock.withLock { !ids.contains(p.id) && !stores.contains(p.store) } }
+}
+let appVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.3.0"
+func newer(_ a: String, than b: String) -> Bool { a.compare(b, options: .numeric) == .orderedDescending }
 /// زي fmt بس بيبين القروش لو موجودة (عشان نزول نص جنيه ميتكتبش صفر)
 func money(_ n: Double) -> String { abs(n - n.rounded()) < 0.005 ? fmt(n) : String(format: "%.2f", locale: Locale(identifier: "en_US_POSIX"), n) }
 /// متوفر فعلاً: المتجر قايل موجود، وشفناه من أقل من ٦ أيام
@@ -94,7 +103,7 @@ func cheapTop(_ rows: [Product], ok: ((Product) -> Bool)? = nil, shown: inout Se
     var out: [Product] = []
     for p in rows {
         let b = p.best.first ?? p
-        if b.price < 1 { continue }   // سعر أقل من جنيه = غلطة في المتجر
+        if b.price < 1 || !Hide.ok(b) { continue }   // سعر أقل من جنيه = غلطة في المتجر
         if !p.best.isEmpty, let ok, !ok(b) { continue }
         if shown.insert(b.id).inserted { out.append(b) }
     }

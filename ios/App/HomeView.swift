@@ -20,6 +20,7 @@ struct TopBar: View {
                     }.accessibilityHidden(true)
                 }
                 Spacer()
+                Button { app.paths[app.tab, default: []].append(.account) } label: { Image(systemName: "person.crop.circle").font(.system(size: 25, weight: .medium)).foregroundStyle(Color.ink).frame(width: 44, height: 44).background(.white.opacity(0.75), in: .circle).overlay(Circle().stroke(Color(hex: 0xebe4da))) }.buttonStyle(Press()).accessibilityLabel("حسابي")
             }
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass").font(.system(size: 17, weight: .bold)).foregroundStyle(Color.brand)
@@ -60,6 +61,7 @@ struct HomeView: View {
                 if app.failed && app.home == nil { EmptyBox(icon: "📡", text: "مفيش اتصال بالإنترنت", button: "جرّب تاني") { Task { await app.refreshHome() } } }
                 Text("المتاجر").font(.cairo(19, .black)).padding(.horizontal, 16).padding(.top, 22).padding(.bottom, 10)
                 StoreGrid().padding(.horizontal, 16)
+                if !app.pinned.isEmpty { Text("⭐ منتجات مميزة").font(.cairo(19, .black)).padding(.horizontal, 16).padding(.top, 20).padding(.bottom, 6); Rail(rows: app.pinned) }
                 sec("عروض سوبر ماركت متتفوتش", nil, "الكل") { app.paths[.home, default: []].append(.superMarket) }
                 Rail(rows: marketSort(app.market, "pct"))
                 sec("🔥 أفضل عروض النهارده", "أقوى اللقطات النهارده من كل متجر", "شوف الكل") { app.openDeals { $0.type = "disc" } }

@@ -34,7 +34,7 @@ struct Card: View {
         .contentShape(.rect(cornerRadius: 20))
         .contextMenu {
             Button(app.isFav(p.id) ? "شيل من منتجاتي" : "ضيف لمنتجاتي", systemImage: app.isFav(p.id) ? "minus.circle" : "plus.circle") { app.toggleFav(p) }
-            Button("ضيف لقايمة المشتريات", systemImage: "cart.badge.plus") { app.addToList(p) }
+            if app.feature("list") { Button("ضيف لقايمة المشتريات", systemImage: "cart.badge.plus") { app.addToList(p) } }
             ShareLink(item: shareURL(p.id)) { Label("مشاركة", systemImage: "square.and.arrow.up") }
         }
         .onScrollVisibilityChange(threshold: 0.05) { v in if v { Task { await app.loadGroup(p.id) } } }
@@ -79,7 +79,7 @@ struct CompareLine: View {
                     }
                 }
             }
-        } else if let c = app.cmp[p.id] {
+        } else if app.feature("compare"), let c = app.cmp[p.id] {
             Text(p.price <= c.1 + 0.009 || c.2 == p.store ? "🏷️ أرخص سعر بين \(c.0 == 2 ? "متجرين" : "\(c.0) متاجر")" : "💡 أرخص في \(app.store(c.2).name) بـ \(fmt(c.1)) ج")
                 .font(.cairo(12)).foregroundStyle(Color(hex: 0x0f7a3d)).lineLimit(2)
         }

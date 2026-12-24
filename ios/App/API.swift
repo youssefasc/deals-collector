@@ -20,7 +20,7 @@ enum API {
         return d
     }
     static func site(_ path: String) async throws -> Data { try await get(base + path) }
-    static func rows(_ d: Data) throws -> [Product] { try JSONDecoder().decode([Lossy<Product>].self, from: d).compactMap(\.v) }
+    static func rows(_ d: Data) throws -> [Product] { try JSONDecoder().decode([Lossy<Product>].self, from: d).compactMap(\.v).filter(Hide.ok) }
 
     /// path بصيغة الموقع: deals_feed?... أو products?... أو search?...
     static func feed(_ path: String) async throws -> [Product] {

@@ -3,6 +3,7 @@ import SwiftUI
 @main struct OroodApp: App {
     @UIApplicationDelegateAdaptor(Delegate.self) private var delegate
     @State private var app = AppState()
+    @State private var acc = Account()
     @Environment(\.scenePhase) private var phase
     init() {
         func f(_ n: String, _ s: CGFloat) -> UIFont { UIFont(name: "OroodCairo-" + n, size: s) ?? .systemFont(ofSize: s, weight: .bold) }
@@ -11,13 +12,14 @@ import SwiftUI
     }
     var body: some Scene {
         WindowGroup {
-            Root().environment(app).tint(Color(hex: 0xe8501a)).preferredColorScheme(.light)
+            Root().environment(app).environment(acc).tint(Color(hex: 0xe8501a)).preferredColorScheme(.light)
                 .environment(\.layoutDirection, .rightToLeft).environment(\.locale, Locale(identifier: "ar_EG@numbers=latn")).dynamicTypeSize(...DynamicTypeSize.accessibility1)
                 .task {
+                    acc.app = app; app.changed = { [weak acc] in acc?.changed() }
                     Delegate.open = { id in app.loadNotes(); app.tab = .favs; app.paths[.favs] = [.productID(id)] }
-                    debugRoute(); await app.refreshHome()
+                    debugRoute(); await acc.boot(); await app.refreshHome()
                 }
-                .onChange(of: phase) { _, n in if n == .active { Task { await app.refreshHome() }; Task { await FavWatch.check(); app.loadNotes() } } else if n == .background { FavWatch.schedule() } }
+                .onChange(of: phase) { _, n in if n == .active { Task { if acc.ready { await acc.boot() } }; Task { await app.refreshHome() }; Task { await FavWatch.check(); app.loadNotes() } } else if n == .background { FavWatch.schedule(); let t = UIApplication.shared.beginBackgroundTask(); Task { await acc.push(); UIApplication.shared.endBackgroundTask(t) } } }
         }
         .backgroundTask(.appRefresh(FavWatch.task)) { FavWatch.schedule(); await FavWatch.check() }
     }
@@ -30,6 +32,7 @@ import SwiftUI
 if let i = a.firstIndex(of: "-sec"), i + 1 < a.count { if a[i + 1] == "list" { app.showList = true } else { app.mine = MyTab(rawValue: a[i + 1]) ?? .items } }
         if a.contains("-seed") { Task { await app.seed() } }
         if r.hasPrefix("product:") { app.paths[.home] = [.productID(String(r.dropFirst(8)))] } else if r.hasPrefix("search:") { let q = String(r.dropFirst(7)); app.openDeals { $0.q = q } }
+        else if r == "account" { app.paths[.home] = [.account] } else if r == "admin" { app.paths[.home] = [.account, .admin] } else if r.hasPrefix("admin:") { app.paths[.home] = [.account, .admin, r == "admin:user" ? .adminUser(7) : .adminPage(AdminPage(rawValue: String(r.dropFirst(6))) ?? .users)] }
         else if r == "market" { app.paths[.home] = [.superMarket] } else if let t = TabID(rawValue: r) { if t == .deals { app.openDeals { _ in } } else { app.tab = t } }
     }
 }
@@ -38,9 +41,13 @@ enum Shot { nonisolated(unsafe) static var bottom = false }
 
 struct Root: View {
     @Environment(AppState.self) private var app
+    @Environment(Account.self) private var acc
     var body: some View {
         @Bindable var app = app
-        if let m = app.maintenance { EmptyBox(icon: "🛠", text: m).frame(maxHeight: .infinity).background(Color.bg) } else {
+        let boss = acc.user?.admin ?? false
+        if app.mustUpdate, !boss { Block(icon: "arrow.down.app", title: "يتوفر تحديث جديد", text: "يُرجى تحديث التطبيق للمتابعة.", button: ("تحديث التطبيق", URL(string: "sideinstaller://install?url=https://raw.githubusercontent.com/youssefasc/deals-collector/ios-out-xcode-27/Orood.ipa")!)) }
+        else if let m = app.maintenance, !boss, acc.user != nil { Block(icon: "wrench.and.screwdriver", title: "صيانة مؤقتة", text: m) }
+        else if acc.user == nil { AuthView() } else {
             TabView(selection: $app.tab) {
                 Tab("الرئيسية", systemImage: "house", value: TabID.home) { stack(.home) { HomeView() } }
                 Tab("العروض", systemImage: "bolt", value: TabID.deals) { stack(.deals) { FeedView() } }
@@ -50,6 +57,7 @@ struct Root: View {
             }
             .overlay(alignment: .bottom) { if let t = app.toast { Text(t).font(.cairo(14)).foregroundStyle(.white).padding(.horizontal, 18).padding(.vertical, 10).background(Color.dark, in: .rect(cornerRadius: 12)).padding(.bottom, 90).transition(.move(edge: .bottom).combined(with: .opacity)) } }
             .animation(.snappy, value: app.toast)
+            .sheet(isPresented: Binding { !acc.messages.isEmpty } set: { if !$0 { Task { await acc.seen() } } }) { MessagesSheet(rows: acc.messages).environment(acc).environment(\.layoutDirection, .rightToLeft).presentationDetents([.medium, .large]).presentationDragIndicator(.visible) }
         }
     }
     private func stack<V: View>(_ t: TabID, @ViewBuilder _ root: () -> V) -> some View {
@@ -59,6 +67,11 @@ struct Root: View {
                 case .superMarket: MarketView()
                 case .product(let p): ProductView(id: p.id, p: p)
                 case .productID(let i): ProductView(id: i, p: nil)
+                case .account: AccountView()
+                case .admin: AdminHome()
+                case .adminPage(let p): AdminPageView(page: p)
+                case .adminUser(let i): AdminUser(id: i)
+                case .adminSend(let i, let n): AdminSend(to: (i, n))
                 }
             }
         }

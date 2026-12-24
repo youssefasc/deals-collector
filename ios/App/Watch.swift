@@ -74,6 +74,8 @@ enum FavWatch {
         }
         return (out, m)
     }
+    /// حساب تاني دخل على نفس الموبايل
+    static func forget() { for k in ["marks", "notes", "marks_at"] { Disk.saveRaw(Data("null".utf8), k) } }
     @MainActor private static var busy = false
     @MainActor private static func enter() -> Bool { if busy { return false }; busy = true; return true }
     @MainActor private static func leave() { busy = false }
@@ -84,7 +86,7 @@ enum FavWatch {
     }
     private static func run() async -> Int {
         let all = Disk.load([Product].self, "favs") ?? []
-        guard !all.isEmpty else { return 0 }
+        guard !all.isEmpty, Disk.load(Bool.self, "alerts_on") ?? true else { return 0 }
         guard let fam = await families(all.map(\.id), known: Disk.load([String: [Product]].self, "fam") ?? [:]) else { return -1 }
         let one = merge(all, fam: fam, muted: Disk.load(Set<String>.self, "muted") ?? [])
         let (new, marks) = diff(favs: one.favs, marks: Disk.load([String: Mark].self, "marks") ?? [:], fam: fam, muted: one.muted, past: Disk.load([Note].self, "notes") ?? [])

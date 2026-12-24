@@ -5,7 +5,7 @@ final class DropTests: XCTestCase {
     func shot(_ n: String) { try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "/tmp/orood_\(n).png")) }
     func testNotificationArrivesAndOpensProduct() {
         let app = XCUIApplication(), sb = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-        app.launchArguments = ["-route", "favs", "-testdrop"]; app.launch()
+        app.launchArguments = ["-mockuser", "-route", "favs", "-testdrop"]; app.launch()
         let allow = sb.buttons.matching(NSPredicate(format: "label IN {'Allow', 'السماح', 'سماح'}")).firstMatch
         if allow.waitForExistence(timeout: 30) { allow.tap() }      // لو اختبار قبله وافق خلاص مش هيظهر
         let n = sb.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'السعر نزل'")).firstMatch
@@ -17,12 +17,12 @@ final class DropTests: XCTestCase {
         let off = app.buttons["وقّف إشعارات المنتج"], on = app.buttons["شغّل إشعارات المنتج"]
         XCTAssertTrue(off.waitForExistence(timeout: 5), "bell"); off.tap()
         XCTAssertTrue(on.waitForExistence(timeout: 5), "bell off"); sleep(1); shot("muted")
-        app.terminate(); app.launchArguments = ["-route", "favs"]; app.launch()
+        app.terminate(); app.launchArguments = ["-mockuser", "-route", "favs"]; app.launch()
         XCTAssertTrue(on.waitForExistence(timeout: 15), "choice survives relaunch"); on.tap(); XCTAssertTrue(off.waitForExistence(timeout: 5), "bell on again")
     }
     private func el(_ a: XCUIApplication, _ t: String) -> XCUIElement { a.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", t)).firstMatch }
     func testAddFromCardAndNotesLog() {
-        let app = XCUIApplication(); app.launchArguments = ["-route", "deals"]; app.launch()
+        let app = XCUIApplication(); app.launchArguments = ["-mockuser", "-route", "deals"]; app.launch()
         let add = app.buttons["ضيف لمنتجاتي"].firstMatch; XCTAssertTrue(add.waitForExistence(timeout: 30)); sleep(2)
         for _ in 0..<4 where !add.isHittable { app.swipeUp() }
         add.tap()
@@ -35,7 +35,7 @@ final class DropTests: XCTestCase {
         XCTAssertTrue(el(app, "امسح السجل").exists || el(app, "لسه مفيش إشعارات").exists, "log")
     }
     func testShoppingList() {
-        let app = XCUIApplication(); app.launchArguments = ["-route", "favs", "-sec", "list"]; app.launch()
+        let app = XCUIApplication(); app.launchArguments = ["-mockuser", "-route", "favs", "-sec", "list"]; app.launch()
         app.buttons["ضيف طلبات للقايمة"].firstMatch.tap()
         let f = app.textFields.firstMatch; XCTAssertTrue(f.waitForExistence(timeout: 8)); f.tap(); f.typeText("لبن جهينة")
         let r = app.buttons.matching(NSPredicate(format: "label CONTAINS 'الأرخص من'")).firstMatch; let ok = r.waitForExistence(timeout: 30); shot("add")
@@ -46,5 +46,34 @@ final class DropTests: XCTestCase {
         app.buttons["زود الكمية"].firstMatch.tap()
         let s = app.buttons.matching(NSPredicate(format: "label CONTAINS 'كل الطلبات عنده'")).firstMatch; XCTAssertTrue(s.waitForExistence(timeout: 15), "store total"); s.tap(); sleep(2); shot("list_one")
         app.terminate(); app.launch(); XCTAssertTrue(app.buttons["قلل الكمية"].firstMatch.waitForExistence(timeout: 15), "list and quantity survive relaunch")
+    }
+    private func pin(_ a: XCUIApplication, _ l: String, _ t: String) { let f = a.textFields[l].firstMatch; XCTAssertTrue(f.waitForExistence(timeout: 10), l); f.tap(); f.typeText(t) }
+    func testSignupLoginLogout() {
+        let a = XCUIApplication(); a.launchArguments = ["-mockout"]; a.launch()
+        let new = a.buttons["تسجيل حساب جديد"].firstMatch; XCTAssertTrue(new.waitForExistence(timeout: 30)); sleep(1); shot("auth_login"); new.tap()
+        a.textFields["الاسم"].tap(); a.textFields["الاسم"].typeText("مستخدم تجريبي"); a.textFields["رقم الموبايل"].tap(); a.textFields["رقم الموبايل"].typeText("01000004521")
+        pin(a, "رمز PIN (6 أرقام)", "482915"); pin(a, "تأكيد رمز PIN", "482916"); a.swipeUp(); a.buttons["متابعة"].firstMatch.tap()
+        XCTAssertTrue(el(a, "رمز PIN غير متطابق").waitForExistence(timeout: 5), "mismatch message"); shot("auth_signup")
+        pin(a, "تأكيد رمز PIN", "482915"); a.swipeUp(); if a.buttons["متابعة"].firstMatch.exists { a.buttons["متابعة"].firstMatch.tap() }
+        XCTAssertTrue(a.buttons["فتح تليجرام"].firstMatch.waitForExistence(timeout: 10), "verify screen"); shot("auth_verify")
+        let me = a.buttons["حسابي"].firstMatch; XCTAssertTrue(me.waitForExistence(timeout: 30), "entered after telegram"); me.tap()
+        XCTAssertTrue(el(a, "مستخدم تجريبي").waitForExistence(timeout: 10)); XCTAssertFalse(a.buttons["لوحة التحكم"].exists, "no panel for users"); shot("account")
+        a.buttons.matching(NSPredicate(format: "label CONTAINS 'تسجيل الخروج'")).firstMatch.tap(); sleep(1)
+        a.buttons.matching(NSPredicate(format: "label == 'تسجيل الخروج'")).allElementsBoundByIndex.last?.tap()
+        XCTAssertTrue(new.waitForExistence(timeout: 10), "back to login")
+        a.textFields["رقم الموبايل"].tap(); a.textFields["رقم الموبايل"].typeText("01000004521"); pin(a, "رمز PIN", "111112"); a.buttons["تسجيل الدخول"].firstMatch.tap()
+        XCTAssertTrue(el(a, "غير صحيح").waitForExistence(timeout: 8), "wrong pin"); pin(a, "رمز PIN", "482915"); a.buttons["تسجيل الدخول"].firstMatch.tap()
+        XCTAssertTrue(me.waitForExistence(timeout: 15), "login")
+    }
+    func testAdminPanel() {
+        let a = XCUIApplication(); a.launchArguments = ["-mockadmin", "-route", "admin"]; a.launch()
+        XCTAssertTrue(el(a, "سجل العمليات").waitForExistence(timeout: 30)); sleep(1); shot("ad_home")
+        func page(_ t: String) { a.swipeDown(); let b = a.buttons.matching(NSPredicate(format: "label CONTAINS %@", t)).firstMatch; if !b.isHittable { a.swipeUp() }; b.tap(); XCTAssertTrue(a.navigationBars[t].waitForExistence(timeout: 8), t); sleep(2) }
+        func back() { a.navigationBars.buttons.firstMatch.tap(); XCTAssertTrue(a.navigationBars["لوحة التحكم"].waitForExistence(timeout: 8)) }
+        page("المستخدمون"); shot("ad_users"); a.buttons.matching(NSPredicate(format: "label CONTAINS 'مستخدم تجريبي'")).firstMatch.tap(); XCTAssertTrue(el(a, "01000004521").waitForExistence(timeout: 8)); shot("ad_user")
+        a.buttons.matching(NSPredicate(format: "label CONTAINS 'إيقاف الحساب'")).firstMatch.tap(); a.alerts.buttons["تأكيد"].tap(); XCTAssertTrue(el(a, "إلغاء إيقاف الحساب").waitForExistence(timeout: 8), "suspended"); a.navigationBars.buttons.firstMatch.tap(); sleep(1); back()
+        page("المتاجر والأقسام"); shot("ad_stores"); a.switches.element(boundBy: 0).switches.firstMatch.tap(); a.buttons["حفظ التغييرات"].tap(); XCTAssertTrue(el(a, "تم الحفظ").waitForExistence(timeout: 8), "stores saved"); back()
+        page("المميزات والإعدادات"); shot("ad_features"); back(); page("حالة الجوامع"); shot("ad_collectors"); back(); page("سجل العمليات"); shot("ad_log"); back()
+        page("إرسال رسالة"); a.textViews.firstMatch.exists ? a.textViews.firstMatch.tap() : a.textFields["نص الرسالة"].tap(); (a.textViews.firstMatch.exists ? a.textViews.firstMatch : a.textFields["نص الرسالة"]).typeText("رسالة"); shot("ad_send"); a.buttons["معاينة وإرسال"].tap(); XCTAssertTrue(a.alerts.buttons["إرسال"].waitForExistence(timeout: 5)); shot("ad_confirm"); a.alerts.buttons["إرسال"].tap(); XCTAssertTrue(el(a, "تم إرسال الرسالة").waitForExistence(timeout: 8), "sent")
     }
 }
