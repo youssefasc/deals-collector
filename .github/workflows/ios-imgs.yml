@@ -5,19 +5,10 @@ jobs:
   c:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
       - run: |
-          python3 - <<'P'
-          import subprocess,urllib.parse,concurrent.futures as f,time
-          L=open('ios/Tests/imgs.txt').read().split()
-          def w(u):return "https://wsrv.nl/?trim=12&w=320&h=320&fit=contain&we&output=webp&q=80&url="+urllib.parse.quote(u.split('://')[1],safe="-_.!~*'()")
-          def g(a):
-              n,u,ua=a;r=subprocess.run(['curl','-sL','-m','30','-A',ua,'-o','/dev/null','-w','%{http_code} %{content_type} %{size_download} %{time_total}s',u],capture_output=True,text=True).stdout
-              return n,r
-          app='Orood/6 CFNetwork/3860 Darwin/27.2.0'
-          for name,fn in (('wsrv',w),('direct',lambda u:u)):
-              t=time.time()
-              with f.ThreadPoolExecutor(30) as p:
-                  for (n,r) in p.map(g,[(u.split('/')[2]+' '+u[-22:],fn(u),app) for u in L]):print(name,n,r)
-              print(name,'TOTAL',round(time.time()-t,1))
-          P
+          t(){ curl -sL -m 20 -A 'Orood/6 CFNetwork/3860 Darwin/27.2.0' -H 'Accept: image/webp,image/*' -o /tmp/i -w "%{http_code} %{content_type} %{size_download} %{time_total}s " "$1"; file -b /tmp/i | cut -c1-90 | sed "s#^#$1 | #" | rev | cut -c1-190 | rev; }
+          for u in https://talabat.dhmedia.io/image/product-information-management/6ac7c1d7afb6c1bab7b23719.png https://talabat.dhmedia.io/image/product-information-management/68bda441754b2cdae9189f37.jpg; do for q in '' '?width=400' '?width=400&height=400'; do t "$u$q"; done; done
+          for u in https://cdn.mafrservices.com/pim-content/EGY/media/product/619900/1787661000/619900_main.jpg https://cdn.mafrservices.com/sys-master-root/h86/he0/48236824297502/559807_main.jpg; do for q in '' '?im=Resize=400' '?im=Resize=376'; do t "$u$q"; done; done
+          for u in https://mcprod.spinneys-egypt.com/media/catalog/product/cache/74c1057f7991b4edb2bc7bdaa94de933/2/7/271412_rn0xyrfssh7ixqs7.png https://mcprod.hyperone.com.eg/media/catalog/product/cache/8d4e6327d79fd11192282459179cc69e/6/9/6921734945884.jpg; do for q in '' '?width=400' '?width=400&optimize=medium&fit=bounds'; do t "$u$q"; done; done
+          for u in https://cdn.breadfast.com/wp-content/uploads/73e79ed9369ecfb17aca074b3c5ffb1429e94c00bf157905b698a5183f55eb3f; do for q in '' '?width=400' '?w=400'; do t "$u$q"; done; done
+          t https://cdn.breadfast.com/cdn-cgi/image/width=400/wp-content/uploads/73e79ed9369ecfb17aca074b3c5ffb1429e94c00bf157905b698a5183f55eb3f
