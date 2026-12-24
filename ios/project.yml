@@ -1,0 +1,34 @@
+name: Orood
+options: {bundleIdPrefix: eg.orood, deploymentTarget: {iOS: "18.0"}, developmentLanguage: ar, createIntermediateGroups: true}
+settings:
+  base: {SWIFT_VERSION: "5.0", MARKETING_VERSION: "1.0.0", CURRENT_PROJECT_VERSION: "1", TARGETED_DEVICE_FAMILY: "1,2", ENABLE_USER_SCRIPT_SANDBOXING: YES}
+targets:
+  Orood:
+    type: application
+    platform: iOS
+    sources: [App]
+    settings: {base: {PRODUCT_BUNDLE_IDENTIFIER: eg.orood.app, ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon}}
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: عروض متتفوتش
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleDevelopmentRegion: ar
+        CFBundleLocalizations: [ar]
+        UILaunchScreen: {}
+        UIUserInterfaceStyle: Light
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        ITSAppUsesNonExemptEncryption: false
+        UIAppFonts: [OroodCairo-Medium.ttf, OroodCairo-Bold.ttf, OroodCairo-ExtraBold.ttf, OroodCairo-Black.ttf]
+  OroodTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Tests]
+    dependencies: [{target: Orood}]
+    settings: {base: {GENERATE_INFOPLIST_FILE: YES}}
+schemes:
+  Orood:
+    build: {targets: {Orood: all, OroodTests: [test]}}
+    test: {targets: [OroodTests]}

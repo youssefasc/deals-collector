@@ -1,0 +1,38 @@
+name: تطبيق الآيفون (بناء واختبار)
+on:
+  push: {branches: [ios-app], paths: ['ios/**', '.github/workflows/ios.yml']}
+permissions: {contents: read}
+concurrency: {group: ios, cancel-in-progress: true}
+jobs:
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 45
+    defaults: {run: {working-directory: ios}}
+    steps:
+      - uses: actions/checkout@v4
+      - run: xcodebuild -version && (which xcodegen || HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen) && xcodegen generate
+      - name: IPA
+        run: |
+          set -o pipefail
+          xcodebuild -project Orood.xcodeproj -scheme Orood -configuration Release -sdk iphoneos -derivedDataPath dd CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" CURRENT_PROJECT_VERSION=${{ github.run_number }} build 2>&1 | tee build.log | grep -E "error:|warning: .*swift|BUILD" || { grep -E "error:" build.log | sort -u | head -40; exit 1; }
+          grep -q "BUILD SUCCEEDED" build.log
+          mkdir -p out/Payload && cp -R dd/Build/Products/Release-iphoneos/Orood.app out/Payload/ && (cd out && zip -qry Orood.ipa Payload && rm -rf Payload && ls -la)
+      - name: Test and screenshots
+        if: always() && hashFiles('ios/out/Orood.ipa') != ''
+        run: |
+          DEV=$(xcrun simctl list devices available -j | python3 -c "import sys,json;d=json.load(sys.stdin)['devices'];c=[(k,x) for k in d if 'iOS' in k for x in d[k] if x['name'].startswith('iPhone')];c.sort(key=lambda z:(z[0],'Pro' in z[1]['name'] and 'Max' not in z[1]['name']));print(c[-1][1]['udid']);print(c[-1],file=sys.stderr)")
+          xcrun simctl boot $DEV; xcrun simctl bootstatus $DEV -b >/dev/null
+          xcodebuild -project Orood.xcodeproj -scheme Orood -destination "id=$DEV" -derivedDataPath dd CODE_SIGNING_ALLOWED=NO test 2>&1 | tee test.log | grep -E "error:|SIZES|BAD|Test Case.*(passed|failed)|TEST " || true
+          xcrun simctl install $DEV dd/Build/Products/Debug-iphonesimulator/Orood.app
+          xcrun simctl status_bar $DEV override --time 9:41 --batteryState charged --batteryLevel 100 || true
+          mkdir -p out/shots
+          for r in home deals "product:${SHOT_PRODUCT}" market cats stores favs "search:لبن جهينه"; do
+            xcrun simctl terminate $DEV eg.orood.app 2>/dev/null || true
+            xcrun simctl launch $DEV eg.orood.app -route "$r"; sleep 14
+            n=$(echo "$r" | cut -d: -f1); xcrun simctl io $DEV screenshot out/shots/$n.png
+          done
+          xcrun simctl listapps $DEV | grep -A3 eg.orood | head -5; ls ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -i orood || echo "no crashes"
+        env: {SHOT_PRODUCT: "hyperone:6223000350027"}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: ios, path: ios/out, retention-days: 14}
