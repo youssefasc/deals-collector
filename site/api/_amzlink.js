@@ -19,6 +19,10 @@ const JUNK = [
   new RegExp(`زجاج (?:ال)?(?:مقوى|مقسى|مقاوم|حماي).*(?:${DEV})|(?:${DEV}).*زجاج (?:مقوى|مقسى|حماي)`, 'i'),
   /^.{0,40}(?:حزام|سوار|استيك|أستيك|رباط) ?(?:بديل|ل?ل?ساع)|watch ?(?:band|strap)/i,
   /^.{0,30}(?:كابل|كيبل|كابلات|وصلة|وصله|دبوس|موصل|مشابك|منظم اسلاك|منظم كابلات|cable\b)/i,
+  /ringke|رينجكي|spigen|سبيجن|سبايجن|حافظ[ةه] (?:حمل|تخزين)/i,
+  /^.{0,25}(?:جهاز|وحد[ةه]) تحكم.{0,60}(?:تلفزيون|تليفزيون|رسيفر|ريسيفر)/,
+  /^(?!.{0,25}ساع[ةه]).{0,25}(?:سوار|حلق[ةه] رياضي[ةه]|حزام).*(?:ووتش|ساع[ةه]|watch|ووب|متوافق)|^(?:ملحق سبورت|ووب )/i,
+  /^.{0,40}(?:ملصقات|ستيكر|لصقات nfc)|رؤوس قلم|عصا ال[اإ]بهام|^.{0,15}(?:ا?أ?زرار تحكم)|^.{0,12}محول/i,
   /دعام[ةه]|مشد (?:طبي|ظهر|رك)|جبير[ةه]/,
 ];
 const REMOTE = /^.{0,40}(?:ريموت|جهاز تحكم (?:عن بعد )?بديل|remote control)/i;
@@ -69,7 +73,7 @@ export async function link(items, cat, st) {
     if (rows.length) { await ingest(rows.filter(r => !isJunk(r.title)).map(r => row(r, r.category)), fts, { touch: TOUCH }); L.filled += rows.length; }
     L.after = rows.length < BATCH ? null : rows[rows.length - 1].asin;
   }
-  if (L.v !== 3 || Date.now() - (L.ranked || 0) > 2 * 3600e3) { L.last_rank = await rerank(); L.ranked = Date.now(); L.v = 3; }
+  if (L.v !== 4 || Date.now() - (L.ranked || 0) > 2 * 3600e3) { L.last_rank = await rerank(); L.ranked = Date.now(); L.v = 4; }
   if (Date.now() - L.clean > 3600e3) { await run([[`UPDATE products SET deal=0 WHERE deal=1 AND last_seen < ?`, [ago(FRESH_H)]]]); L.clean = Date.now(); }
 }
 export async function linkStatus() {
