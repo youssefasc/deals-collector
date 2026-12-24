@@ -24,7 +24,6 @@ struct ProductView: View {
             if let p {
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     ShareLink(item: shareURL(id), message: Text(p.title)) { Image(systemName: "square.and.arrow.up") }.accessibilityLabel("مشاركة")
-                    Button { app.toggleFav(p) } label: { Image(systemName: app.isFav(id) ? "heart.fill" : "heart").foregroundStyle(app.isFav(id) ? Color.bad : Color.ink) }.accessibilityLabel(app.isFav(id) ? "شيل من المفضلة" : "ضيف للمفضلة").sensoryFeedback(.success, trigger: app.isFav(id))
                 }
             }
         }
@@ -71,6 +70,11 @@ struct ProductView: View {
                 }
                 if let u = unitPrice(p.title, p.price) { Text(u).font(.cairo(14)).foregroundStyle(Color.mute) }
                 if let (t, ok) = live { Text(t).font(.cairo(14)).foregroundStyle(ok ? Color(hex: 0x15803d) : Color(hex: 0xb91c1c)).padding(12).frame(maxWidth: .infinity, alignment: .leading).background(ok ? Color(hex: 0xecfdf5) : Color(hex: 0xfef2f2), in: .rect(cornerRadius: 12)) }
+                HStack(spacing: 8) {
+                    let on = app.isFav(id), n = app.list.first { $0.id == id }?.qty ?? 0
+                    act(on ? "في منتجاتي" : "ضيف لمنتجاتي", on ? "checkmark" : "plus", on) { app.toggleFav(p) }
+                    act(n > 0 ? "في القايمة (\(n))" : "قايمة المشتريات", n > 0 ? "cart.fill" : "cart.badge.plus", n > 0) { app.addToList(p) }
+                }
                 if !group.isEmpty { compare }
                 verdict(p)
                 HStack(spacing: 8) { kv("أقل سعر", fmt(p.lowPrice)); kv("أعلى سعر", fmt(p.highPrice)); kv("قوة اللقطة", fmt(p.score ?? 0)) }
@@ -80,6 +84,13 @@ struct ProductView: View {
             }.padding(14).background(.white, in: .rect(cornerRadius: 20)).padding(.horizontal, 16).padding(.top, 8)
             if !similar.isEmpty { Text("عروض شبهه").font(.cairo(19, .black)).padding(.horizontal, 16).padding(.top, 22).padding(.bottom, 10); Rail(rows: similar) }
         }.foregroundStyle(Color.ink).padding(.bottom, 20)
+    }
+    private func act(_ t: String, _ icon: String, _ on: Bool, _ f: @escaping () -> Void) -> some View {
+        Button(action: f) {
+            HStack(spacing: 6) { Image(systemName: icon).font(.system(size: 14, weight: .bold)); Text(t).font(.cairo(14, .extra)).lineLimit(1).minimumScaleFactor(0.75) }
+                .foregroundStyle(on ? Color(hex: 0x0b7a43) : Color(hex: 0xc2410c)).padding(.horizontal, 8).frame(maxWidth: .infinity).frame(height: 46)
+                .background(on ? Color(hex: 0xe7f6ee) : Color(hex: 0xfff0e8), in: .rect(cornerRadius: 13))
+        }.buttonStyle(Press()).sensoryFeedback(.selection, trigger: on)
     }
     private var compare: some View {
         let av = group.filter(app.available), mn = av.first?.price ?? 0

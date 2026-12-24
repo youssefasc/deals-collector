@@ -76,6 +76,10 @@ func parseDate(_ s: String?) -> Date? { guard let s, s.count >= 19 else { return
 
 private let numFmt: NumberFormatter = { let f = NumberFormatter(); f.locale = Locale(identifier: "en_US"); f.numberStyle = .decimal; f.maximumFractionDigits = 0; f.roundingMode = .halfUp; return f }()
 func fmt(_ n: Double?) -> String { n.flatMap { numFmt.string(from: NSNumber(value: $0)) } ?? "" }
+/// زي fmt بس بيبين القروش لو موجودة (عشان نزول نص جنيه ميتكتبش صفر)
+func money(_ n: Double) -> String { abs(n - n.rounded()) < 0.005 ? fmt(n) : String(format: "%.2f", locale: Locale(identifier: "en_US_POSIX"), n) }
+/// متوفر فعلاً: المتجر قايل موجود، وشفناه من أقل من ٦ أيام
+func stocked(_ p: Product) -> Bool { p.inStock && p.price >= 1 && (parseDate(p.lastSeen).map { Date().timeIntervalSince($0) < 6 * 86400 } ?? true) }
 func ago(_ d: Date?) -> String {
     guard let d else { return "" }
     let s = Date().timeIntervalSince(d)

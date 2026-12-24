@@ -24,7 +24,11 @@ enum Route: Hashable { case superMarket, product(Product), productID(String) }
     var groups: [String: [Product]] = [:]
     @ObservationIgnored private var asked: Set<String> = []
     var favs: [Product] = []
-    var muted: Set<String> = []       // منتجات في المفضلة صاحبها قافل إشعارها
+    var muted: Set<String> = []       // منتجات في منتجاتي صاحبها قافل إشعارها
+    var notes: [Note] = []            // سجل الإشعارات
+    var list: [ListItem] = []         // قايمة مشتريات السوبر ماركت
+    var offers: [String: [Product]] = [:]   // منتجات القايمة بأسعارها في كل متجر
+    var mine: MyTab = .items, showList = false
     var failed = false
     var toast: String?
 
@@ -35,6 +39,9 @@ enum Route: Hashable { case superMarket, product(Product), productID(String) }
     init() {
         favs = Disk.load([Product].self, "favs") ?? []
         muted = Disk.load(Set<String>.self, "muted") ?? []
+        notes = Disk.load([Note].self, "notes") ?? []
+        list = Disk.load([ListItem].self, "list") ?? []
+        offers = Disk.load([String: [Product]].self, "offers") ?? [:]
         if let d = Disk.raw("home") { apply(d) }
         if let d = Disk.raw("sections") { applySections(d) }
         if let d = Disk.raw("cmp") { applyCmp(d) }
@@ -89,6 +96,7 @@ enum Route: Hashable { case superMarket, product(Product), productID(String) }
         if let d = try? await s { applySections(d); Disk.saveRaw(d, "sections") }
         _ = await (m, k, c)
         let ids = liveStores.map(\.id)
+        Disk.save(ids, "live")
         if let r = try? await API.feed("deals_feed?select=\(API.cols)&image=not.is.null&fake_discount=is.false&discount_pct=gte.10&order=discount_pct.desc&limit=20&store=in.(\(ids.joined(separator: ",")))"), !r.isEmpty {
             disc = cheapTop(r, ok: okDisc).sorted { ($0.discountPct ?? 0) > ($1.discountPct ?? 0) }
         }
@@ -120,13 +128,22 @@ enum Route: Hashable { case superMarket, product(Product), productID(String) }
         return (groups[p.id] ?? []).filter { $0.store != p.store && live.contains($0.store) && available($0) }.sorted { $0.price < $1.price }
     }
 
-    // MARK: المفضلة (محفوظة على الموبايل وبتفضل بعد أي تحديث)
+    // MARK: منتجاتي (محفوظة على الموبايل وبتفضل بعد أي تحديث — نفس ملف المفضلة القديمة)
     func isFav(_ id: String) -> Bool { favs.contains { $0.id == id } }
     func toggleFav(_ p: Product) {
-        if isFav(p.id) { favs.removeAll { $0.id == p.id }; muted.remove(p.id); Disk.save(muted, "muted"); say("اتشال من المفضلة") } else { var q = p; q.best = []; favs.insert(q, at: 0); say("اتضاف للمفضلة ❤️ هنبلغك لما السعر ينزل"); Task { if await FavWatch.status() == .notDetermined { _ = await FavWatch.ask() } } }
+        if isFav(p.id) { favs.removeAll { $0.id == p.id }; muted.remove(p.id); Disk.save(muted, "muted"); say("اتشال من منتجاتي") }
+        else {
+            var q = p; q.best = []; favs.insert(q, at: 0); say("اتضاف لمنتجاتي ✓ هنبلغك لو سعره نزل")
+            Task { if await FavWatch.status() == .notDetermined { _ = await FavWatch.ask() } }
+        }
         Disk.save(favs, "favs")
     }
-    /// جرس الإشعار بتاع المنتج ده لوحده — ملوش علاقة بوجوده في المفضلة
+    var unread: Int { notes.count { !$0.read } }
+    func loadNotes() { notes = Disk.load([Note].self, "notes") ?? [] }
+    func readNotes() { guard unread > 0 else { return }; loadNotes(); for i in notes.indices { notes[i].read = true }; Disk.save(notes, "notes") }
+    func clearNotes() { notes = []; Disk.save(notes, "notes") }
+
+    /// جرس الإشعار بتاع المنتج ده لوحده — ملوش علاقة بوجوده في منتجاتي
     func toggleAlert(_ id: String) {
         let on = muted.contains(id)
         if on { muted.remove(id) } else { muted.insert(id) }
@@ -135,7 +152,7 @@ enum Route: Hashable { case superMarket, product(Product), productID(String) }
         Task {
             var s = await FavWatch.status()
             if s == .notDetermined { _ = await FavWatch.ask(); s = await FavWatch.status() }
-            say(s == .denied ? "افتح إشعارات التطبيق من الإعدادات الأول" : "🔔 هيوصلك إشعار لما سعره ينزل")
+            say(s == .denied ? "افتح إشعارات التطبيق من الإعدادات الأول" : "🔔 هيوصلك إشعار لو سعره نزل")
         }
     }
     func say(_ t: String) { toast = t; Task { try? await Task.sleep(for: .seconds(2)); if toast == t { toast = nil } } }
