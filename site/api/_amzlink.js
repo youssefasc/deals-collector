@@ -14,6 +14,7 @@ const ago = h => new Date(Date.now() - h * 3600e3).toISOString();
 const DEV = 'ا?آ?يفون|iphone|سامسونج|samsung|جالا?كسي|galaxy|ا?آ?يباد|ipad|شاومي|ريدمي|redmi|xiaomi|poco|بوكو|اوبو|أوبو|oppo|ريلمي|realme|فيفو|vivo|هونر|honor|هواوي|huawei|انفينيكس|infinix|تكنو|tecno|بيكسل|pixel|موبايل|هاتف|جوال|تليفون|phone|تابلت|tablet|لاب ?توب|laptop|ماك ?بوك|macbook|ا?آ?يربودز|airpods|ريموت|ساعة|watch|كيندل|kindle';
 const CASE = 'جراب|جرابات|كفر|حافظة|حافظه|غلاف|هيكل|غطاء|كيس حماية|case|cover|skin';
 const JUNK = [
+  /حافظ[ةه] حماي[ةه]|(?:^| )كفر |مقابض عصا|(?:غطاء|اغطية|أغطية) سيليكون.{0,40}(?:ازرار|أزرار|ل?ذراع|عصا|تحكم)/,
   /جراب/, new RegExp(`^.{0,45}(?:${CASE}).*(?:${DEV})`, 'i'), new RegExp(`^.{0,30}(?:${DEV}).{0,25}(?:${CASE})`, 'i'),
   /اسكرين[ةه]|سكرين ?بروتكتور|screen ?protector|tempered ?glass|شاش[ةه] ?حماي[ةه]|(?:واقي|حماي[ةه]|لاصق[ةه]?|طبق[ةه]) ?(?:من )?(?:ل?ل?شاش|ل?ل?عدس|ل?ل?كاميرا|زجاج)/i,
   new RegExp(`زجاج (?:ال)?(?:مقوى|مقسى|مقاوم|حماي).*(?:${DEV})|(?:${DEV}).*زجاج (?:مقوى|مقسى|حماي)`, 'i'),
@@ -92,7 +93,7 @@ export async function link(items, cat, st) {
     if (rows.length) { await ingest(rows.filter(r => !isJunk(r.title)).map(r => row(r, r.category)), fts, { touch: TOUCH }); L.filled += rows.length; }
     L.after = rows.length < BATCH ? null : rows[rows.length - 1].asin;
   }
-  if (L.v !== 5 || Date.now() - (L.ranked || 0) > 2 * 3600e3) { L.last_rank = await rerank(); L.ranked = Date.now(); L.v = 5; }
+  if (L.v !== 6 || Date.now() - (L.ranked || 0) > 2 * 3600e3) { L.last_rank = await rerank(); L.ranked = Date.now(); L.v = 6; }
   if (Date.now() - L.clean > 3600e3) { await run([[`UPDATE products SET deal=0 WHERE deal=1 AND last_seen < ?`, [ago(FRESH_H)]]]); L.clean = Date.now(); }
 }
 export async function linkStatus() {
