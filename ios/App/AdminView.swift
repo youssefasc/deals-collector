@@ -42,7 +42,7 @@ struct AdminPageView: View {
 struct AUser: Identifiable { let id: Int, name: String, phone: String, admin: Bool, off: Bool, at: Date?
     init?(_ j: J) { guard let i = (j["id"] as? NSNumber)?.intValue, let n = j["name"] as? String else { return nil }; id = i; name = n; phone = j["phone"] as? String ?? ""; admin = j["role"] as? String == "admin"; off = j["suspended"] as? Bool ?? false; at = parseDate(j["created_at"] as? String) } }
 struct Tag: View { let t: String, bg: UInt, fg: UInt; var body: some View { Text(t).font(.cairo(11.5, .extra)).foregroundStyle(Color(hex: fg)).padding(.horizontal, 9).padding(.vertical, 1).background(Color(hex: bg), in: .capsule).fixedSize() } }
-private func badge(_ admin: Bool, _ off: Bool) -> Tag { admin ? Tag(t: "مدير", bg: 0xfff0e8, fg: 0xc2410c) : off ? Tag(t: "موقوف", bg: 0xfdecea, fg: 0xb42318) : Tag(t: "نشط", bg: 0xe7f6ee, fg: 0x0b7a43) }
+private func stateTag(_ admin: Bool, _ off: Bool) -> Tag { admin ? Tag(t: "مدير", bg: 0xfff0e8, fg: 0xc2410c) : off ? Tag(t: "موقوف", bg: 0xfdecea, fg: 0xb42318) : Tag(t: "نشط", bg: 0xe7f6ee, fg: 0x0b7a43) }
 struct SearchBox: View { let hint: String; @Binding var q: String
     var body: some View { HStack(spacing: 8) { Image(systemName: "magnifyingglass").foregroundStyle(Color.brand); TextField("", text: $q, prompt: Text(hint).foregroundStyle(Color.mute)).font(.cairo(15)).autocorrectionDisabled().accessibilityLabel(hint); if !q.isEmpty { Button { q = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Color(hex: 0x9ca3af)).frame(width: 32, height: 44) }.accessibilityLabel("مسح البحث") } }.padding(.horizontal, 14).frame(height: 48).background(.white, in: .rect(cornerRadius: 14)).overlay(RoundedRectangle(cornerRadius: 14).stroke(Color(hex: 0xe3e6ec))) } }
 
@@ -64,7 +64,7 @@ struct AdminUsers: View {
                 if !rows.isEmpty {
                     LazyVStack(spacing: 0) { ForEach(rows) { u in
                         if u.id != rows.first?.id { Divider() }
-                        NavigationLink(value: Route.adminUser(u.id)) { HStack(spacing: 12) { Avatar(name: u.name); VStack(alignment: .leading, spacing: 0) { Text(u.name).font(.cairo(15, .extra)).lineLimit(1); HStack(spacing: 5) { Text(u.phone).environment(\.layoutDirection, .leftToRight); Text("·"); Text("انضم " + ago(u.at)) }.font(.cairo(12, .medium)).foregroundStyle(Color.mute) }; Spacer(minLength: 4); badge(u.admin, u.off) }.padding(.horizontal, 14).padding(.vertical, 8).contentShape(.rect) }.buttonStyle(.plain).accessibilityElement(children: .combine).accessibilityAddTraits(.isButton)
+                        NavigationLink(value: Route.adminUser(u.id)) { HStack(spacing: 12) { Avatar(name: u.name); VStack(alignment: .leading, spacing: 0) { Text(u.name).font(.cairo(15, .extra)).lineLimit(1); HStack(spacing: 5) { Text(u.phone).environment(\.layoutDirection, .leftToRight); Text("·"); Text("انضم " + ago(u.at)) }.font(.cairo(12, .medium)).foregroundStyle(Color.mute) }; Spacer(minLength: 4); stateTag(u.admin, u.off) }.padding(.horizontal, 14).padding(.vertical, 8).contentShape(.rect) }.buttonStyle(.plain).accessibilityElement(children: .combine).accessibilityAddTraits(.isButton)
                     } }.group()
                     if more { Button("عرض المزيد") { Task { await load(rows.count) } }.font(.cairo(15, .extra)).frame(maxWidth: .infinity, minHeight: 48) }
                 }
@@ -92,7 +92,7 @@ struct AdminUser: View {
             VStack(alignment: .leading, spacing: 14) {
                 ErrorLine(text: error)
                 if let j, let u = AUser(j) {
-                    HStack(spacing: 14) { Avatar(name: u.name, size: 62); VStack(alignment: .leading, spacing: 4) { Text(u.name).font(.cairo(20, .black)); badge(u.admin, u.off) } }
+                    HStack(spacing: 14) { Avatar(name: u.name, size: 62); VStack(alignment: .leading, spacing: 4) { Text(u.name).font(.cairo(20, .black)); stateTag(u.admin, u.off) } }
                     VStack(spacing: 0) {
                         kv("رقم الموبايل", u.phone, true); Divider(); kv("تليجرام", "مؤكَّد"); Divider(); kv("تاريخ التسجيل", day(u.at)); Divider(); kv("آخر دخول", ago(parseDate(j["seen_at"] as? String))); Divider(); kv("المنتجات المتابَعة", num(j, "tracked")); Divider(); kv("الأجهزة", num(j, "devices"))
                     }.group()
