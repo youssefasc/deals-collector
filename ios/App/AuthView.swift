@@ -15,9 +15,9 @@ struct Field: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(label).font(.cairo(15, .extra)).accessibilityHidden(true)
-            TextField("", text: $text, prompt: Text(hint).foregroundStyle(Color.mute)).font(.cairo(17, .bold)).focused($focus).accessibilityLabel(label)
+            TextField("", text: $text, prompt: phone ? nil : Text(hint).foregroundStyle(Color.mute)).font(.cairo(17, .bold)).focused($focus).accessibilityLabel(label)
                 .keyboardType(phone ? .numberPad : .default).textContentType(phone ? .telephoneNumber : .name).autocorrectionDisabled()
-                .multilineTextAlignment(.leading).environment(\.layoutDirection, phone ? .leftToRight : .rightToLeft)
+                .multilineTextAlignment(.leading).overlay(alignment: .leading) { if phone, text.isEmpty { Text(hint).font(.cairo(17, .bold)).foregroundStyle(Color.mute).allowsHitTesting(false).accessibilityHidden(true) } }.environment(\.layoutDirection, phone ? .leftToRight : .rightToLeft)
                 .padding(.horizontal, 16).frame(height: 54).background(.white, in: .rect(cornerRadius: 14)).overlay(RoundedRectangle(cornerRadius: 14).stroke(focus ? Color.brand : Color(hex: 0xe3e6ec), lineWidth: 1.5))
                 .contentShape(.rect).onTapGesture { focus = true }
                 .onChange(of: text) { _, n in if phone { let p = Acc.phone(n); if p != n { text = p } } else if n.count > 60 { text = String(n.prefix(60)) } }

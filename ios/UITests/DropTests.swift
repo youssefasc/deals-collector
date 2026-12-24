@@ -15,6 +15,7 @@ final class DropTests: XCTestCase {
         let buy = app.buttons.matching(NSPredicate(format: "label CONTAINS 'اشتري من'")).firstMatch
         XCTAssertTrue(buy.waitForExistence(timeout: 20), "product opened"); sleep(3); shot("opened")
         app.navigationBars.buttons.firstMatch.tap(); sleep(3); shot("favs")
+        let all = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'منتجاتي 1'")).firstMatch; if all.exists, all.isHittable { all.tap() }
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'جرسها شغال'")).firstMatch.waitForExistence(timeout: 8), "alerts row")
         let off = app.buttons["وقّف إشعارات المنتج"], on = app.buttons["شغّل إشعارات المنتج"]
         XCTAssertTrue(off.waitForExistence(timeout: 5), "bell"); off.tap()
@@ -61,7 +62,7 @@ final class DropTests: XCTestCase {
         let me = a.buttons["حسابي"].firstMatch; XCTAssertTrue(me.waitForExistence(timeout: 30), "entered after telegram"); me.tap()
         XCTAssertTrue(el(a, "مستخدم تجريبي").waitForExistence(timeout: 10)); XCTAssertFalse(a.buttons["لوحة التحكم"].exists, "no panel for users"); shot("account")
         a.buttons.matching(NSPredicate(format: "label CONTAINS 'تسجيل الخروج'")).firstMatch.tap(); sleep(1)
-        a.buttons.matching(NSPredicate(format: "label == 'تسجيل الخروج'")).allElementsBoundByIndex.last?.tap()
+        a.buttons.matching(NSPredicate(format: "label == 'تسجيل الخروج'")).allElementsBoundByIndex.first { $0.isHittable }?.tap()
         XCTAssertTrue(new.waitForExistence(timeout: 10), "back to login")
         a.textFields["رقم الموبايل"].tap(); a.textFields["رقم الموبايل"].typeText("01000004521"); pin(a, "رمز PIN", "111112"); a.buttons["تسجيل الدخول"].firstMatch.tap()
         XCTAssertTrue(el(a, "غير صحيح").waitForExistence(timeout: 8), "wrong pin"); pin(a, "رمز PIN", "482915"); a.buttons["تسجيل الدخول"].firstMatch.tap()
