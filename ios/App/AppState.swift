@@ -13,7 +13,11 @@ enum Route: Hashable { case superMarket, product(Product), productID(String) }
     var tab: TabID = .home
     var paths: [TabID: [Route]] = [:]
     var filter = Filter()
-    var home: Home?, best: [Product] = [], lowest: [Product] = [], disc: [Product] = [], market: [Product] = []
+    var home: Home?
+    var best: [Product] = []
+    var lowest: [Product] = []
+    var disc: [Product] = []
+    var market: [Product] = []
     var checked: [String: Date] = [:]
     var config: [String: Any] = [:]
     var cmp: [String: (Int, Double, String)] = [:]

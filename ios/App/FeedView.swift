@@ -1,8 +1,14 @@
 import SwiftUI
 
 @MainActor @Observable final class FeedModel {
-    var rows: [Product] = [], loading = false, done = false, error = false, autoAll = false
-    @ObservationIgnored private var shown = Set<String>(), offset = 0, token = 0
+    var rows: [Product] = []
+    var loading = false
+    var done = false
+    var error = false
+    var autoAll = false
+    @ObservationIgnored private var shown = Set<String>()
+    @ObservationIgnored private var offset = 0
+    @ObservationIgnored private var token = 0
     func reset(_ f: Filter, _ app: AppState) async {
         token += 1; offset = 0; shown = []; done = false; error = false; autoAll = false; rows = []; loading = false
         await next(f, app)
