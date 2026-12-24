@@ -106,16 +106,29 @@ class Server:
         raise RuntimeError("storage unavailable")
 
 
-def url_of(depts, c):
-    lo, hi = BANDS[c["b"]]
-    return f"/s?rh=n%3A{depts[c['d']][0]}%2Cp_36%3A{lo * 100}-{hi * 100}&fs=true&language=ar_AE&page={c['p']}"
+# أقسام الصف الأول بترجع فاضية بشكل رابط وتشتغل بشكل تاني — بنجرب بالترتيب ونفتكر اللي نفع لكل قسم
+ALIAS = {"18020637031": "grocery", "18018103031": "electronics", "18020638031": "grocery", "18021876031": "hpc", "18017989031": "beauty", "18021934031": "kitchen",
+         "18018166031": "fashion", "18022561031": "videogames", "18017932031": "baby", "18022504031": "toys", "18022447031": "sporting", "18021991031": "tools",
+         "18022276031": "office-products", "18017875031": "automotive", "18022333031": "pets", "18019024031": "garden", "18017808031": "arts-crafts",
+         "18022048031": "industrial", "18022219031": "mi"}
+
+
+def forms(node):
+    a = ALIAS.get(node)
+    return ["/s?rh=n%3A{n}%2C{pr}&fs=true", "/s?rh=n%3A{n}%2C{pr}"] + ([f"/s?i={a}&rh=n%3A{{n}}%2C{{pr}}", f"/s?i={a}&rh={{pr}}"] if a else [])
+
+
+def url_of(depts, c, k=0):
+    (lo, hi), node = BANDS[c["b"]], depts[c["d"]][0]
+    return forms(node)[k].format(n=node, pr=f"p_36%3A{lo * 100}-{hi * 100}") + f"&language=ar_AE&page={c['p']}"
 
 
 def advance(depts, c, more):
+    """شريحة السعر الواحدة بتلف على كل الأقسام، وبعدين الشريحة اللي بعدها (تنوع من أول لفة)."""
     if more and c["p"] < MAX_PAGES: return {**c, "p": c["p"] + 1}
-    if c["b"] + 1 < len(BANDS): return {"d": c["d"], "b": c["b"] + 1, "p": 1}
-    d = c["d"] + 1
-    return {"d": d % len(depts), "b": 0, "p": 1, **({"lap": 1} if d >= len(depts) else {})}
+    if c["d"] + 1 < len(depts): return {**c, "d": c["d"] + 1, "p": 1}
+    b = c["b"] + 1
+    return {"v": 2, "d": 0, "b": b % len(BANDS), "p": 1, **({"lap": 1} if b >= len(BANDS) else {})}
 
 
 async def main():
@@ -123,7 +136,8 @@ async def main():
     st = await sv.post({"hello": 1})
     if st.get("paused") or st.get("waiting_sec"):
         return log("واقف من غير أي طلب لأمازون:", {k: st.get(k) for k in ("paused", "waiting_sec", "refusals", "reason")})
-    depts, cur = st["depts"], st["cur"]
+    depts, cur, form, good = st["depts"], st["cur"], {}, set()
+    if cur.get("v") != 2: cur = {"v": 2, "d": 6, "b": 1, "p": 1}      # ترتيب جديد: نبدأ بالأقسام اللي لسه متلمتش
     async with async_playwright() as p:
         b = await p.chromium.launch(args=["--no-sandbox"])
         page = await (await b.new_context(locale="ar-EG")).new_page()
@@ -140,8 +154,11 @@ async def main():
                 await sv.post({"refused": "robots.txt"}); return log("robots.txt بيمنع صفحات البحث دي — وقفت")
             log("robots.txt: مسموح")
             while time.time() < end:
-                u = url_of(depts, cur)
-                if not allowed(rb["t"], u): cur = advance(depts, cur, False); continue
+                k = form.get(cur["d"], 0)
+                u = url_of(depts, cur, k)
+                if not allowed(rb["t"], u):
+                    if cur["d"] not in good and k + 1 < len(forms(depts[cur["d"]][0])): form[cur["d"]] = k + 1; continue
+                    log("robots.txt بيمنع", u); cur = {x: y for x, y in advance(depts, cur, False).items() if x != "lap"}; continue
                 res = await page.evaluate(READ, SITE + u); n += 1
                 if res.get("blocked"): raise Refused("captcha")
                 if res.get("err") in (403, 429, 503): raise Refused(f"search {res['err']}")
@@ -150,12 +167,18 @@ async def main():
                     if errs >= 3: break
                     await asyncio.sleep(60); continue
                 errs = 0
+                if not res["items"] and cur["p"] == 1 and cur["d"] not in good:
+                    if k + 1 < len(forms(depts[cur["d"]][0])):      # جرب شكل الرابط اللي بعده
+                        form[cur["d"]] = k + 1; await asyncio.sleep(DELAY + random.uniform(0, 4)); continue
+                    log("قسم فاضي بكل الأشكال", depts[cur["d"]]); form.pop(cur["d"], None)
+                elif res["items"] and cur["d"] not in good:
+                    good.add(cur["d"]); log("قسم", cur["d"] + 1, depts[cur["d"]][1], "شكل", k + 1, "منتجات", len(res["items"]))
                 items = [i for i in map(item, res["items"]) if i]; got += len(items)
                 nxt = advance(depts, cur, res["next"])
                 o = await sv.post({"items": items, "cat": depts[cur["d"]][1], "cur": nxt})
                 if n == 1 or n % 20 == 0:
                     log(f"{n} طلب، {got} قراية | قسم {cur['d'] + 1}/{len(depts)} شريحة {cur['b'] + 1} صفحة {cur['p']} | تقييم {sum(1 for i in items if i['rating'])}/{len(items)} خصم {sum(1 for i in items if i['discount_pct'])} | {o}")
-                cur = {k: nxt[k] for k in "dbp"}
+                cur = {x: nxt[x] for x in ("v", "d", "b", "p")}
                 await asyncio.sleep(DELAY + random.uniform(0, 4))
         except Refused as e:
             log("أمازون رفضت:", e, "— وقفت فوراً"); log(await sv.post({"refused": str(e)}))
