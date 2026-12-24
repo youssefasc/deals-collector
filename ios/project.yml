@@ -30,7 +30,13 @@ targets:
     sources: [Tests]
     dependencies: [{target: Orood}]
     settings: {base: {GENERATE_INFOPLIST_FILE: YES}}
+  OroodUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies: [{target: Orood}]
+    settings: {base: {GENERATE_INFOPLIST_FILE: YES, TEST_TARGET_NAME: Orood}}
 schemes:
   Orood:
-    build: {targets: {Orood: all, OroodTests: [test]}}
-    test: {targets: [OroodTests]}
+    build: {targets: {Orood: all, OroodTests: [test], OroodUITests: [test]}}
+    test: {targets: [OroodTests, OroodUITests]}

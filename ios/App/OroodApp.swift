@@ -25,7 +25,7 @@ import SwiftUI
     private func debugRoute() {
         let a = ProcessInfo.processInfo.arguments
         guard let i = a.firstIndex(of: "-route"), i + 1 < a.count else { return }
-        if a.contains("-testdrop") { Task { try? await Task.sleep(for: .seconds(4)); guard var p = (try? await API.feed("search?q=\(API.enc("قهوة"))&sort=rel&limit=1&offset=0"))?.first else { return }; p.best = []; p.price += 20; app.favs = [p]; Disk.save(app.favs, "favs"); Disk.save([String: FavWatch.Mark](), "marks"); print("TESTDROP", await FavWatch.check(), await FavWatch.check()) } }
+        if a.contains("-testdrop") { Task { try? await Task.sleep(for: .seconds(4)); guard var p = (try? await API.feed("search?q=\(API.enc("قهوة"))&sort=rel&limit=1&offset=0"))?.first else { return }; _ = await FavWatch.ask(); p.best = []; p.price += 20; app.favs = [p]; Disk.save(app.favs, "favs"); Disk.save([String: FavWatch.Mark](), "marks"); print("TESTDROP", await FavWatch.check(), await FavWatch.check()) } }
         let r = a[i + 1]; Shot.bottom = a.contains("-bottom")
         if r == "favs" && a.contains("-seed") { Task { let x = (try? await API.feed("search?q=\(API.enc("قهوة"))&sort=rel&limit=4&offset=0")) ?? []; app.favs = x.enumerated().map { var p = $1; p.best = []; if $0 == 1 { p.price += 15 }; return p } } }
         if r.hasPrefix("product:") { app.paths[.home] = [.productID(String(r.dropFirst(8)))] } else if r.hasPrefix("search:") { let q = String(r.dropFirst(7)); app.openDeals { $0.q = q } }

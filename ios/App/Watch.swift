@@ -66,7 +66,8 @@ struct AlertsRow: View {
     @State private var st: UNAuthorizationStatus?
     @State private var at: Date?
     var body: some View {
-        Group {
+        VStack(spacing: 0) {
+            Color.clear.frame(height: 0)      // عشان .task يشتغل حتى والحالة لسه مش معروفة
             if st == .authorized || st == .provisional {
                 HStack(spacing: 10) { Image(systemName: "bell.badge.fill").foregroundStyle(Color(hex: 0x0b7a43)); VStack(alignment: .leading, spacing: 0) { Text("هنبعتلك إشعار أول ما نعرف إن السعر نزل").font(.cairo(13, .extra)); if let at { Text("آخر فحص \(ago(at))").font(.cairo(12, .medium)).foregroundStyle(Color.mute) } }; Spacer(minLength: 0) }
                     .foregroundStyle(Color.ink).padding(12).background(Color(hex: 0xe7f6ee), in: .rect(cornerRadius: 14)).accessibilityElement(children: .combine)

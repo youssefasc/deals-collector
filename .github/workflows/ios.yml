@@ -27,16 +27,14 @@ jobs:
           xcrun simctl install $DEV dd/Build/Products/Debug-iphonesimulator/Orood.app
           xcrun simctl status_bar $DEV override --time 9:41 --batteryState charged --batteryLevel 100 || true
           mkdir -p out/shots
-          for r in home deals "product:${SHOT_PRODUCT}" stores; do
+          for r in home deals; do
             xcrun simctl terminate $DEV eg.orood.app 2>/dev/null || true
             xcrun simctl launch $DEV eg.orood.app -route "$r"; sleep 14
             n=$(echo "$r" | cut -d: -f1); xcrun simctl io $DEV screenshot out/shots/$n.png
           done
           shot() { xcrun simctl terminate $DEV eg.orood.app 2>/dev/null || true; n=$1; shift; xcrun simctl launch $DEV eg.orood.app "$@"; sleep 14; xcrun simctl io $DEV screenshot out/shots/$n.png; }
-          shot home_low -route home -bottom; shot product_low -route "product:${SHOT_LOW}" -bottom; shot favs_full -route favs -seed; shot store -route deals
-          xcrun simctl privacy $DEV grant notifications eg.orood.app 2>/dev/null || true
-          xcrun simctl terminate $DEV eg.orood.app 2>/dev/null || true
-          (xcrun simctl launch --console-pty $DEV eg.orood.app -route favs -testdrop > drop.log 2>&1 &) ; sleep 9; for k in 1 2 3; do sleep 2; xcrun simctl io $DEV screenshot out/shots/drop$k.png; done; grep TESTDROP drop.log || tail -5 drop.log
+          shot favs_full -route favs -seed
+          cp /tmp/orood_*.png out/shots/ 2>/dev/null || echo 'no ui shots'
           xcrun simctl listapps $DEV | grep -A3 eg.orood | head -5; ls ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -i orood || echo "no crashes"
         env: {SHOT_PRODUCT: "hyperone:6223000350027", SHOT_LOW: "talabat:942986"}
       - name: Save output to a branch
