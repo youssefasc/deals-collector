@@ -79,7 +79,7 @@ enum FavWatch {
     @MainActor private static func leave() { busy = false }
     /// فحص واحد بس في نفس الوقت، عشان الإشعار ميتبعتش مرتين
     @discardableResult static func check() async -> Int {
-        guard await enter() else { return 0 }
+        while !(await enter()) { try? await Task.sleep(for: .milliseconds(300)); if Task.isCancelled { return 0 } }      // فيه فحص شغال: بنستناه، مش بنلغي ده
         let n = await run(); await leave(); return n
     }
     private static func run() async -> Int {
