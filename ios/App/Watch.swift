@@ -11,19 +11,20 @@ struct Note: Codable, Identifiable, Hashable {
     var open: String            // المنتج اللي بيتفتح (في «أرخص» بيبقى منتج المتجر التاني)
     var title: String, image: String?, store: String, from: String
     var price: Double, old: Double
+    var low: String? = nil, lowPrice: Double? = nil     // أرخص متجر دلوقتي
     var at = Date.now, read = false
 
     static func shop(_ k: String) -> String { AppState.base.first { $0.0 == k }?.1 ?? "متجر تاني" }
     var head: String {
         switch kind {
-        case .drop: "📉 السعر نزل \(money(old - price)) جنيه"
+        case .drop: "📉 السعر نزل \(money(old - price)) جنيه في \(Self.shop(store))"
         case .back: "📦 رجع متوفر في \(Self.shop(store))"
         case .cheaper: "💡 أرخص في \(Self.shop(store)) بـ \(money(old - price)) جنيه"
         }
     }
     var sub: String {
         switch kind {
-        case .drop: "بقى \(money(price)) ج بدل \(money(old)) ج"
+        case .drop: "بقى \(money(price)) ج بدل \(money(old)) ج" + (low.map { $0 == store ? " · أرخص متجر" : " · الأرخص \(Self.shop($0)) \(money(lowPrice ?? 0)) ج" } ?? "")
         case .back: old - price > 0.005 ? "بـ \(money(price)) ج، وكان \(money(old)) ج" : "بـ \(money(price)) ج"
         case .cheaper: "\(money(price)) ج بدل \(money(old)) ج في \(Self.shop(from))"
         }
@@ -33,25 +34,43 @@ struct Note: Codable, Identifiable, Hashable {
 /// بيتابع «منتجاتي»: أي نزول في السعر، ورجوع منتج خلصان، ومتجر تاني بقى أرخص. الفحص لما التطبيق يتفتح + في الخلفية لما iOS يسمح.
 enum FavWatch {
     static let task = "eg.orood.app.refresh"
-    /// cheap: آخر سعر أرخص شفناه في متجر تاني (صفر = مفيش أرخص، nil = لسه متفحصش)
-    struct Mark: Codable { var price: Double; var stock: Bool; var cheap: Double? = nil }
+    /// stores: آخر سعر شفناه في كل متجر (nil = علامة من نسخة قديمة)، low: أرخص سعر كان متوفر
+    struct Mark: Codable { var price: Double; var stock: Bool; var stores: [String: Double]? = nil; var low: Double? = nil; var lowStore: String? = nil }
 
-    /// كل تغيير بيتبلغ مرة واحدة، وبيتحسب من آخر حاجة شفناها
-    static func diff(favs: [Product], marks: [String: Mark], now: [Product], groups: [String: [Product]] = [:], muted: Set<String> = [], past: [Note] = []) -> ([Note], [String: Mark]) {
+    /// أرخص سعر وقت الإضافة. لو سعر المتجر اللي ضفته منه نزل من ساعتها بنسيب السعر القديم عشان النزول يبان
+    static func base(_ f: Product, _ g: [Product]) -> Double {
+        let own = g.first { $0.id == f.id }?.price ?? f.price
+        return own < f.price - 0.005 ? f.price : min(f.price, g.filter(stocked).map(\.price).min() ?? f.price)
+    }
+    /// نفس المنتج المضاف من كذا متجر = سطر واحد (الأحدث)، بأقل سعر محفوظ، والجرس شغال لو كان شغال في أي واحد
+    static func merge(_ favs: [Product], fam: [String: [Product]], muted: Set<String>) -> (favs: [Product], muted: Set<String>) {
+        var out: [Product] = [], m = muted
+        for f in favs {
+            if let i = out.firstIndex(where: { k in k.id == f.id || (fam[k.id] ?? []).contains { $0.id == f.id } || (fam[f.id] ?? []).contains { $0.id == k.id } }) {
+                out[i].price = min(out[i].price, f.price)
+                if !muted.contains(f.id) { m.remove(out[i].id) }
+                if f.id != out[i].id { m.remove(f.id) }
+            } else { out.append(f) }
+        }
+        return (out, m)
+    }
+    /// إشعار واحد بالكتير لكل منتج في كل فحص، وكل تغيير بيتبلغ مرة واحدة
+    static func diff(favs: [Product], marks: [String: Mark], fam: [String: [Product]], muted: Set<String> = [], past: [Note] = []) -> ([Note], [String: Mark]) {
         var m = marks, out: [Note] = []
         let ids = Set(favs.map(\.id)); m = m.filter { ids.contains($0.key) }
-        for p in now where ids.contains(p.id) {
-            let f = favs.first { $0.id == p.id }, was = m[p.id], on = !muted.contains(p.id), here = stocked(p)
-            let old = was?.price ?? f?.price ?? p.price, had = was?.stock ?? f?.inStock ?? true
-            func note(_ k: Note.Kind, _ x: Product, _ o: Double) -> Note { Note(kind: k, src: p.id, open: x.id, title: p.title, image: p.image ?? x.image, store: x.store, from: p.store, price: x.price, old: o) }
-            if here, on { if !had { out.append(note(.back, p, old)) } else if old - p.price > 0.005 { out.append(note(.drop, p, old)) } }
-            var cheap = was?.cheap
-            if here, let g = groups[p.id] {
-                let b = g.filter { $0.store != p.store && stocked($0) && $0.price < p.price - 0.005 }.min { $0.price < $1.price }
-                if let b, on, let c = cheap, c == 0 || b.price < c - 0.005, !past.contains(where: { $0.kind == .cheaper && $0.open == b.id && abs($0.price - b.price) < 0.005 && Date.now.timeIntervalSince($0.at) < 3 * 86400 }) { out.append(note(.cheaper, b, p.price)) }
-                cheap = b?.price ?? 0
+        for f in favs {
+            guard let g = fam[f.id], !g.isEmpty else { continue }
+            let w = m[f.id], on = !muted.contains(f.id), av = g.filter(stocked).sorted { ($0.price, $0.store) < ($1.price, $1.store) }
+            var seen = w?.stores ?? [f.id: w?.price ?? f.price]
+            guard let b = av.first else { m[f.id] = Mark(price: w?.price ?? f.price, stock: false, stores: seen, low: w?.low, lowStore: w?.lowStore); continue }
+            func note(_ k: Note.Kind, _ x: Product, _ o: Double, _ from: String) -> Note { Note(kind: k, src: f.id, open: x.id, title: f.title, image: f.store == "breadfast" ? (g.first { $0.store != "breadfast" && $0.image != nil }?.image ?? f.image) : f.image ?? x.image, store: x.store, from: from, price: x.price, old: o, low: g.count > 1 ? b.store : nil, lowPrice: b.price) }
+            if on {
+                if !(w?.stock ?? f.inStock) { out.append(note(.back, b, seen[b.id] ?? b.price, b.store)) }
+                else if let d = av.first(where: { (seen[$0.id] ?? 0) - $0.price > 0.005 }) { out.append(note(.drop, d, seen[d.id]!, d.store)) }
+                else if let l = w?.low, let ls = w?.lowStore, ls != b.store, b.price < l - 0.005, !past.contains(where: { $0.kind == .cheaper && $0.open == b.id && abs($0.price - b.price) < 0.005 && Date.now.timeIntervalSince($0.at) < 3 * 86400 }) { out.append(note(.cheaper, b, l, ls)) }
             }
-            m[p.id] = Mark(price: here ? p.price : old, stock: here, cheap: cheap)
+            for x in av { seen[x.id] = x.price }
+            m[f.id] = Mark(price: seen[f.id] ?? f.price, stock: true, stores: seen, low: b.price, lowStore: b.store)
         }
         return (out, m)
     }
@@ -64,13 +83,11 @@ enum FavWatch {
         let n = await run(); await leave(); return n
     }
     private static func run() async -> Int {
-        let favs = Disk.load([Product].self, "favs") ?? []
-        guard !favs.isEmpty else { return 0 }
-        var now: [Product] = []
-        for i in stride(from: 0, to: favs.count, by: 40) { guard let r = try? await API.products(favs[i..<min(i + 40, favs.count)].map(\.id)) else { return -1 }; now += r }
-        let groups = await others(favs.map(\.id))
-        let past = Disk.load([Note].self, "notes") ?? []
-        let (new, marks) = diff(favs: favs, marks: Disk.load([String: Mark].self, "marks") ?? [:], now: now, groups: groups, muted: Disk.load(Set<String>.self, "muted") ?? [], past: past)
+        let all = Disk.load([Product].self, "favs") ?? []
+        guard !all.isEmpty else { return 0 }
+        guard let fam = await families(all.map(\.id), known: Disk.load([String: [Product]].self, "fam") ?? [:]) else { return -1 }
+        let one = merge(all, fam: fam, muted: Disk.load(Set<String>.self, "muted") ?? [])
+        let (new, marks) = diff(favs: one.favs, marks: Disk.load([String: Mark].self, "marks") ?? [:], fam: fam, muted: one.muted, past: Disk.load([Note].self, "notes") ?? [])
         Disk.save(marks, "marks"); Disk.save(Date.now, "marks_at")
         guard !new.isEmpty else { return 0 }
         Disk.save(Array((new + (Disk.load([Note].self, "notes") ?? [])).prefix(100)), "notes")
@@ -79,15 +96,19 @@ enum FavWatch {
         if new.count > each { await send(more: new.count - each) }
         return new.count
     }
-    /// نفس المنتج في باقي المتاجر — للمنتجات اللي ليها مقارنة بس، وبحد أقصى ٦ طلبات مع بعض
-    static func others(_ ids: [String]) async -> [String: [Product]] {
+    /// كل منتج بأسعاره دلوقتي في كل المتاجر. اللي طلبه فشل مبيرجعش هنا، فمبنحكمش عليه غلط. بحد أقصى ٦ طلبات مع بعض
+    static func families(_ ids: [String], known: [String: [Product]]) async -> [String: [Product]]? {
+        var own: [String: Product] = [:]
+        for i in stride(from: 0, to: ids.count, by: 40) { guard let r = try? await API.products(Array(ids[i..<min(i + 40, ids.count)])) else { return nil }; for p in r { own[p.id] = p } }
         let has = Disk.raw("cmp").flatMap { try? JSONSerialization.jsonObject(with: $0) as? [[String: Any]] }?.first?["v"] as? [String: Any]
-        let live = Set(Disk.load([String].self, "live") ?? AppState.base.map(\.0)), want = Array(ids.filter { has?[$0] != nil }.prefix(60))
+        let live = Set(Disk.load([String].self, "live") ?? AppState.base.map(\.0))
+        let ask = ids.filter { has == nil || has?[$0] != nil || (known[$0]?.count ?? 0) > 1 }, solo = Set(ids).subtracting(ask)
         var out: [String: [Product]] = [:]
-        for i in stride(from: 0, to: want.count, by: 6) {
+        for id in solo { if let p = own[id] { out[id] = [p] } }
+        for i in stride(from: 0, to: ask.count, by: 6) {
             await withTaskGroup(of: (String, [Product]?).self) { g in
-                for id in want[i..<min(i + 6, want.count)] { g.addTask { (id, try? await API.compare(id)) } }
-                for await (id, r) in g { if let r { out[id] = r.filter { live.contains($0.store) } } }
+                for id in ask[i..<min(i + 6, ask.count)] { g.addTask { (id, try? await API.compare(id)) } }
+                for await (id, r) in g { if let r { let a = r.filter { live.contains($0.store) && $0.id != id } + (own[id].map { [$0] } ?? r.filter { $0.id == id }); if !a.isEmpty { out[id] = a } } }
             }
         }
         return out

@@ -5,7 +5,6 @@ enum MyTab: String, CaseIterable { case items, drops, notes }
 /// تاب «منتجاتي»: المتابعة والإشعارات في حتة، وقايمة المشتريات في حتة
 struct MyView: View {
     @Environment(AppState.self) private var app
-    @State private var now: [String: Product] = [:]
     var body: some View {
         @Bindable var app = app
         ScrollView {
@@ -16,8 +15,8 @@ struct MyView: View {
                 if app.showList { ShopList() } else { tracked }
             }.padding(16)
         }.background(alignment: .top) { HeaderBG().frame(height: 200).ignoresSafeArea() }.background(Color.bg).toolbar(.hidden, for: .navigationBar).defaultScrollAnchor(Shot.bottom ? .bottom : .top)
-        .task(id: app.favs.map(\.id)) { await load() }
-        .refreshable { if app.showList { await app.loadOffers() } else { await load(); await FavWatch.check(); app.loadNotes() } }
+        .task { await app.loadFam() }
+        .refreshable { if app.showList { await app.loadOffers() } else { await app.loadFam(); await FavWatch.check(); app.loadNotes() } }
     }
     private func seg(_ t: String, _ icon: String, _ v: Bool) -> some View {
         let on = app.showList == v
@@ -28,7 +27,7 @@ struct MyView: View {
     }
 
     // MARK: المتابعة
-    private var dropped: [Product] { app.favs.filter { f in now[f.id].map { stocked($0) && f.price - $0.price > 0.005 } ?? false } }
+    private var dropped: [Product] { app.favs.filter { f in app.best(f).map { (app.bases[f.id] ?? f.price) - $0.price > 0.005 } ?? false } }
     @ViewBuilder private var tracked: some View {
         ChipRow(selected: app.mine.rawValue) {
             chip(.items, "منتجاتي", app.favs.count); chip(.drops, "نزل سعرها", dropped.count); chip(.notes, "الإشعارات", app.unread)
@@ -46,19 +45,18 @@ struct MyView: View {
     private func chip(_ t: MyTab, _ name: String, _ n: Int) -> some View {
         Chip(text: n > 0 ? "\(name) \(n)" : name, on: app.mine == t, act: { app.mine = t }) { EmptyView() }.id(t.rawValue)
     }
-    private func load() async { if let r = try? await API.products(app.favs.map(\.id)) { now = Dictionary(r.map { ($0.id, $0) }, uniquingKeysWith: { $1 }) }; for f in app.favs { await app.loadGroup(f.id) } }
 
     private func row(_ f: Product) -> some View {
-        let n = now[f.id], on = !app.muted.contains(f.id), cur = n ?? f
-        let other = app.others(cur).first { $0.price < cur.price - 0.005 }
-        return VStack(alignment: .leading, spacing: 8) {
+        let on = !app.muted.contains(f.id), g = app.fam[f.id] ?? [], b = app.best(f), cur = b ?? g.first { $0.id == f.id } ?? f
+        return VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 4) {
                 NavigationLink(value: Route.product(cur)) {
                     HStack(spacing: 12) {
-                        Pic(url: f.image).frame(width: 84, height: 84)
+                        Pic(url: app.picture(f, g)).frame(width: 84, height: 84)
                         VStack(alignment: .leading, spacing: 4) {
-                            StoreTag(id: f.store); Text(f.title).font(.cairo(13)).lineLimit(2).multilineTextAlignment(.leading)
-                            HStack(spacing: 8) { Text("\(money(cur.price)) ج").font(.cairo(17, .black)); if let n { change(n, f) } }
+                            Text(f.title).font(.cairo(13)).lineLimit(2).multilineTextAlignment(.leading)
+                            HStack(spacing: 8) { Text("\(money(cur.price)) ج").font(.cairo(18, .black)); if !g.isEmpty { change(b, app.bases[f.id] ?? f.price) } }
+                            HStack(spacing: 6) { StoreTag(id: cur.store); if b != nil, g.filter(stocked).count > 1 { Text("الأرخص").font(.cairo(11, .extra)).foregroundStyle(Color(hex: 0x0b7a43)) } }
                         }
                         Spacer(minLength: 0)
                     }.contentShape(.rect)
@@ -73,11 +71,16 @@ struct MyView: View {
                     Button { withAnimation(.snappy) { app.toggleFav(f) } } label: { Text("شيل").font(.cairo(12, .extra)).foregroundStyle(Color(hex: 0xb42318)).frame(width: 52, height: 34).contentShape(.rect) }.buttonStyle(Press()).accessibilityLabel("شيل من منتجاتي")
                 }
             }
-            if let o = other {
-                NavigationLink(value: Route.product(o)) {
-                    HStack(spacing: 6) { StoreLogo(store: app.store(o.store), size: 20); Text("أرخص في \(app.store(o.store).name) بـ \(money(o.price)) ج").font(.cairo(12.5, .extra)).lineLimit(1).minimumScaleFactor(0.8); Spacer(minLength: 0); Image(systemName: "chevron.forward").font(.system(size: 11, weight: .bold)) }
-                        .foregroundStyle(Color(hex: 0x0b7a43)).padding(.horizontal, 12).frame(height: 44).background(Color(hex: 0xe7f6ee), in: .rect(cornerRadius: 12))
-                }.buttonStyle(Press())
+            if g.count > 1 {
+                Flow(gap: 6) {
+                    ForEach(g.sorted { (stocked($0) ? 0 : 1, $0.price, $0.store) < (stocked($1) ? 0 : 1, $1.price, $1.store) }) { x in
+                        let ok = stocked(x), low = ok && x.price <= (b?.price ?? 0) + 0.005
+                        NavigationLink(value: Route.product(x)) {
+                            HStack(spacing: 5) { StoreLogo(store: app.store(x.store), size: 20); Text(ok ? "\(money(x.price)) ج" : "خلصان").font(.cairo(12.5, low ? .black : .bold)).fixedSize() }
+                                .foregroundStyle(low ? Color(hex: 0x0b7a43) : ok ? Color.ink : Color.mute).padding(.horizontal, 10).frame(height: 38).background(low ? Color(hex: 0xe7f6ee) : Color.bg, in: .rect(cornerRadius: 11)).contentShape(.rect)
+                        }.buttonStyle(Press()).accessibilityElement(children: .ignore).accessibilityAddTraits(.isButton).accessibilityLabel("\(app.store(x.store).name) \(ok ? "\(money(x.price)) جنيه" : "غير متوفر")")
+                    }
+                }
             }
         }.foregroundStyle(Color.ink).padding(12).background(.white, in: .rect(cornerRadius: 18)).overlay(RoundedRectangle(cornerRadius: 18).stroke(Color(hex: 0xeef1f5)))
         .contextMenu {
@@ -85,11 +88,12 @@ struct MyView: View {
             Button("شيل من منتجاتي", systemImage: "trash", role: .destructive) { app.toggleFav(f) }
         }
     }
-    @ViewBuilder private func change(_ n: Product, _ f: Product) -> some View {
-        let d = n.price - f.price
-        if !stocked(n) { Text("غير متوفر").font(.cairo(12, .extra)).foregroundStyle(Color.mute) }
-        else if abs(d) < 0.005 { Text("نفس السعر").font(.cairo(12)).foregroundStyle(Color.mute) }
-        else { Text(d < 0 ? "↓ نزل \(money(-d)) ج" : "↑ زاد \(money(d)) ج").font(.cairo(12, .extra)).foregroundStyle(d < 0 ? Color(hex: 0x0b7a43) : Color(hex: 0xb42318)) }
+    @ViewBuilder private func change(_ n: Product?, _ was: Double) -> some View {
+        if let n {
+            let d = n.price - was
+            if abs(d) < 0.005 { Text("نفس السعر").font(.cairo(12)).foregroundStyle(Color.mute) }
+            else { Text(d < 0 ? "↓ نزل \(money(-d)) ج" : "↑ زاد \(money(d)) ج").font(.cairo(12, .extra)).foregroundStyle(d < 0 ? Color(hex: 0x0b7a43) : Color(hex: 0xb42318)) }
+        } else { Text("غير متوفر").font(.cairo(12, .extra)).foregroundStyle(Color.mute) }
     }
 }
 

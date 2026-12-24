@@ -15,7 +15,7 @@ final class ImageStore: @unchecked Sendable {
     static let shared = ImageStore()
     private let mem: NSCache<NSString, UIImage> = { let c = NSCache<NSString, UIImage>(); c.totalCostLimit = 120 << 20; return c }()
     private let session: URLSession = {
-        let c = URLSessionConfiguration.default; c.urlCache = nil; c.timeoutIntervalForRequest = 15; c.timeoutIntervalForResource = 40; c.httpMaximumConnectionsPerHost = 8
+        let c = URLSessionConfiguration.default; c.urlCache = nil; c.timeoutIntervalForRequest = 30; c.timeoutIntervalForResource = 180; c.httpMaximumConnectionsPerHost = 8
         c.httpAdditionalHeaders = ["Accept": "image/webp,image/png,image/jpeg,image/*;q=0.8"]; return URLSession(configuration: c)
     }()
     private let dir: URL = { let u = URL.cachesDirectory.appending(path: "img"); try? FileManager.default.createDirectory(at: u, withIntermediateDirectories: true); return u }()
@@ -91,7 +91,6 @@ struct Pic: View {
         .task(id: url) {
             guard let url, url.hasPrefix("http") else { dead = true; return }
             if shown == url, img != nil { return }
-            if shown != url { img = nil }
             shown = url; dead = false
             if let c = ImageStore.shared.cached(url, px) { img = c; return }
             for wait in [0.0, 2, 6] {       // النت ممكن يقطع لحظة: بنعيد المحاولة لوحدنا

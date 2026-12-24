@@ -7,7 +7,7 @@ struct Card: View {
     var body: some View {
         let was = p.was, pct = p.pct
         VStack(alignment: .leading, spacing: 0) {
-            Pic(url: p.image).padding(8).aspectRatio(1, contentMode: .fit)
+            Pic(url: app.picture(p)).padding(8).aspectRatio(1, contentMode: .fit)
                 .overlay(alignment: .topLeading) { if pct > 0 { Text("-\(pct)%").font(.cairo(12, .black)).environment(\.layoutDirection, .leftToRight).padding(.horizontal, 9).padding(.vertical, 1).foregroundStyle(.white).background(Color.dark, in: .capsule).padding(6) } }
                 .overlay(alignment: .bottomTrailing) { if let z = sizeOf(p.title) { Text(z.label).font(.cairo(10.5, .extra)).padding(.horizontal, 8).padding(.vertical, 1).foregroundStyle(.white).background(Color.dark.opacity(0.82), in: .rect(cornerRadius: 8)).padding(4) } }
                 .overlay(alignment: .bottomLeading) { if p.fake { Text("⚠️ خصم مشكوك").font(.cairo(10.5, .extra)).padding(.horizontal, 6).foregroundStyle(Color(hex: 0x7c2d12)).background(Color(hex: 0xfde68a), in: .rect(cornerRadius: 8)).padding(4) } }

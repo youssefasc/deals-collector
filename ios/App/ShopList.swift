@@ -29,7 +29,7 @@ extension AppState {
     func addToList(_ p: Product) {
         // نفس المنتج من متجر تاني = نفس السطر، بنزود الكمية بس
         if let i = list.firstIndex(where: { $0.id == p.id || (offers[$0.id] ?? []).contains { $0.id == p.id } }) { list[i].qty += 1; list[i].done = false; say("الكمية بقت \(list[i].qty) في قايمة المشتريات 🛒") }
-        else { var q = p; q.best = []; list.append(ListItem(p: q)); say("اتضاف لقايمة المشتريات 🛒"); Task { await loadOffers(only: [p.id]) } }
+        else { var q = p; q.best = []; list.append(ListItem(p: q)); if let g = groups[p.id], !g.isEmpty { offers[p.id] = g }; say("اتضاف لقايمة المشتريات 🛒"); Task { await loadOffers(only: [p.id]) } }
         saveList()
     }
     func setQty(_ id: String, _ q: Int) { guard let i = list.firstIndex(where: { $0.id == id }) else { return }; if q < 1 { list.remove(at: i); offers[id] = nil } else { list[i].qty = q }; saveList() }
@@ -47,6 +47,9 @@ extension AppState {
                 }
             }
         }
+        var one: [ListItem] = []      // نفس المنتج من متجرين = سطر واحد
+        for i in list { if let k = one.firstIndex(where: { o in (offers[o.id] ?? []).contains { $0.id == i.id } }) { one[k].qty += i.qty } else { one.append(i) } }
+        if one.count != list.count { list = one; saveList() }
         let keep = Set(list.map(\.id)); offers = offers.filter { keep.contains($0.key) }
         Disk.save(offers, "offers")
     }
@@ -55,7 +58,9 @@ extension AppState {
         func f(_ q: String, _ n: Int) async -> [Product] { ((try? await API.feed("search?q=\(API.enc(q))&sort=rel&limit=\(n)&offset=0")) ?? []).map { var p = $0; p.best = []; return p } }
         if cmp.isEmpty { await refreshHome() }
         let x = await f("قهوة", 4)
-        favs = x.enumerated().map { var p = $1; if $0 == 1 { p.price += 15 }; return p }; if favs.count > 2 { muted = [favs[2].id] }
+        let mol = ((try? await API.products(["noon_minutes:Z4511A400F5CE1B36996EZ-1", "breadfast:42373819", "spinneys:461487", "breadfast:1018754", "breadfast:1018625"])) ?? [])
+        favs = mol + x.enumerated().map { var p = $1; if $0 == 1 { p.price += 15 }; return p }; if x.count > 2 { muted = [x[2].id] }
+        fam = [:]; bases = [:]; await loadFam()
         if x.count > 3 {
             func n(_ k: Note.Kind, _ p: Product, _ o: Double, _ h: Double, _ s: String = "carrefour") -> Note { Note(kind: k, src: p.id, open: p.id, title: p.title, image: p.image, store: k == .cheaper ? s : p.store, from: p.store, price: p.price, old: o, at: .now - h * 3600, read: h > 5) }
             notes = [n(.drop, x[1], x[1].price + 15, 0.4), n(.cheaper, x[0], x[0].price + 6.5, 2, x[0].store == "carrefour" ? "hyperone" : "carrefour"), n(.back, x[3], x[3].price, 27)]
@@ -139,7 +144,7 @@ struct ShopList: View {
             Button { withAnimation { app.toggleDone(i.id) } } label: { Image(systemName: i.done ? "checkmark.circle.fill" : "circle").font(.system(size: 24)).foregroundStyle(i.done ? Color(hex: 0x0b7a43) : Color(hex: 0xb6bcc8)).frame(width: 40, height: 44).contentShape(.rect) }.buttonStyle(Press()).accessibilityLabel(i.done ? "رجّعه للقايمة" : "اتشترى")
             NavigationLink(value: Route.product(i.p)) {
                 HStack(spacing: 10) {
-                    Pic(url: i.p.image, size: 24).frame(width: 50, height: 50)
+                    Pic(url: app.picture(i.p, app.offers[i.id]), size: 24).frame(width: 50, height: 50)
                     VStack(alignment: .leading, spacing: 1) { Text(i.p.title).font(.cairo(13)).strikethrough(i.done).lineLimit(2).multilineTextAlignment(.leading); Text(where_(i)).font(.cairo(11.5, .medium)).foregroundStyle(Color.mute).lineLimit(1) }
                     Spacer(minLength: 0)
                 }.contentShape(.rect)
@@ -181,13 +186,14 @@ struct AddSheet: View {
                     else if state == 2 && rows.isEmpty { EmptyBox(icon: "🤷‍♂️", text: "مفيش منتج بالاسم دا — جرّب كلمة أقصر") }
                     else if state == 1 && rows.isEmpty { ProgressView().padding(40) }
                     ForEach(rows) { p in
-                        let n = app.list.first { $0.id == p.id }?.qty ?? 0, k = app.cmp[p.id]?.0 ?? 1
+                        let g = (app.groups[p.id] ?? []).filter(app.available), b = g.min { $0.price < $1.price } ?? p, k = Set(g.map(\.store)).count
+                        let n = app.list.first { i in i.id == p.id || (app.groups[p.id] ?? []).contains { $0.id == i.id } }?.qty ?? 0
                         Button { app.addToList(p) } label: {
                             HStack(spacing: 10) {
-                                Pic(url: p.image, size: 26).frame(width: 56, height: 56)
+                                Pic(url: app.picture(p), size: 26).frame(width: 56, height: 56)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(p.title).font(.cairo(13)).lineLimit(2).multilineTextAlignment(.leading)
-                                    HStack(spacing: 6) { Text("\(money(p.price)) ج").font(.cairo(14, .black)); Text(app.store(p.store).name).font(.cairo(11.5, .extra)).foregroundStyle(Color.mute).fixedSize(); if k > 1 { Text(k == 2 ? "بنقارنه في متجرين" : "بنقارنه في \(k) متاجر").font(.cairo(11.5, .extra)).foregroundStyle(Color(hex: 0x0b7a43)).lineLimit(1).minimumScaleFactor(0.8) } }
+                                    HStack(spacing: 6) { Text("\(money(b.price)) ج").font(.cairo(14, .black)); Text(app.store(b.store).name).font(.cairo(11.5, .extra)).foregroundStyle(Color.mute).fixedSize(); if k > 1 { Text(k == 2 ? "الأرخص من متجرين" : "الأرخص من \(k) متاجر").font(.cairo(11.5, .extra)).foregroundStyle(Color(hex: 0x0b7a43)).lineLimit(1).minimumScaleFactor(0.8) } }
                                 }
                                 Spacer(minLength: 0)
                                 Group { if n > 0 { Text("\(n)").font(.cairo(15, .black)).foregroundStyle(.white) } else { Image(systemName: "plus").font(.system(size: 15, weight: .bold)).foregroundStyle(Color(hex: 0xc2410c)) } }.frame(width: 36, height: 36).background(n > 0 ? Color(hex: 0x0b7a43) : Color(hex: 0xfff0e8), in: .circle)
@@ -207,7 +213,11 @@ struct AddSheet: View {
             let r = try await API.feed("search?q=\(API.enc(s))&sort=rel&limit=40&offset=0").filter { live.contains($0.store) && $0.price >= 1 }
             if Task.isCancelled { return }
             var seen = Set<String>(); let u = r.filter { seen.insert($0.id).inserted }
-            rows = u.filter { app.cmp[$0.id] != nil } + u.filter { app.cmp[$0.id] == nil }; state = 2
+            let two = u.filter { app.cmp[$0.id] != nil }
+            for i in stride(from: 0, to: min(two.count, 24), by: 8) { await withTaskGroup(of: Void.self) { g in for p in two[i..<min(i + 8, two.count, 24)] { g.addTask { await app.loadGroup(p.id) } } } }
+            if Task.isCancelled { return }
+            var had = Set<String>()       // نفس المنتج من كذا متجر بيظهر مرة واحدة
+            rows = (two + u.filter { app.cmp[$0.id] == nil }).filter { p in if had.contains(p.id) { return false }; had.insert(p.id); (app.groups[p.id] ?? []).forEach { had.insert($0.id) }; return true }; state = 2
         } catch { if !Task.isCancelled { state = 3; rows = [] } }
     }
 }

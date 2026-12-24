@@ -54,7 +54,7 @@ struct ProductView: View {
 
     private var picture: String? { // صور هايبر وان أوضح — نفس قاعدة الموقع
         if p?.store != "hyperone", let h = group.first(where: { $0.store == "hyperone" })?.image { return h }
-        return p?.image
+        return p.flatMap { app.picture($0, group) }
     }
     @ViewBuilder private func content(_ p: Product) -> some View {
         let lp = p.listPrice ?? 0

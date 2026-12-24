@@ -37,7 +37,7 @@ final class DropTests: XCTestCase {
         let app = XCUIApplication(); app.launchArguments = ["-route", "favs", "-sec", "list"]; app.launch()
         app.buttons["ضيف طلبات للقايمة"].firstMatch.tap()
         let f = app.textFields.firstMatch; XCTAssertTrue(f.waitForExistence(timeout: 8)); f.tap(); f.typeText("لبن جهينة")
-        let r = app.buttons.matching(NSPredicate(format: "label CONTAINS 'بنقارنه في'")).firstMatch; let ok = r.waitForExistence(timeout: 30); shot("add")
+        let r = app.buttons.matching(NSPredicate(format: "label CONTAINS 'الأرخص من'")).firstMatch; let ok = r.waitForExistence(timeout: 30); shot("add")
         if !ok { print("FIELD", f.value ?? "nil"); app.descendants(matching: .any).allElementsBoundByIndex.prefix(60).forEach { if !$0.label.isEmpty { print("SEEN", $0.elementType.rawValue, $0.label.prefix(90)) } } }
         XCTAssertTrue(ok, "results"); sleep(2); r.tap(); sleep(1)
         app.buttons["تم"].tap()

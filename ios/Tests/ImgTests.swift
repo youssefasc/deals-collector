@@ -29,28 +29,35 @@ final class ImgTests: XCTestCase {
     }
     private func k(_ n: [Note]) -> [String] { n.map { $0.kind.rawValue + ":" + $0.open } }
     func testDrops() throws {
-        let favs = [try p("a", 100), try p("b", 50), try p("c", 30)]
-        var (d, m) = FavWatch.diff(favs: favs, marks: [:], now: [try p("a", 90), try p("b", 50), try p("c", 20, stock: false)])
-        XCTAssertEqual(k(d), ["drop:a"]); XCTAssertEqual(d[0].old, 100); XCTAssertEqual(d[0].head, "📉 السعر نزل 10 جنيه")
-        (d, m) = FavWatch.diff(favs: favs, marks: m, now: [try p("a", 90), try p("b", 55), try p("c", 20)]); XCTAssertEqual(k(d), ["back:c"])     // السعر الثابت مبيتبعتش تاني، واللي رجع بيتبعت مرة
-        XCTAssertTrue(d[0].sub.contains("وكان 30"))
-        (d, m) = FavWatch.diff(favs: favs, marks: m, now: [try p("a", 89.75), try p("b", 50), try p("c", 20)]); XCTAssertEqual(k(d), ["drop:a", "drop:b"]); XCTAssertEqual(d[0].head, "📉 السعر نزل 0.25 جنيه")   // أي نزول، ولو ربع جنيه
-        (d, m) = FavWatch.diff(favs: [favs[0]], marks: m, now: [try p("a", 0)]); XCTAssertTrue(d.isEmpty); XCTAssertEqual(m.count, 1)
-        (d, m) = FavWatch.diff(favs: favs, marks: [:], now: [try p("a", 90), try p("b", 40)], muted: ["a"]); XCTAssertEqual(k(d), ["drop:b"]); XCTAssertEqual(m["a"]?.price, 90)
-        let old = try JSONDecoder().decode([String: FavWatch.Mark].self, from: Data(#"{"a":{"price":90,"stock":true}}"#.utf8)); XCTAssertNil(old["a"]?.cheap)       // علامات النسخة القديمة بتتقرا
+        let f = [try p("a", 100), try p("b", 50)]
+        var (d, m) = FavWatch.diff(favs: f, marks: [:], fam: ["a": [try p("a", 90)], "b": [try p("b", 50, stock: false)]])
+        XCTAssertEqual(k(d), ["drop:a"]); XCTAssertEqual(d[0].old, 100); XCTAssertEqual(d[0].head, "📉 السعر نزل 10 جنيه في طلبات مارت"); XCTAssertEqual(d[0].sub, "بقى 90 ج بدل 100 ج")
+        (d, m) = FavWatch.diff(favs: f, marks: m, fam: ["a": [try p("a", 90)], "b": [try p("b", 45)]]); XCTAssertEqual(k(d), ["back:b"]); XCTAssertTrue(d[0].sub.contains("وكان 50"))   // الثابت مبيتبعتش تاني، واللي رجع بيتبعت مرة
+        (d, m) = FavWatch.diff(favs: f, marks: m, fam: ["a": [try p("a", 89.75)]]); XCTAssertEqual(k(d), ["drop:a"]); XCTAssertTrue(d[0].head.contains("0.25")); XCTAssertEqual(m["b"]?.stock, true)     // أي نزول، ولو ربع جنيه. واللي طلبه فشل حالته زي ما هي
+        (d, m) = FavWatch.diff(favs: f, marks: m, fam: ["a": [try p("a", 80)], "b": [try p("b", 40)]], muted: ["a"]); XCTAssertEqual(k(d), ["drop:b"])
+        let old = try JSONDecoder().decode([String: FavWatch.Mark].self, from: Data(#"{"a":{"price":90,"stock":true}}"#.utf8))
+        (d, m) = FavWatch.diff(favs: [f[0]], marks: old, fam: ["a": [try p("a", 90), try p("z", 70, store: "carrefour")]]); XCTAssertTrue(d.isEmpty)       // التحديث من النسخة القديمة مبيبعتش إشعارات غلط
     }
-    func testCheaperElsewhere() throws {
-        let f = [try p("a", 100)], me = try p("a", 100)
-        func g(_ pr: Double, stock: Bool = true, seen: Double = 1) throws -> [String: [Product]] { ["a": [me, try p("z", pr, stock: stock, store: "carrefour", seen: seen)]] }
-        var (d, m) = FavWatch.diff(favs: f, marks: [:], now: [me], groups: try g(95)); XCTAssertTrue(d.isEmpty)          // أول مرة: ظاهر في الصفحة، من غير إشعار
-        (d, m) = FavWatch.diff(favs: f, marks: m, now: [me], groups: try g(95)); XCTAssertTrue(d.isEmpty)
-        (d, m) = FavWatch.diff(favs: f, marks: m, now: [me], groups: try g(92)); XCTAssertEqual(k(d), ["cheaper:z"]); XCTAssertEqual(d[0].head, "💡 أرخص في كارفور بـ 8 جنيه"); XCTAssertEqual(d[0].sub, "92 ج بدل 100 ج في طلبات مارت")
+    func testOneProductManyStores() throws {
+        let f = [try p("n", 520, store: "noon_minutes")]
+        func g(_ n: Double, _ b: Double, _ s: Double?, sStock: Bool = true) throws -> [String: [Product]] { ["n": [try p("n", n, store: "noon_minutes"), try p("b", b, store: "breadfast")] + (try s.map { [try p("s", $0, stock: sStock, store: "spinneys")] } ?? [])] }
+        var (d, m) = FavWatch.diff(favs: f, marks: [:], fam: try g(520, 520, 470)); XCTAssertTrue(d.isEmpty)
+        (d, m) = FavWatch.diff(favs: f, marks: m, fam: try g(520, 500, 470)); XCTAssertEqual(k(d), ["drop:b"]); XCTAssertEqual(d[0].sub, "بقى 500 ج بدل 520 ج · الأرخص سبينيس 470 ج")   // نزول في أي متجر
+        (d, m) = FavWatch.diff(favs: f, marks: m, fam: try g(510, 490, 460)); XCTAssertEqual(k(d), ["drop:s"]); XCTAssertTrue(d[0].sub.hasSuffix("أرخص متجر"))                    // إشعار واحد للمنتج
+        (d, m) = FavWatch.diff(favs: f, marks: m, fam: try g(510, 490, 460, sStock: false)); XCTAssertTrue(d.isEmpty); XCTAssertEqual(m["n"]?.low, 490)
+        (d, m) = FavWatch.diff(favs: f, marks: m, fam: try g(510, 490, 460)); XCTAssertEqual(k(d), ["cheaper:s"]); XCTAssertEqual(d[0].head, "💡 أرخص في سبينيس بـ 30 جنيه"); XCTAssertEqual(d[0].sub, "460 ج بدل 490 ج في بريد فاست")
         let past = d
-        (d, m) = FavWatch.diff(favs: f, marks: m, now: [me], groups: try g(92, stock: false)); XCTAssertTrue(d.isEmpty); XCTAssertEqual(m["a"]?.cheap, 0)
-        var (e, _) = FavWatch.diff(favs: f, marks: m, now: [me], groups: try g(92), past: past); XCTAssertTrue(e.isEmpty)   // نفس الإشعار مبيتكررش
-        (e, _) = FavWatch.diff(favs: f, marks: m, now: [me], groups: try g(80, seen: 9)); XCTAssertTrue(e.isEmpty)           // سعر قديم
-        (e, _) = FavWatch.diff(favs: f, marks: m, now: [me], groups: try g(90), muted: ["a"]); XCTAssertTrue(e.isEmpty)
-        (e, _) = FavWatch.diff(favs: f, marks: m, now: [me]); XCTAssertTrue(e.isEmpty)
+        (d, m) = FavWatch.diff(favs: f, marks: m, fam: try g(510, 490, 460, sStock: false)); (d, m) = FavWatch.diff(favs: f, marks: m, fam: try g(510, 490, 460), past: past); XCTAssertTrue(d.isEmpty)
+        // التلاتة المتكررين بيبقوا سطر واحد
+        let three = [try p("n", 520, store: "noon_minutes"), try p("b", 520, store: "breadfast"), try p("s", 470, store: "spinneys"), try p("q", 9)], fam = ["n": try g(520, 520, 470)["n"]!, "q": [try p("q", 9)]]
+        let r = FavWatch.merge(three, fam: fam, muted: ["n", "q"]); XCTAssertEqual(r.favs.map(\.id), ["n", "q"]); XCTAssertEqual(r.favs[0].price, 470); XCTAssertEqual(r.muted, ["q"])
+        XCTAssertEqual(FavWatch.base(three[0], fam["n"]!), 470); XCTAssertEqual(FavWatch.base(three[0], try g(500, 520, 470)["n"]!), 520)
+    }
+    @MainActor func testMolfixLive() async throws {      // المثال اللي صاحب التطبيق بعته، من السيرفر الحقيقي
+        let r = try await API.products(["noon_minutes:Z4511A400F5CE1B36996EZ-1", "breadfast:42373819", "spinneys:461487", "breadfast:1018754", "breadfast:1018625"]); XCTAssertEqual(r.count, 5)
+        let fam = await FavWatch.families(r.map(\.id), known: [:]); let f = try XCTUnwrap(fam)
+        let m = FavWatch.merge(r, fam: f, muted: []); print("MERGED", r.count, "->", m.favs.count); XCTAssertEqual(m.favs.count, 3)
+        let app = AppState(); for x in m.favs { let u = app.picture(x, f[x.id]), t = Date(), i = await ImageStore.shared.load(u ?? "", 400); print("LIVE PIC", x.id, u ?? "-", i != nil, String(format: "%.1fs", Date().timeIntervalSince(t))); XCTAssertNotNil(i) }
     }
     func testShopSums() throws {
         let l = [ListItem(p: try p("a", 10), qty: 2), ListItem(p: try p("b", 30)), ListItem(p: try p("c", 5), qty: 1, done: true), ListItem(p: try p("d", 7, stock: false))]

@@ -25,6 +25,8 @@ enum Route: Hashable { case superMarket, product(Product), productID(String) }
     @ObservationIgnored private var asked: Set<String> = []
     var favs: [Product] = []
     var muted: Set<String> = []       // منتجات في منتجاتي صاحبها قافل إشعارها
+    var fam: [String: [Product]] = [:]      // كل منتج في منتجاتي بأسعاره في كل المتاجر
+    var bases: [String: Double] = [:]       // أرخص سعر وقت الإضافة
     var notes: [Note] = []            // سجل الإشعارات
     var list: [ListItem] = []         // قايمة مشتريات السوبر ماركت
     var offers: [String: [Product]] = [:]   // منتجات القايمة بأسعارها في كل متجر
@@ -40,6 +42,8 @@ enum Route: Hashable { case superMarket, product(Product), productID(String) }
     init() {
         favs = Disk.load([Product].self, "favs") ?? []
         muted = Disk.load(Set<String>.self, "muted") ?? []
+        fam = Disk.load([String: [Product]].self, "fam") ?? [:]
+        bases = Disk.load([String: Double].self, "bases") ?? [:]
         notes = Disk.load([Note].self, "notes") ?? []
         list = Disk.load([ListItem].self, "list") ?? []
         offers = Disk.load([String: [Product]].self, "offers") ?? [:]
@@ -130,14 +134,38 @@ enum Route: Hashable { case superMarket, product(Product), productID(String) }
     }
 
     // MARK: منتجاتي (محفوظة على الموبايل وبتفضل بعد أي تحديث — نفس ملف المفضلة القديمة)
-    func isFav(_ id: String) -> Bool { favs.contains { $0.id == id } }
+    /// المنتج الواحد سطر واحد: لو مضاف من متجر، نفس المنتج في باقي المتاجر بيعتبر مضاف برضو
+    func fav(_ id: String) -> Product? { favs.first { $0.id == id } ?? favs.first { f in fam[f.id]?.contains { $0.id == id } ?? false } }
+    func isFav(_ id: String) -> Bool { fav(id) != nil }
     func toggleFav(_ p: Product) {
-        if isFav(p.id) { favs.removeAll { $0.id == p.id }; muted.remove(p.id); Disk.save(muted, "muted"); say("اتشال من منتجاتي") }
-        else {
-            var q = p; q.best = []; favs.insert(q, at: 0); say("اتضاف لمنتجاتي ✓ هنبلغك لو سعره نزل")
+        if let f = fav(p.id) {
+            favs.removeAll { $0.id == f.id }; muted.remove(f.id); fam[f.id] = nil; bases[f.id] = nil; saveFavs(); say("اتشال من منتجاتي")
+        } else {
+            var q = p; q.best = []; favs.insert(q, at: 0); if let g = groups[p.id], !g.isEmpty { fam[p.id] = g }; saveFavs(); say("اتضاف لمنتجاتي ✓ هنبلغك لو سعره نزل")
+            Task { await loadFam([p.id]) }
             Task { if await FavWatch.status() == .notDetermined { _ = await FavWatch.ask() } }
         }
-        Disk.save(favs, "favs")
+    }
+    func saveFavs() { Disk.save(favs, "favs"); Disk.save(muted, "muted"); Disk.save(fam, "fam"); Disk.save(bases, "bases") }
+    /// بيجيب الأسعار دلوقتي في كل المتاجر، وبيلم المتكرر في سطر واحد
+    func loadFam(_ only: [String]? = nil) async {
+        let ids = only ?? favs.map(\.id); guard !ids.isEmpty, let new = await FavWatch.families(ids, known: fam) else { return }
+        for (k, v) in new where favs.contains(where: { $0.id == k }) { fam[k] = v }
+        let had = favs.count, r = FavWatch.merge(favs, fam: fam, muted: muted)
+        favs = r.favs; muted = r.muted
+        let keep = Set(favs.map(\.id)); fam = fam.filter { keep.contains($0.key) }; bases = bases.filter { keep.contains($0.key) }
+        for f in favs where bases[f.id] == nil { if let g = fam[f.id] { bases[f.id] = FavWatch.base(f, g) } }
+        saveFavs()
+        if only != nil, favs.count < had { say("المنتج ده موجود في منتجاتي بكل متاجره ✓") }
+    }
+    /// أرخص متجر متوفر فيه المنتج
+    func best(_ f: Product) -> Product? { (fam[f.id] ?? []).filter(stocked).min { ($0.price, $0.store) < ($1.price, $1.store) } }
+    /// صور بريدفاست الأصلية بتوصل لـ١٣ ميجا ومفيش منها نسخة صغيرة: لو نفس المنتج في متجر تاني بناخد صورته
+    func picture(_ p: Product, _ g: [Product]? = nil) -> String? {
+        guard p.store == "breadfast" || p.image == nil else { return p.image }
+        let r = g ?? groups[p.id] ?? fam[p.id] ?? offers[p.id] ?? []
+        for s in ["hyperone", "spinneys", "carrefour", "talabat", "noon_minutes"] { if let u = r.first(where: { $0.store == s && ($0.image ?? "").hasPrefix("http") })?.image { return u } }
+        return p.image
     }
     var unread: Int { notes.count { !$0.read } }
     func loadNotes() { notes = Disk.load([Note].self, "notes") ?? [] }
