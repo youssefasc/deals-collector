@@ -8,6 +8,7 @@
 - الحفظ في جداول منفصلة (api_*) عن طريق السيرفر. ملوش علاقة بالموقع ولا بالبوت.
 """
 import asyncio, os, random, re, time
+from urllib.parse import quote
 import httpx
 from playwright.async_api import async_playwright
 
@@ -113,12 +114,17 @@ DEAL = "p_n_deal_type%3A26901036031"
 # (المفتاح، القسم عندنا، أسماء القسم المحتملة) — رقم = قسم بالرقم، والاسم الغلط أمازون بترجعله "كل العروض" فبنكشفه ونتخطاه
 SOURCES = [("phones", "phones", ["21832868031"]), ("grocery", "grocery", ["grocery"]), ("beauty", "beauty", ["beauty"]), ("home", "home", ["home"]),
            ("fashion", "fashion", ["fashion", "apparel", "clothing"]), ("hpc", "health", ["hpc"]), ("toys", "kids", ["toys"]), ("computers", "computers", ["21832872031"]),
-           ("baby", "kids", ["baby", "baby-products"]), ("sporting", "sports", ["sporting", "sporting-goods"]), ("audio", "audio", ["21832869031"]),
-           ("tools", "home", ["tools", "hi", "home-improvement"]), ("games", "gaming", ["videogames", "video-games"]), ("kitchen", "home", ["kitchen", "appliances"]),
+           ("baby", "kids", ["baby", "baby-products"]), ("sporting", "sports", ["sporting", "sporting-goods", "k:ادوات رياضية"]), ("audio", "audio", ["21832869031"]),
+           ("tools", "home", ["tools", "hi", "home-improvement"]), ("games", "gaming", ["videogames", "video-games"]), ("kitchen", "home", ["kitchen", "k:اجهزة مطبخ كهربائية"]),
            ("watch", "smartwatches", ["21832878031"]), ("office", "books_office", ["office-products", "stationery"]), ("auto", "auto", ["automotive"]),
            ("pets", "other", ["pets", "pet-supplies"]), ("tvs", "tvs_node", ["21832881031"]), ("garden", "home", ["garden", "lawn-garden"]),
-           ("electronics", "electronics", ["electronics"]), ("shoes", "fashion", ["shoes"]), ("luggage", "fashion", ["luggage"]), ("crafts", "other", ["arts-crafts"]),
-           ("industrial", "other", ["industrial"]), ("mi", "other", ["mi"]), ("grocery2", "grocery", ["18020637031"])]
+           ("electronics", "electronics", ["electronics"]), ("shoes", "fashion", ["shoes", "k:كوتشي"]), ("luggage", "fashion", ["luggage", "k:شنطة سفر"]), ("crafts", "other", ["arts-crafts"]),
+           ("industrial", "other", ["industrial"]), ("mi", "other", ["mi"]), ("grocery2", "grocery", ["18020637031"]),
+           # أجهزة حقيقية بالاسم جوه عروض أمازون (٢٠ صفحة لكل كلمة، في دور العروض بس)
+           ("w_airfryer", "appliances", ["k:قلاية هوائية"]), ("w_blender", "appliances", ["k:خلاط"]), ("w_vacuum", "appliances", ["k:مكنسة كهربائية"]),
+           ("w_washer", "appliances", ["k:غسالة ملابس"]), ("w_fridge", "appliances", ["k:ثلاجة"]), ("w_heater", "appliances", ["k:دفاية"]),
+           ("w_coffee", "appliances", ["k:ماكينة قهوة"]), ("w_iron", "appliances", ["k:مكواة"]), ("w_micro", "appliances", ["k:ميكروويف"]),
+           ("w_phone", "phones", ["k:موبايل اندرويد"]), ("w_tv", "tvs_node", ["k:تلفزيون سمارت"]), ("w_laptop", "computers", ["k:لابتوب"]), ("w_tablet", "computers", ["k:تابلت"])]
 TURN = 3            # صفحات لكل قسم في الدور
 ALL = f"/s?rh={DEAL}&language=ar_AE&page=1"
 
@@ -126,8 +132,12 @@ ALL = f"/s?rh={DEAL}&language=ar_AE&page=1"
 def url_of(name, deal, b, page):
     """b=0 الأشهر من غير سعر، و1..8 شرايح السعر."""
     rh = ([f"n%3A{name}"] if name.isdigit() else []) + ([DEAL] if deal else [])
+    head = f"k={quote(name[2:])}&" if name.startswith("k:") else "" if name.isdigit() else f"i={name}&"
     if b: rh.append(f"p_36%3A{BANDS[b - 1][0] * 100}-{BANDS[b - 1][1] * 100}")
-    return "/s?" + ("" if name.isdigit() else f"i={name}&") + "rh=" + "%2C".join(rh) + ("&fs=true" if name.isdigit() else "") + f"&language=ar_AE&page={page}"
+    return "/s?" + head + "rh=" + "%2C".join(rh) + ("&fs=true" if name.isdigit() else "") + f"&language=ar_AE&page={page}"
+
+
+def word(i): return SOURCES[i][2][-1].startswith("k:") and (SOURCES[i][0].startswith("w_"))
 
 
 class Lane:
@@ -141,7 +151,7 @@ class Lane:
     def step(self, more):
         p = self.here()
         if more and p[1] < MAX_PAGES: p[1] += 1
-        elif p[0] < len(BANDS): p[0], p[1] = p[0] + 1, 1
+        elif p[0] < len(BANDS) and not word(self.i): p[0], p[1] = p[0] + 1, 1
         else: p[0], p[1], p[2] = (0 if self.deal else 1), 1, p[2] + 1
         self.t += 1
         if self.t >= TURN: self.skip()
@@ -187,6 +197,7 @@ async def main():
             while time.time() < end:
                 if all(names.get(k[0], 1) is None for k in SOURCES): log("مفيش ولا قسم شغال"); break
                 lane = rest if turn % 4 == 3 else deals
+                if lane is rest and word(lane.i): lane.skip(); continue
                 key, cat, cands = SOURCES[lane.i]
                 if key in names and names[key] is None: lane.skip(); continue
                 if key not in names:                    # أول مرة في الوردية: نتأكد إن اسم القسم صح

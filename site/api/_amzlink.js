@@ -28,6 +28,14 @@ const JUNK = [
 const REMOTE = /^.{0,40}(?:ريموت|جهاز تحكم (?:عن بعد )?بديل|remote control)/i;
 export const isJunk = t => { t = String(t || '').replace(/[\u064B-\u0652]/g, '').replace(/ (?:مع|with) (?:جراب|حافظ[ةه]|غطاء|كفر|ريموت|كابل|كيبل|حزام|سوار|case|remote|cable)/gi, ' '); return JUNK.some(r => r.test(t)) || (REMOTE.test(t) && !/لعب|طائر[ةه]|درون|سيار/.test(t.slice(0, 60))); };
 
+// الأجهزة الحقيقية (موبايلات، شاشات، لابتوب، تابلت، أجهزة منزلية، ساعات ذكية): النوع من بداية الاسم + سعر أدنى عشان الإكسسوارات متدخلش
+const NOT_BIG = /^.{0,30}(?:حامل|شاحن|ترابيز|طاول|ميكروفون|بخاخ|منظف|منظم|غيار|فلتر|حقيب|شنط|كيبورد|ماوس|سماع|ملحق|قاعد[ةه]|ستاند|مبرد لاب|ورق|سلة|طقم صواني|دكتور|بديل|محطة|موزع|هارد|كرسي|أقراص|اقراص|مسحوق|وساد[ةه]|لغسال|ضغط لاسلكي|سيار[ةه]|مكتب|بطارية|راوتر|مجموعة وصلات|كاميرا)/;
+const BIG = [['watch', 1500, /^.{0,30}(?:ساع[ةه] (?:ذكي|هواوي|سامسونج|جالا?كسي|ابل|أبل|آبل|اكتيف|شاومي|امازفيت|واتش|جي تي)|ابل ووتش|سمارت ووتش)/i],
+  ['phone', 2500, /^.{0,40}(?:موبايل|هاتف|جوال|تليفون|smartphone|انفي?نيكس|تكنو سبارك)/i], ['tv', 3000, /^.{0,40}(?:تلفزيون|تليفزيون|شاشة|television|\btv\b)/i],
+  ['laptop', 6000, /^.{0,40}(?:لاب ?توب|laptop|notebook|ماك ?بوك|macbook|كمبيوتر محمول|اومني ?بوك)/i], ['tablet', 2500, /^.{0,40}(?:تابلت|ا?آ?يباد|ipad|tablet|لوحي)/i],
+  ['appliance', 600, /^.{0,40}(?:غسال[ةه]|ثلاج[ةه]|فريزر|بوتاجاز|مسطح|ميكروويف|مايكروويف|تكييف|سخان|شفاط (?:مطبخ|بوتاجاز)|مكنس[ةه]|قلاي[ةه] (?:هوائي|كهربائي|بدون)|مقلاة هوائي|خلاط|محضر[ةه]? طعام|كب[ةه] كهربا|عجان|مكوا[ةه]|غلاي[ةه]|ماكين[ةه] (?:قهو|صنع|اسبريسو|حلاق)|صانع[ةه] قهو|دفاي[ةه]|مروح[ةه]|فرن|توستر|شواي[ةه]|عصار[ةه]|مجفف شعر|air fryer)/i]];
+export const bigKind = x => { const t = String(x.title || ''); if (NOT_BIG.test(t) || isJunk(t)) return null; const b = BIG.find(([, min, r]) => x.price >= min && r.test(t)); return b ? b[0] : null; };
+
 // ترتيب الجودة: الخصم مهم بس مش لوحده — التقييم وعدد المقيمين بيطلعوا الحاجة الكويسة فوق
 export function quality(x) {
   const d = Math.min(60, x.discount_pct || 0), n = x.reviews || 0, r = x.rating || 0;
@@ -49,15 +57,26 @@ export async function rerank() {
     const good = !r.fake_discount && r.discount_pct >= 15 && r.price >= 50 && r.rating >= 3.7 && r.reviews >= 10;
     (byCat[r.category || 'other'] ||= []).push({ ...r, q: quality(r), good });
   }
+  // الأجهزة: ٤ في كل درجة (تقريباً واحد من كل ٥ بوستات)، ونوع ورا نوع
+  const kinds = {}, picked = new Set();
+  for (const x of Object.values(byCat).flat()) {
+    const k = !x.fake_discount && x.discount_pct >= 15 && !(x.rating && x.rating < 3.5) && bigKind(x);
+    if (k) (kinds[k] ||= []).push(x);
+  }
+  for (const k in kinds) kinds[k].sort((a, b) => b.q - a.q);
+  const big = [];
+  for (let i = 0; Object.values(kinds).some(v => v[i]); i++) for (const v of Object.values(kinds)) if (v[i]) big.push(v[i]);
+  big.slice(0, 4 * TOP).forEach((x, i) => { picked.add(x.id); const to = 100 - Math.floor(i / 4); if (x.score !== to) st.push([`UPDATE products SET score=? WHERE id=?`, [to, x.id]]); });
   for (const [cat, xs] of Object.entries(byCat)) {
     let n = 0;
     for (const x of xs.sort((a, b) => b.q - a.q)) {
+      if (picked.has(x.id)) continue;
       const k = x.good ? n++ : TOP, to = k < TOP ? (SLOW.has(cat) ? Math.max(REST + 1, 99 - 3 * k) : 100 - k) : Math.min(REST, x.q);
       if (x.score !== to && (k < TOP || x.score > REST)) st.push([`UPDATE products SET score=? WHERE id=?`, [to, x.id]]);
     }
   }
   if (st.length) await write(st);
-  return { deals: rows.length - junk, junk, writes: st.length };
+  return { deals: rows.length - junk, junk, big: Object.fromEntries(Object.entries(kinds).map(([k, v]) => [k, v.length])), writes: st.length };
 }
 
 export async function link(items, cat, st) {
@@ -73,7 +92,7 @@ export async function link(items, cat, st) {
     if (rows.length) { await ingest(rows.filter(r => !isJunk(r.title)).map(r => row(r, r.category)), fts, { touch: TOUCH }); L.filled += rows.length; }
     L.after = rows.length < BATCH ? null : rows[rows.length - 1].asin;
   }
-  if (L.v !== 4 || Date.now() - (L.ranked || 0) > 2 * 3600e3) { L.last_rank = await rerank(); L.ranked = Date.now(); L.v = 4; }
+  if (L.v !== 5 || Date.now() - (L.ranked || 0) > 2 * 3600e3) { L.last_rank = await rerank(); L.ranked = Date.now(); L.v = 5; }
   if (Date.now() - L.clean > 3600e3) { await run([[`UPDATE products SET deal=0 WHERE deal=1 AND last_seen < ?`, [ago(FRESH_H)]]]); L.clean = Date.now(); }
 }
 export async function linkStatus() {
