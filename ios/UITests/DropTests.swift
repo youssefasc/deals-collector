@@ -8,7 +8,7 @@ final class DropTests: XCTestCase {
         let allow = sb.buttons.matching(NSPredicate(format: "label IN {'Allow', 'السماح', 'سماح'}")).firstMatch
         if allow.waitForExistence(timeout: 12) { allow.tap() }      // لو اختبار قبله وافق خلاص مش هيظهر
         let n = sb.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'السعر نزل'")).firstMatch
-        XCTAssertTrue(n.waitForExistence(timeout: 40), "notification"); shot("notif"); n.tap()
+        XCTAssertTrue(n.waitForExistence(timeout: 40), "notification"); n.tap()
         let buy = app.buttons.matching(NSPredicate(format: "label CONTAINS 'اشتري من'")).firstMatch
         XCTAssertTrue(buy.waitForExistence(timeout: 20), "product opened"); sleep(3); shot("opened")
         app.navigationBars.buttons.firstMatch.tap(); sleep(3); shot("favs")
