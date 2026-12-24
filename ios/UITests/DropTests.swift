@@ -7,7 +7,7 @@ final class DropTests: XCTestCase {
         let app = XCUIApplication(), sb = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         app.launchArguments = ["-route", "favs", "-testdrop"]; app.launch()
         let allow = sb.buttons.matching(NSPredicate(format: "label IN {'Allow', 'السماح', 'سماح'}")).firstMatch
-        if allow.waitForExistence(timeout: 12) { allow.tap() }      // لو اختبار قبله وافق خلاص مش هيظهر
+        if allow.waitForExistence(timeout: 30) { allow.tap() }      // لو اختبار قبله وافق خلاص مش هيظهر
         let n = sb.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'السعر نزل'")).firstMatch
         XCTAssertTrue(n.waitForExistence(timeout: 60), "notification"); n.tap()
         let buy = app.buttons.matching(NSPredicate(format: "label CONTAINS 'اشتري من'")).firstMatch
@@ -27,7 +27,7 @@ final class DropTests: XCTestCase {
         for _ in 0..<4 where !add.isHittable { app.swipeUp() }
         add.tap()
         let sb = XCUIApplication(bundleIdentifier: "com.apple.springboard"), allow = sb.buttons.matching(NSPredicate(format: "label IN {'Allow', 'السماح', 'سماح'}")).firstMatch
-        if allow.waitForExistence(timeout: 4) { allow.tap() }
+        if allow.waitForExistence(timeout: 25) { allow.tap() }
         XCTAssertTrue(app.buttons["شيل من منتجاتي"].firstMatch.waitForExistence(timeout: 5), "card shows added"); XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label CONTAINS 'اشتري من'")).firstMatch.exists, "card did not open"); shot("card")
         app.tabBars.buttons["منتجاتي"].firstMatch.tap()
         XCTAssertTrue(app.buttons["وقّف إشعارات المنتج"].firstMatch.waitForExistence(timeout: 8), "in my products")
