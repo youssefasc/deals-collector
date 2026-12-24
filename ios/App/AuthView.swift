@@ -9,18 +9,47 @@ struct AuthHead: View {
         }.padding(.horizontal, 22).padding(.top, 18).padding(.bottom, 22).background { HeaderBG().padding(.top, -160) }.accessibilityElement(children: .combine)
     }
 }
+/// خانة أرقام من الشمال لليمين. UITextField مباشرة، لأن TextField جوه شاشة عربي كان بيخفي الرقم وقت الكتابة على iOS 27
+struct LTRField: UIViewRepresentable {
+    @Binding var text: String; @Binding var editing: Bool
+    let label: String, hint: String; var keyboard = UIKeyboardType.numberPad, content: UITextContentType? = nil, size: CGFloat = 17, clean: (String) -> String = { $0 }
+    func makeCoordinator() -> C { C(self) }
+    func makeUIView(context c: Context) -> UITextField {
+        let f = UITextField(); f.delegate = c.coordinator; f.addTarget(c.coordinator, action: #selector(C.changed), for: .editingChanged)
+        f.font = UIFont(name: "OroodCairo-Bold", size: size) ?? .boldSystemFont(ofSize: size); f.textColor = UIColor(Color.ink); f.tintColor = UIColor(Color(hex: 0xe8501a))
+        f.semanticContentAttribute = .forceLeftToRight; f.textAlignment = .left; f.keyboardType = keyboard; f.textContentType = content; f.autocorrectionType = .no; f.spellCheckingType = .no
+        f.attributedPlaceholder = NSAttributedString(string: hint, attributes: [.foregroundColor: UIColor(Color.mute)]); f.accessibilityLabel = label
+        f.setContentHuggingPriority(.defaultLow, for: .horizontal); f.setContentCompressionResistancePriority(.defaultLow, for: .horizontal); return f
+    }
+    func updateUIView(_ f: UITextField, context c: Context) {
+        c.coordinator.p = self; if f.text != text { f.text = text }
+        if editing, !f.isFirstResponder { DispatchQueue.main.async { f.becomeFirstResponder() } }
+    }
+    func sizeThatFits(_ z: ProposedViewSize, uiView: UITextField, context: Context) -> CGSize? { CGSize(width: z.width ?? 200, height: z.height ?? 44) }
+    final class C: NSObject, UITextFieldDelegate {
+        var p: LTRField; init(_ p: LTRField) { self.p = p }
+        @objc func changed(_ f: UITextField) { let v = p.clean(f.text ?? ""); if f.text != v { f.text = v }; p.text = v }
+        func textFieldDidBeginEditing(_ f: UITextField) { DispatchQueue.main.async { self.p.editing = true } }
+        func textFieldDidEndEditing(_ f: UITextField) { DispatchQueue.main.async { self.p.editing = false } }
+        func textFieldShouldReturn(_ f: UITextField) -> Bool { f.resignFirstResponder(); return true }
+    }
+}
 struct Field: View {
     let label: String, hint: String; @Binding var text: String; var phone = false
     @FocusState private var focus: Bool
+    @State private var editing = false
     var body: some View {
+        let on = phone ? editing : focus
         VStack(alignment: .leading, spacing: 6) {
             Text(label).font(.cairo(15, .extra)).accessibilityHidden(true)
-            TextField("", text: $text, prompt: phone ? nil : Text(hint).foregroundStyle(Color.mute)).font(.cairo(17, .bold)).focused($focus).accessibilityLabel(label)
-                .keyboardType(phone ? .numberPad : .default).textContentType(phone ? .telephoneNumber : .name).autocorrectionDisabled()
-                .multilineTextAlignment(.leading).overlay(alignment: .leading) { if phone, text.isEmpty { Text(hint).font(.cairo(17, .bold)).foregroundStyle(Color.mute).allowsHitTesting(false).accessibilityHidden(true) } }.environment(\.layoutDirection, phone ? .leftToRight : .rightToLeft)
-                .padding(.horizontal, 16).frame(height: 54).background(.white, in: .rect(cornerRadius: 14)).overlay(RoundedRectangle(cornerRadius: 14).stroke(focus ? Color.brand : Color(hex: 0xe3e6ec), lineWidth: 1.5))
-                .contentShape(.rect).onTapGesture { focus = true }
-                .onChange(of: text) { _, n in if phone { let p = Acc.phone(n); if p != n { text = p } } else if n.count > 60 { text = String(n.prefix(60)) } }
+            Group {
+                if phone { LTRField(text: $text, editing: $editing, label: label, hint: hint, content: .telephoneNumber, clean: Acc.phone) }
+                else {
+                    TextField("", text: $text, prompt: Text(hint).foregroundStyle(Color.mute)).font(.cairo(17, .bold)).focused($focus).accessibilityLabel(label).textContentType(.name).autocorrectionDisabled().multilineTextAlignment(.leading)
+                        .onChange(of: text) { _, n in if n.count > 60 { text = String(n.prefix(60)) } }
+                }
+            }.padding(.horizontal, 16).frame(height: 54).background(.white, in: .rect(cornerRadius: 14)).overlay(RoundedRectangle(cornerRadius: 14).stroke(on ? Color.brand : Color(hex: 0xe3e6ec), lineWidth: 1.5))
+                .contentShape(.rect).onTapGesture { if phone { editing = true } else { focus = true } }
         }
     }
 }
@@ -73,12 +102,19 @@ struct AuthView: View {
                 }.foregroundStyle(Color.ink).padding(.horizontal, 22).padding(.vertical, 16).frame(maxWidth: 520)
             }
         }.scrollDismissesKeyboard(.interactively).background(Color.bg)
+        #if DEBUG
+        .task { await TypeProbe.run() }
+        #endif
     }
     @ViewBuilder private var form: some View {
         Text(page == .login ? "تسجيل الدخول" : page == .signup ? "إنشاء حساب جديد" : "إعادة تعيين رمز PIN").font(.cairo(25, .black)).accessibilityAddTraits(.isHeader)
         if page == .forgot { Text("اكتب رقمك واختر رمزاً جديداً، ثم أكّد الرقم عن طريق تليجرام.").font(.cairo(14, .medium)).foregroundStyle(Color.mute) }
         if page == .signup { Field(label: "الاسم", hint: "الاسم بالكامل", text: $name) }
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-oldphone") { OldField(label: "رقم الموبايل", hint: "01xxxxxxxxx", text: $phone, phone: true) } else { Field(label: "رقم الموبايل", hint: "01xxxxxxxxx", text: $phone, phone: true) }
+        #else
         Field(label: "رقم الموبايل", hint: "01xxxxxxxxx", text: $phone, phone: true)
+        #endif
         PinField(label: page == .login ? "رمز PIN" : page == .signup ? "رمز PIN (6 أرقام)" : "رمز PIN الجديد (6 أرقام)", pin: $pin, eye: true)
         if page != .login { PinField(label: "تأكيد رمز PIN", pin: $again) }
         ErrorLine(text: error)
@@ -213,3 +249,32 @@ extension View {
     func group() -> some View { background(.white, in: .rect(cornerRadius: 18)).overlay(RoundedRectangle(cornerRadius: 18).stroke(Color(hex: 0xeef1f5))) }
     func grouped() -> some View { VStack(spacing: 0) { self }.group() }
 }
+
+#if DEBUG
+struct OldField: View {
+    let label: String, hint: String; @Binding var text: String; var phone = false
+    @FocusState private var focus: Bool
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(label).font(.cairo(15, .extra)).accessibilityHidden(true)
+            TextField("", text: $text, prompt: phone ? nil : Text(hint).foregroundStyle(Color.mute)).font(.cairo(17, .bold)).focused($focus).accessibilityLabel(label)
+                .keyboardType(phone ? .numberPad : .default).textContentType(phone ? .telephoneNumber : .name).autocorrectionDisabled()
+                .multilineTextAlignment(.leading).overlay(alignment: .leading) { if phone, text.isEmpty { Text(hint).font(.cairo(17, .bold)).foregroundStyle(Color.mute).allowsHitTesting(false).accessibilityHidden(true) } }.environment(\.layoutDirection, phone ? .leftToRight : .rightToLeft)
+                .padding(.horizontal, 16).frame(height: 54).background(.white, in: .rect(cornerRadius: 14)).overlay(RoundedRectangle(cornerRadius: 14).stroke(focus ? Color.brand : Color(hex: 0xe3e6ec), lineWidth: 1.5))
+                .contentShape(.rect).onTapGesture { focus = true }
+                .onChange(of: text) { _, n in if phone { let p = Acc.phone(n); if p != n { text = p } } else if n.count > 60 { text = String(n.prefix(60)) } }
+        }
+    }
+}
+/// بيكتب في الخانة زي الكيبورد، عشان ناخد صورة والخانة مفتوحة
+enum TypeProbe {
+    @MainActor static func run() async {
+        guard ProcessInfo.processInfo.arguments.contains("-typephone") else { return }
+        try? await Task.sleep(for: .seconds(5))
+        func find(_ v: UIView) -> UITextField? { if let f = v as? UITextField, f.accessibilityLabel == "رقم الموبايل" || f.keyboardType == .numberPad { return f }; for s in v.subviews { if let f = find(s) { return f } }; return nil }
+        guard let w = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.keyWindow }).first, let f = find(w) else { print("PROBE no field"); return }
+        f.becomeFirstResponder(); try? await Task.sleep(for: .seconds(2)); for c in "01012345678" { f.insertText(String(c)); try? await Task.sleep(for: .milliseconds(120)) }
+        print("PROBE", f.text ?? "", f.bounds, f.isFirstResponder)
+    }
+}
+#endif

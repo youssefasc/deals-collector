@@ -269,6 +269,7 @@ struct AdminFeatures: View {
     @State private var maint = false
     @State private var mtext = ""
     @State private var minv = ""
+    @State private var editV = false
     @State private var error: String?
     @State private var busy = false
     @State private var ask = false
@@ -285,7 +286,7 @@ struct AdminFeatures: View {
             VStack(spacing: 0) {
                 Switch(title: "وضع الصيانة", sub: "يغلق التطبيق برسالة، ما عدا المدير", on: $maint)
                 if maint { TextField("", text: $mtext, prompt: Text("رسالة الصيانة (اختياري)").foregroundStyle(Color.mute)).font(.cairo(14)).padding(.horizontal, 14).frame(height: 46).accessibilityLabel("رسالة الصيانة") }; Divider()
-                HStack { VStack(alignment: .leading, spacing: 0) { Text("إلزام التحديث").font(.cairo(15, .extra)); Text("أقل نسخة مسموح بها. نسختك \(appVersion)").font(.cairo(12, .medium)).foregroundStyle(Color.mute) }; Spacer(); TextField("", text: $minv, prompt: Text("بدون").foregroundStyle(Color.mute)).font(.cairo(15, .black)).keyboardType(.numbersAndPunctuation).multilineTextAlignment(.trailing).frame(width: 80, height: 44).environment(\.layoutDirection, .leftToRight).accessibilityLabel("أقل نسخة") }.padding(.horizontal, 14).frame(minHeight: 58)
+                HStack { VStack(alignment: .leading, spacing: 0) { Text("إلزام التحديث").font(.cairo(15, .extra)); Text("أقل نسخة مسموح بها. نسختك \(appVersion)").font(.cairo(12, .medium)).foregroundStyle(Color.mute) }; Spacer(); LTRField(text: $minv, editing: $editV, label: "أقل نسخة", hint: "بدون", keyboard: .numbersAndPunctuation, size: 15).frame(width: 80, height: 44) }.padding(.horizontal, 14).frame(minHeight: 58)
             }.group()
             ErrorLine(text: error)
             BigButton(text: "حفظ التغييرات", busy: busy) { error = nil; let v = minv.trimmingCharacters(in: .whitespaces); if !v.isEmpty, v.range(of: "^[0-9]+(\\.[0-9]+){1,2}$", options: .regularExpression) == nil { error = "يُرجى كتابة رقم النسخة بهذا الشكل: 1.3.0" } else if !v.isEmpty, newer(v, than: appVersion) { error = "لا يمكن إلزام المستخدمين بنسخة أحدث من نسختك الحالية." } else if maint { ask = true } else { Task { await save() } } }

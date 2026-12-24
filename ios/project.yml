@@ -1,7 +1,7 @@
 name: Orood
 options: {bundleIdPrefix: eg.orood, deploymentTarget: {iOS: "18.0"}, developmentLanguage: ar, createIntermediateGroups: true}
 settings:
-  base: {SWIFT_VERSION: "5.0", MARKETING_VERSION: "1.3.0", CURRENT_PROJECT_VERSION: "1", TARGETED_DEVICE_FAMILY: "1,2", ENABLE_USER_SCRIPT_SANDBOXING: YES}
+  base: {SWIFT_VERSION: "5.0", MARKETING_VERSION: "1.3.1", CURRENT_PROJECT_VERSION: "1", TARGETED_DEVICE_FAMILY: "1,2", ENABLE_USER_SCRIPT_SANDBOXING: YES}
 targets:
   Orood:
     type: application

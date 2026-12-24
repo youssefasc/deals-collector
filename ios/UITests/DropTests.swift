@@ -54,7 +54,7 @@ final class DropTests: XCTestCase {
     func testSignupLoginLogout() {
         let a = XCUIApplication(); a.launchArguments = ["-mockout"]; a.launch()
         let new = a.buttons["تسجيل حساب جديد"].firstMatch; XCTAssertTrue(new.waitForExistence(timeout: 30)); sleep(1); shot("auth_login"); new.tap()
-        a.textFields["الاسم"].tap(); a.textFields["الاسم"].typeText("مستخدم تجريبي"); a.textFields["رقم الموبايل"].tap(); a.textFields["رقم الموبايل"].typeText("01000004521")
+        a.textFields["الاسم"].tap(); a.textFields["الاسم"].typeText("مستخدم تجريبي"); a.textFields["رقم الموبايل"].tap(); a.textFields["رقم الموبايل"].typeText("01000004521"); XCTAssertEqual(a.textFields["رقم الموبايل"].value as? String, "01000004521"); shot("typing")
         pin(a, "رمز PIN (6 أرقام)", "482915"); pin(a, "تأكيد رمز PIN", "482916"); a.swipeUp(); a.buttons["متابعة"].firstMatch.tap()
         XCTAssertTrue(el(a, "رمز PIN غير متطابق").waitForExistence(timeout: 5), "mismatch message"); shot("auth_signup")
         pin(a, "تأكيد رمز PIN", "482915"); a.swipeUp(); if a.buttons["متابعة"].firstMatch.exists { a.buttons["متابعة"].firstMatch.tap() }
