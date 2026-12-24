@@ -106,7 +106,7 @@ export async function query(p, { limit, offset } = {}) {
   for (const c of q.conds) (hasText(c) ? textNodes : other).push(c);
   const where = other.map(c => sql(c, ctx)).filter(Boolean);
   // أمازون على الموقع = منتجات العروض بس (إلا لو حد فاتح صفحة منتج معين)
-  if (q.table === 'deals_feed' || !q.conds.some(c => c.f === 'id')) where.push('deal = 1');
+  if (q.table === 'deals_feed' || !q.conds.some(c => c.f === 'id')) { where.push('deal = 1', 'last_seen > ?'); ctx.args.push(new Date(Date.now() - 864e5).toISOString()); }   // سعر ما اتأكدش ٢٤ ساعة ميظهرش
   let ftsMatch = null;
   if (textNodes.length) {
     if (fts) {

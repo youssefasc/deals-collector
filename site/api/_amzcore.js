@@ -7,7 +7,7 @@ const NOT_BOOK = /^\s*(لعبة|فونوغراف|سماع|ساعة)/;
 const DAY = 864e5;
 const TOUCH = 3 * 3600e3;       // المنتج اللي سعره ما اتغيرش بنكتب إنه لسه موجود مرة كل ٣ ساعات بس (عشان نفضل بعيد عن حد الكتابة المجاني في Turso)
 const EXPIRE_H = 7;             // عرض ما ظهرش ٧ ساعات (أكتر من مرتين فترة التأكيد) = العرض خلص → بيختفي من الموقع (من غير مسح)
-export async function ingest(items, fts) {
+export async function ingest(items, fts, { touch: every = TOUCH } = {}) {
   const now = new Date().toISOString();
   const byId = new Map();
   for (const it of items) {
@@ -34,7 +34,7 @@ export async function ingest(items, fts) {
     const o = old.get(id);
     if (!o) {
       if (!((disc || 0) > 0 && lp)) continue;   // أمازون: بنضيف منتجات العروض بس
-      const sc = Math.min(100, disc || 0);
+      const sc = it.score ?? Math.min(100, disc || 0);
       const deal = (disc || 0) > 0 && inStock ? 1 : 0;
       st.push([`INSERT OR IGNORE INTO products (id,store,pid,title,image,url,category,src_category,price,list_price,discount_pct,drop_pct,
         low_price,low_at,high_price,in_stock,hidden,score,fake_discount,deal,first_seen,last_seen,last_change)
@@ -46,7 +46,7 @@ export async function ingest(items, fts) {
     } else if (o.price !== p) {
       const drop = o.price > 0 && p < o.price ? Math.round((1 - p / o.price) * 100) : 0;
       const low = Math.min(o.low_price ?? p, p);
-      const sc = Math.min(100, Math.max(disc || 0, drop) + (p <= (o.low_price ?? p) ? 25 : 0) + (drop >= 20 ? 10 : 0));
+      const sc = Math.min(100, Math.max(it.score ?? (disc || 0), drop) + (p <= (o.low_price ?? p) ? 25 : 0) + (drop >= 20 ? 10 : 0));
       const fake = (disc || 0) >= 15 && p > low * 1.05 ? 1 : 0;
       const deal = ((disc || 0) > 0 || drop > 0) && inStock && !o.hidden ? 1 : 0;
       st.push([`UPDATE products SET title=coalesce(?,title), image=coalesce(?,image), url=coalesce(?,url), category=coalesce(?,category),
@@ -56,7 +56,7 @@ export async function ingest(items, fts) {
         [it.title, it.image, it.url, it.category, p, lp, disc, drop, p, p, now, low, p, p, inStock, sc, fake, deal, now, now, id]]);
       st.push([`INSERT INTO price_history (product_id,price,at) VALUES (?,?,?)`, [id, p, now]]);
       chg++;
-    } else if (Date.now() - Date.parse(o.last_seen || 0) > TOUCH || o.in_stock !== inStock
+    } else if (Date.now() - Date.parse(o.last_seen || 0) > every || o.in_stock !== inStock
                || (disc !== null && o.discount_pct !== disc) || (lp !== null && o.list_price !== lp)
                || (it.image && o.image !== it.image) || (it.title && o.title !== it.title)) {
       // بنكتب بس لو حاجة اتغيرت (أو مرة كل يوم) عشان نفضل جوه الحد المجاني

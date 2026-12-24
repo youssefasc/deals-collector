@@ -6,6 +6,7 @@ import { creatorsReady, search, getItems, reach, doors } from './_creators.js';
 import { PLAN, DEPTS, first, next, request, classify, isBook } from './_amzplan.js';
 import { EXTRA_TABLES, couponRows } from './_amzextras.js';
 import { fromGitHub } from './_oidc.js';
+import { link, linkStatus } from './_amzlink.js';
 export const config = { runtime: 'edge' };
 const J = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -71,6 +72,7 @@ async function browse(b) {
   }
   const items = (Array.isArray(b.items) ? b.items : []).slice(0, 80).filter(x => /^[A-Z0-9]{10}$/.test(x.asin || ''));
   if (items.length) await write(statements(items, b.cat, now));
+  try { await link(items, b.cat, st); st.link_err = null; } catch (e) { st.link_err = now + ' ' + String(e.message).slice(0, 120); }   // الربط لو وقع ميوقفش الجمع
   const { lap, ...cur } = b.cur;
   Object.assign(st, { cur, laps: st.laps + (lap ? 1 : 0), pages: st.pages + 1, reads: st.reads + items.length, started: st.started || now, last: now });
   if (items.length) { st.refusals = 0; st.reason = null; }
@@ -85,7 +87,7 @@ export default async function (req) {
     const o = { keys: creatorsReady(), db: tursoReady() };
     if (o.db) { const st = await state(); Object.assign(o, { last: st.last, used_today: st.used, cursor: st.cur, laps: st.laps, plan: PLAN.length, fails: st.fails, waiting_sec: Math.max(0, Math.round((st.wait - Date.now()) / 1000)) }); }
     if (o.db && q.get('browse')) {
-      o.browse = await bstate();
+      o.browse = await bstate(); o.linked = await linkStatus().catch(e => String(e.message).slice(0, 120));
       const [c] = await one(`SELECT count(*) products, sum(o.discount_pct>0) discounted, sum(o.discount_pct IS NULL) no_discount, sum(o.in_stock=0) out_of_stock, sum(c.rating IS NOT NULL) rated, sum(c.reviews IS NOT NULL) reviewed,
         sum(o.prev_price IS NOT NULL) price_changed, sum(c.image IS NULL) no_image, min(o.checked) oldest, max(o.checked) newest FROM api_offer o JOIN api_catalog c USING(asin)`).catch(() => [null]);
       o.saved = c; if (c) { o.by_cat = await one(`SELECT category, count(*) n FROM api_catalog GROUP BY 1 ORDER BY 2 DESC`); o.coupons = (await one(`SELECT count(*) n FROM api_coupons`))[0].n;
