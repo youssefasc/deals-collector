@@ -145,7 +145,7 @@ struct AccountView: View {
     @Environment(AppState.self) private var app
     @State private var edit: Edit?
     @State private var out = false
-    enum Edit: String, Identifiable { case name, pin, remove; var id: String { rawValue } }
+    enum Edit: String, Identifiable { case name, pin; var id: String { rawValue } }
     var body: some View {
         ScrollView {
             if let u = acc.user {
@@ -155,7 +155,7 @@ struct AccountView: View {
                     Group {
                         Button { edit = .name } label: { Row(icon: "person", title: "تعديل الاسم") }; Divider(); Button { edit = .pin } label: { Row(icon: "lock", title: "تغيير رمز PIN") }
                     }.buttonStyle(.plain).grouped()
-                    Group { Button { out = true } label: { Row(icon: "rectangle.portrait.and.arrow.forward", title: "تسجيل الخروج") }; if !u.admin { Divider(); Button { edit = .remove } label: { Row(icon: "trash", title: "حذف الحساب", red: true) } } }.buttonStyle(.plain).grouped()
+                    Group { Button { out = true } label: { Row(icon: "rectangle.portrait.and.arrow.forward", title: "تسجيل الخروج") }}.buttonStyle(.plain).grouped()
                     Text("يتم حفظ منتجاتك وقائمة المشتريات على حسابك، وتعود عند تسجيل الدخول من أي جهاز.").font(.cairo(12.5, .medium)).foregroundStyle(Color.mute)
                 }.foregroundStyle(Color.ink).padding(16)
             }
@@ -177,24 +177,22 @@ struct EditSheet: View {
     @State private var busy = false
     var body: some View {
         ScrollView { VStack(alignment: .leading, spacing: 14) {
-            Text(e == .name ? "تعديل الاسم" : e == .pin ? "تغيير رمز PIN" : "حذف الحساب").font(.cairo(22, .black))
+            Text(e == .name ? "تعديل الاسم" : "تغيير رمز PIN").font(.cairo(22, .black))
             if e == .name { Field(label: "الاسم", hint: "الاسم بالكامل", text: $name) } else {
-                if e == .remove { Text("سيتم حذف حسابك ومنتجاتك وقائمة المشتريات نهائياً، ولا يمكن التراجع عن ذلك.").font(.cairo(14)).foregroundStyle(Color(hex: 0xb42318)) }
-                PinField(label: "رمز PIN الحالي", pin: $pin, eye: true); if e == .pin { PinField(label: "رمز PIN الجديد", pin: $new); PinField(label: "تأكيد رمز PIN الجديد", pin: $again) } }
+                PinField(label: "رمز PIN الحالي", pin: $pin, eye: true); PinField(label: "رمز PIN الجديد", pin: $new); PinField(label: "تأكيد رمز PIN الجديد", pin: $again) }
             ErrorLine(text: error)
-            BigButton(text: e == .remove ? "حذف الحساب نهائياً" : "حفظ", busy: busy, color: Color(hex: e == .remove ? 0xb42318 : 0xe8501a)) { Task { await go() } }
+            BigButton(text: "حفظ", busy: busy) { Task { await go() } }
         }.foregroundStyle(Color.ink).padding(20).padding(.top, 10) }.background(Color.bg).onAppear { name = acc.user?.name ?? "" }
     }
     private func go() async {
         error = nil; var b: J = ["pin": pin]
         if e == .name { b = ["pin": NSNull(), "new_name": name] } else if pin.count < 6 { error = "يُرجى إدخال رمز PIN الحالي."; return }
         if e == .pin { if new.count < 6 { error = "يُرجى إدخال رمز PIN الجديد."; return }; if new != again { error = "رمز PIN غير متطابق."; again = ""; return }; b["new_pin"] = new }
-        if e == .remove { b["remove"] = true }
         busy = true; defer { busy = false }
         guard let r = try? await acc.call("change", b) else { error = Acc.offline; return }
         guard r["ok"] as? Bool == true else { error = r["e"] as? String == "bad" ? "رمز PIN الحالي غير صحيح." : Acc.text(r); return }
         dismiss()
-        if e == .remove { app.adopt(Saved()); acc.drop() } else { if let u = Account.user(r["user"]) { acc.user = u; Disk.save(u, "user") }; app.say("تم الحفظ") }
+        if let u = Account.user(r["user"]) { acc.user = u; Disk.save(u, "user") }; app.say("تم الحفظ")
     }
 }
 

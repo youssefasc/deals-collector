@@ -16,7 +16,7 @@ struct AdminHome: View {
                 }
                 Text("الإدارة").font(.cairo(17, .black))
                 VStack(spacing: 0) {
-                    go(.users, "person.2", "المستخدمون", "بحث وإيقاف وحذف"); go(.send, "paperplane", "إرسال رسالة", "إلى الجميع أو مستخدم محدد"); go(.stores, "storefront", "المتاجر والأقسام", "إظهار وإخفاء وترتيب"); go(.products, "shippingbox", "المنتجات", "إخفاء أو تمييز منتج")
+                    go(.users, "person.2", "المستخدمون", "بحث وإيقاف"); go(.send, "paperplane", "إرسال رسالة", "إلى الجميع أو مستخدم محدد"); go(.stores, "storefront", "المتاجر والأقسام", "إظهار وإخفاء وترتيب"); go(.products, "shippingbox", "المنتجات", "إخفاء أو تمييز منتج")
                     go(.announce, "megaphone", "الإعلانات", "شريط أعلى الصفحة الرئيسية"); go(.features, "switch.2", "المميزات والإعدادات", "تشغيل وإيقاف والصيانة"); go(.collectors, "chart.bar", "حالة الجوامع", "آخر تحديث لكل متجر"); go(.log, "list.bullet.rectangle", "سجل العمليات", "كل تعديل تم من اللوحة", last: true)
                 }.group()
             }.foregroundStyle(Color.ink).padding(16)
@@ -82,7 +82,6 @@ struct AdminUsers: View {
 struct AdminUser: View {
     @Environment(Account.self) private var acc
     @Environment(AppState.self) private var app
-    @Environment(\.dismiss) private var dismiss
     let id: Int
     @State private var j: J?
     @State private var error: String?
@@ -102,14 +101,13 @@ struct AdminUser: View {
                         act("logout", "iphone.slash", "تسجيل الخروج من كل الأجهزة", "سيحتاج المستخدم إلى تسجيل الدخول مرة أخرى.")
                         if !u.admin { Divider(); if u.off { act("resume", "checkmark.circle", "إلغاء إيقاف الحساب", "سيتمكن المستخدم من تسجيل الدخول مرة أخرى.") } else { act("suspend", "nosign", "إيقاف الحساب", "سيتم إخراج المستخدم ومنعه من الدخول، ويمكن إلغاء الإيقاف لاحقاً.") } }
                     }.group()
-                    if !u.admin { Button { ask = ("delete", "حذف الحساب نهائياً", "سيتم حذف حساب «\(u.name)» وكل بياناته، ولا يمكن التراجع عن ذلك.") } label: { Text("حذف الحساب نهائياً").font(.cairo(16, .black)).foregroundStyle(Color(hex: 0xb42318)).frame(maxWidth: .infinity).frame(height: 52).background(.white, in: .rect(cornerRadius: 15)).overlay(RoundedRectangle(cornerRadius: 15).stroke(Color(hex: 0xf3c4bf), lineWidth: 2)) }.buttonStyle(Press()) }
                 } else if error == nil { ProgressView().frame(maxWidth: .infinity).padding(60) }
             }.foregroundStyle(Color.ink).padding(16)
         }.background(Color.bg).navigationTitle("بيانات المستخدم").navigationBarTitleDisplayMode(.inline).task { await load() }
         .alert(ask?.1 ?? "", isPresented: Binding { ask != nil } set: { if !$0 { ask = nil } }, presenting: ask) { a in Button("تأكيد", role: a.0 == "resume" ? nil : .destructive) { Task { await run(a.0) } }; Button("إلغاء", role: .cancel) {} } message: { Text($0.2) }
     }
     private func load() async { let r = await acc.admin("user", ["id": id]); if let u = r["user"] as? J { j = u; error = nil } else { error = r["e"] as? String == "net" ? Acc.offline : Acc.text(r) } }
-    private func run(_ a: String) async { let r = await acc.admin(a, ["id": id]); guard r["ok"] as? Bool == true else { error = r["e"] as? String == "net" ? Acc.offline : Acc.text(r); return }; app.say("تم التنفيذ"); if a == "delete" { dismiss() } else { await load() } }
+    private func run(_ a: String) async { let r = await acc.admin(a, ["id": id]); guard r["ok"] as? Bool == true else { error = r["e"] as? String == "net" ? Acc.offline : Acc.text(r); return }; app.say("تم التنفيذ"); await load() }
     private func act(_ a: String, _ i: String, _ t: String, _ m: String) -> some View { Button { ask = (a, t, m) } label: { Row(icon: i, title: t) }.buttonStyle(.plain) }
     private func num(_ j: J, _ k: String) -> String { "\((j[k] as? NSNumber)?.intValue ?? 0)" }
     private func day(_ d: Date?) -> String { d?.formatted(.dateTime.day().month(.wide).year().locale(Locale(identifier: "ar_EG@numbers=latn"))) ?? "—" }
@@ -327,7 +325,7 @@ struct AdminLog: View {
     @State private var rows: [J] = []
     @State private var error: String?
     @State private var done = false
-    private let names = ["suspend": "إيقاف حساب", "resume": "إلغاء إيقاف حساب", "logout": "تسجيل خروج من كل الأجهزة", "delete": "حذف حساب", "send": "إرسال رسالة", "set": "تعديل إعدادات"]
+    private let names = ["suspend": "إيقاف حساب", "resume": "إلغاء إيقاف حساب", "logout": "تسجيل خروج من كل الأجهزة", "send": "إرسال رسالة", "set": "تعديل إعدادات"]
     private let keys = ["stores": "المتاجر", "cats": "الأقسام", "products": "المنتجات", "announcement": "الإعلان", "maintenance": "الصيانة", "min_version": "إلزام التحديث", "min_discount": "أقل نسبة خصم", "default_sort": "الترتيب", "features": "المميزات"]
     var body: some View {
         ScrollView { LazyVStack(alignment: .leading, spacing: 12) {
