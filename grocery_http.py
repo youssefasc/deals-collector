@@ -185,7 +185,10 @@ def spin_plan(st, urls, lists, now):
     # 404: منتج معروف نتأكد منه تاني بعد ٦ ساعات، والباقي مرة كل أسبوعين
     back = sorted((k for k, v in dead.items() if k in urls and now - v[0] > (6 * 3600 if k in known and v[1] < 2 else 14 * 86400)), key=lambda k: (k not in known, dead[k][0]))
     rest = sorted((k for k in known if k in urls and k not in dead), key=age)
-    head = [("p", k) for k in fresh[:40]] + [("l", u) for u in ls[:60]] + [("p", k) for k in deals[:70]] + [("p", k) for k in back[:20]]
+    # طول ما فيه منتجات متراجعتش من يومين: أغلب الطلبات ليها (نفس عدد الطلبات، توزيع مختلف). أول ما تخلص نرجع للتوزيع العادي
+    late = sum(age(k) < now - 48 * 3600 for k in rest)
+    nf, nl, nd, nb = (10, 15, 25, 5) if late > 300 else (40, 60, 70, 20)
+    head = [("p", k) for k in fresh[:nf]] + [("l", u) for u in ls[:nl]] + [("p", k) for k in deals[:nd]] + [("p", k) for k in back[:nb]]
     used = {k for _, k in head}
     return head + [("p", k) for k in rest if k not in used][:SPIN_BATCH]
 
