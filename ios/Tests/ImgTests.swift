@@ -31,5 +31,6 @@ final class ImgTests: XCTestCase {
         (d, m) = FavWatch.diff(favs: favs, marks: m, now: [try p("a", 90), try p("b", 55), try p("c", 20)]); XCTAssertEqual(d.map(\.0.id), ["c"])     // نفس السعر مبيتبعتش تاني، واللي رجع متوفر بأقل يتبعت
         (d, m) = FavWatch.diff(favs: favs, marks: m, now: [try p("a", 89.8), try p("b", 50)]); XCTAssertEqual(d.map(\.0.id), ["b"])
         (d, m) = FavWatch.diff(favs: [favs[0]], marks: m, now: [try p("a", 0)]); XCTAssertTrue(d.isEmpty); XCTAssertEqual(m.count, 1)
+        (d, m) = FavWatch.diff(favs: favs, marks: [:], now: [try p("a", 90), try p("b", 40)], muted: ["a"]); XCTAssertEqual(d.map(\.0.id), ["b"]); XCTAssertEqual(m["a"]?.price, 90)   // جرس مقفول = مفيش إشعار
     }
 }

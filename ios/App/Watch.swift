@@ -8,12 +8,12 @@ enum FavWatch {
     struct Mark: Codable { var price: Double; var stock: Bool }
 
     /// (اللي نزل سعره، العلامات الجديدة) — كل نزول بيتبلغ مرة واحدة، وبيتحسب من آخر سعر شفناه
-    static func diff(favs: [Product], marks: [String: Mark], now: [Product]) -> ([(Product, Double)], [String: Mark]) {
+    static func diff(favs: [Product], marks: [String: Mark], now: [Product], muted: Set<String> = []) -> ([(Product, Double)], [String: Mark]) {
         var m = marks, out: [(Product, Double)] = []
         let ids = Set(favs.map(\.id)); m = m.filter { ids.contains($0.key) }
         for p in now where ids.contains(p.id) && p.price >= 1 {
             let old = m[p.id]?.price ?? favs.first { $0.id == p.id }?.price ?? p.price
-            if p.inStock, old - p.price >= max(0.5, old * 0.01) { out.append((p, old)) }
+            if p.inStock, !muted.contains(p.id), old - p.price >= max(0.5, old * 0.01) { out.append((p, old)) }
             m[p.id] = Mark(price: p.inStock ? p.price : old, stock: p.inStock)
         }
         return (out, m)
@@ -23,7 +23,7 @@ enum FavWatch {
         guard !favs.isEmpty else { return 0 }
         var now: [Product] = []
         for i in stride(from: 0, to: favs.count, by: 40) { guard let r = try? await API.products(favs[i..<min(i + 40, favs.count)].map(\.id)) else { return -1 }; now += r }
-        let (drops, marks) = diff(favs: favs, marks: Disk.load([String: Mark].self, "marks") ?? [:], now: now)
+        let (drops, marks) = diff(favs: favs, marks: Disk.load([String: Mark].self, "marks") ?? [:], now: now, muted: Disk.load(Set<String>.self, "muted") ?? [])
         Disk.save(marks, "marks"); Disk.save(Date.now, "marks_at")
         for (p, old) in drops.prefix(5) { await notify(p, old) }
         return drops.count
@@ -69,7 +69,7 @@ struct AlertsRow: View {
         VStack(spacing: 0) {
             Color.clear.frame(height: 0)      // عشان .task يشتغل حتى والحالة لسه مش معروفة
             if st == .authorized || st == .provisional {
-                HStack(spacing: 10) { Image(systemName: "bell.badge.fill").foregroundStyle(Color(hex: 0x0b7a43)); VStack(alignment: .leading, spacing: 0) { Text("هنبعتلك إشعار أول ما نعرف إن السعر نزل").font(.cairo(13, .extra)); if let at { Text("آخر فحص \(ago(at))").font(.cairo(12, .medium)).foregroundStyle(Color.mute) } }; Spacer(minLength: 0) }
+                HStack(spacing: 10) { Image(systemName: "bell.badge.fill").foregroundStyle(Color(hex: 0x0b7a43)); VStack(alignment: .leading, spacing: 0) { Text("هيوصلك إشعار للمنتجات اللي جرسها شغال 🔔").font(.cairo(13, .extra)); if let at { Text("آخر فحص \(ago(at))").font(.cairo(12, .medium)).foregroundStyle(Color.mute) } }; Spacer(minLength: 0) }
                     .foregroundStyle(Color.ink).padding(12).background(Color(hex: 0xe7f6ee), in: .rect(cornerRadius: 14)).accessibilityElement(children: .combine)
             } else if let st {
                 Button { Task { if st == .notDetermined { _ = await FavWatch.ask(); await load() } else if let u = URL(string: UIApplication.openNotificationSettingsURLString) { open(u) } } } label: {

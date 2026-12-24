@@ -24,6 +24,7 @@ enum Route: Hashable { case superMarket, product(Product), productID(String) }
     var groups: [String: [Product]] = [:]
     @ObservationIgnored private var asked: Set<String> = []
     var favs: [Product] = []
+    var muted: Set<String> = []       // منتجات في المفضلة صاحبها قافل إشعارها
     var failed = false
     var toast: String?
 
@@ -33,6 +34,7 @@ enum Route: Hashable { case superMarket, product(Product), productID(String) }
 
     init() {
         favs = Disk.load([Product].self, "favs") ?? []
+        muted = Disk.load(Set<String>.self, "muted") ?? []
         if let d = Disk.raw("home") { apply(d) }
         if let d = Disk.raw("sections") { applySections(d) }
         if let d = Disk.raw("cmp") { applyCmp(d) }
@@ -121,8 +123,20 @@ enum Route: Hashable { case superMarket, product(Product), productID(String) }
     // MARK: المفضلة (محفوظة على الموبايل وبتفضل بعد أي تحديث)
     func isFav(_ id: String) -> Bool { favs.contains { $0.id == id } }
     func toggleFav(_ p: Product) {
-        if isFav(p.id) { favs.removeAll { $0.id == p.id }; say("اتشال من المفضلة") } else { var q = p; q.best = []; favs.insert(q, at: 0); say("اتضاف للمفضلة ❤️ هنبلغك لما السعر ينزل"); Task { if await FavWatch.status() == .notDetermined { _ = await FavWatch.ask() } } }
+        if isFav(p.id) { favs.removeAll { $0.id == p.id }; muted.remove(p.id); Disk.save(muted, "muted"); say("اتشال من المفضلة") } else { var q = p; q.best = []; favs.insert(q, at: 0); say("اتضاف للمفضلة ❤️ هنبلغك لما السعر ينزل"); Task { if await FavWatch.status() == .notDetermined { _ = await FavWatch.ask() } } }
         Disk.save(favs, "favs")
+    }
+    /// جرس الإشعار بتاع المنتج ده لوحده — ملوش علاقة بوجوده في المفضلة
+    func toggleAlert(_ id: String) {
+        let on = muted.contains(id)
+        if on { muted.remove(id) } else { muted.insert(id) }
+        Disk.save(muted, "muted")
+        guard on else { say("🔕 مش هيوصلك إشعار للمنتج ده"); return }
+        Task {
+            var s = await FavWatch.status()
+            if s == .notDetermined { _ = await FavWatch.ask(); s = await FavWatch.status() }
+            say(s == .denied ? "افتح إشعارات التطبيق من الإعدادات الأول" : "🔔 هيوصلك إشعار لما سعره ينزل")
+        }
     }
     func say(_ t: String) { toast = t; Task { try? await Task.sleep(for: .seconds(2)); if toast == t { toast = nil } } }
 

@@ -12,6 +12,11 @@ final class DropTests: XCTestCase {
         let buy = app.buttons.matching(NSPredicate(format: "label CONTAINS 'اشتري من'")).firstMatch
         XCTAssertTrue(buy.waitForExistence(timeout: 20), "product opened"); sleep(3); shot("opened")
         app.navigationBars.buttons.firstMatch.tap(); sleep(3); shot("favs")
-        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'هنبعتلك إشعار'")).firstMatch.waitForExistence(timeout: 8), "alerts row")
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'جرسها شغال'")).firstMatch.waitForExistence(timeout: 8), "alerts row")
+        let off = app.buttons["وقّف إشعار السعر"], on = app.buttons["شغّل إشعار السعر"]
+        XCTAssertTrue(off.waitForExistence(timeout: 5), "bell"); off.tap()
+        XCTAssertTrue(on.waitForExistence(timeout: 5), "bell off"); sleep(1); shot("muted")
+        app.terminate(); app.launchArguments = ["-route", "favs"]; app.launch()
+        XCTAssertTrue(on.waitForExistence(timeout: 15), "choice survives relaunch"); on.tap(); XCTAssertTrue(off.waitForExistence(timeout: 5), "bell on again")
     }
 }

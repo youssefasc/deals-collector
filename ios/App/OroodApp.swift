@@ -27,7 +27,7 @@ import SwiftUI
         guard let i = a.firstIndex(of: "-route"), i + 1 < a.count else { return }
         if a.contains("-testdrop") { Task { try? await Task.sleep(for: .seconds(4)); guard var p = (try? await API.feed("search?q=\(API.enc("قهوة"))&sort=rel&limit=1&offset=0"))?.first else { return }; _ = await FavWatch.ask(); p.best = []; p.price += 20; app.favs = [p]; Disk.save(app.favs, "favs"); Disk.save([String: FavWatch.Mark](), "marks"); print("TESTDROP", await FavWatch.check(), await FavWatch.check()) } }
         let r = a[i + 1]; Shot.bottom = a.contains("-bottom")
-        if r == "favs" && a.contains("-seed") { Task { let x = (try? await API.feed("search?q=\(API.enc("قهوة"))&sort=rel&limit=4&offset=0")) ?? []; app.favs = x.enumerated().map { var p = $1; p.best = []; if $0 == 1 { p.price += 15 }; return p } } }
+        if r == "favs" && a.contains("-seed") { Task { let x = (try? await API.feed("search?q=\(API.enc("قهوة"))&sort=rel&limit=4&offset=0")) ?? []; app.favs = x.enumerated().map { var p = $1; p.best = []; if $0 == 1 { p.price += 15 }; return p }; if app.favs.count > 2 { app.muted = [app.favs[2].id] } } }
         if r.hasPrefix("product:") { app.paths[.home] = [.productID(String(r.dropFirst(8)))] } else if r.hasPrefix("search:") { let q = String(r.dropFirst(7)); app.openDeals { $0.q = q } }
         else if r == "market" { app.paths[.home] = [.superMarket] } else if let t = TabID(rawValue: r) { if t == .deals { app.openDeals { _ in } } else { app.tab = t } }
     }
@@ -114,19 +114,29 @@ struct FavsView: View {
             VStack(alignment: .leading, spacing: 14) {
                 PageHead(a: "", b: "المفضلة", sub: "بنقولك السعر بقى كام من ساعة ما حفظته")
                 if !app.favs.isEmpty { AlertsRow() }
-                if app.favs.isEmpty { EmptyBox(icon: "❤️", text: "لسه محفظتش حاجة.\nافتح أي منتج ودوس على القلب، وهنبعتلك إشعار لما سعره ينزل.", button: "شوف العروض") { app.openDeals { _ in } } }
+                if app.favs.isEmpty { EmptyBox(icon: "❤️", text: "لسه محفظتش حاجة.\nافتح أي منتج ودوس على القلب عشان تلاقيه هنا.\nوتقدر تشغّل إشعار نزول السعر لأي منتج لوحده.", button: "شوف العروض") { app.openDeals { _ in } } }
                 ForEach(app.favs) { f in
                     let n = now[f.id]
-                    NavigationLink(value: Route.product(n ?? f)) {
-                        HStack(spacing: 12) {
-                            Pic(url: f.image).frame(width: 84, height: 84)
-                            VStack(alignment: .leading, spacing: 4) {
-                                StoreTag(id: f.store); Text(f.title).font(.cairo(13)).lineLimit(2).multilineTextAlignment(.leading)
-                                HStack(spacing: 8) { Text("\(fmt((n ?? f).price)) ج").font(.cairo(17, .black)); if let n { change(n, f) } }
-                            }
-                            Spacer(minLength: 0)
-                        }.foregroundStyle(Color.ink).padding(12).background(.white, in: .rect(cornerRadius: 18)).overlay(RoundedRectangle(cornerRadius: 18).stroke(Color(hex: 0xeef1f5)))
-                    }.buttonStyle(Press()).contextMenu { Button("شيل من المفضلة", systemImage: "heart.slash", role: .destructive) { app.toggleFav(f) } }
+                    let on = !app.muted.contains(f.id)
+                    HStack(spacing: 4) {
+                        NavigationLink(value: Route.product(n ?? f)) {
+                            HStack(spacing: 12) {
+                                Pic(url: f.image).frame(width: 84, height: 84)
+                                VStack(alignment: .leading, spacing: 4) {
+                                    StoreTag(id: f.store); Text(f.title).font(.cairo(13)).lineLimit(2).multilineTextAlignment(.leading)
+                                    HStack(spacing: 8) { Text("\(fmt((n ?? f).price)) ج").font(.cairo(17, .black)); if let n { change(n, f) } }
+                                }
+                                Spacer(minLength: 0)
+                            }.contentShape(.rect)
+                        }.buttonStyle(Press())
+                        Button { app.toggleAlert(f.id) } label: {
+                            VStack(spacing: 3) {
+                                Image(systemName: on ? "bell.fill" : "bell.slash").font(.system(size: 19, weight: .semibold)).contentTransition(.symbolEffect(.replace)).frame(width: 44, height: 44).background(on ? Color(hex: 0xfff0e8) : Color.bg, in: .circle)
+                                Text(on ? "شغال" : "مقفول").font(.cairo(11, .extra))
+                            }.foregroundStyle(on ? Color(hex: 0xd9480f) : Color.mute).frame(width: 52)
+                        }.buttonStyle(Press()).sensoryFeedback(.selection, trigger: on).accessibilityLabel(on ? "وقّف إشعار السعر" : "شغّل إشعار السعر").accessibilityValue(on ? "شغال" : "مقفول")
+                    }.foregroundStyle(Color.ink).padding(12).background(.white, in: .rect(cornerRadius: 18)).overlay(RoundedRectangle(cornerRadius: 18).stroke(Color(hex: 0xeef1f5)))
+                    .contextMenu { Button("شيل من المفضلة", systemImage: "heart.slash", role: .destructive) { app.toggleFav(f) } }
                 }
             }.padding(16)
         }.background(alignment: .top) { HeaderBG().frame(height: 200).ignoresSafeArea() }.background(Color.bg).toolbar(.hidden, for: .navigationBar)
