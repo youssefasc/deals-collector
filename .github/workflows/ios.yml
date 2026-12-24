@@ -38,6 +38,7 @@ jobs:
           shot my -route favs -seed; sleep 8; xcrun simctl io $DEV screenshot out/shots/my.png
           shot notes -route favs -seed -sec notes
           shot list -route favs -seed -sec list; sleep 14; xcrun simctl io $DEV screenshot out/shots/list.png
+          shot list2 -route favs -seed -bottom -sec list; sleep 14; xcrun simctl io $DEV screenshot out/shots/list2.png
           shot product -route "product:$SHOT_PRODUCT"
           cp /tmp/orood_*.png out/shots/ 2>/dev/null || echo 'no ui shots'
           xcrun simctl listapps $DEV | grep -A3 eg.orood | head -5; ls ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -i orood || echo "no crashes"

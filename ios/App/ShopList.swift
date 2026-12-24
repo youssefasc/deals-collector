@@ -59,6 +59,7 @@ extension AppState {
         if x.count > 3 {
             func n(_ k: Note.Kind, _ p: Product, _ o: Double, _ h: Double, _ s: String = "carrefour") -> Note { Note(kind: k, src: p.id, open: p.id, title: p.title, image: p.image, store: k == .cheaper ? s : p.store, from: p.store, price: p.price, old: o, at: .now - h * 3600, read: h > 5) }
             notes = [n(.drop, x[1], x[1].price + 15, 0.4), n(.cheaper, x[0], x[0].price + 6.5, 2, x[0].store == "carrefour" ? "hyperone" : "carrefour"), n(.back, x[3], x[3].price, 27)]
+            Disk.save(notes, "notes")
         }
         list = []
         for q in ["لبن جهينة كامل الدسم 1 لتر", "زيت كريستال", "ارز الضحى", "شاي ليبتون", "تونة صن شاين"] { if let p = (await f(q, 20)).first(where: { (cmp[$0.id]?.0 ?? 0) >= 3 }) { list.append(ListItem(p: p, qty: q.hasPrefix("لبن") ? 2 : 1)) } }
@@ -186,7 +187,7 @@ struct AddSheet: View {
                                 Pic(url: p.image, size: 26).frame(width: 56, height: 56)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(p.title).font(.cairo(13)).lineLimit(2).multilineTextAlignment(.leading)
-                                    HStack(spacing: 6) { Text("\(money(p.price)) ج").font(.cairo(14, .black)); Text("\(app.store(p.store).name)\(k > 1 ? " · بنقارنه في \(k == 2 ? "متجرين" : "\(k) متاجر")" : "")").font(.cairo(11.5, .medium)).foregroundStyle(k > 1 ? Color(hex: 0x0b7a43) : Color.mute).lineLimit(1).minimumScaleFactor(0.8) }
+                                    HStack(spacing: 6) { Text("\(money(p.price)) ج").font(.cairo(14, .black)); Text(app.store(p.store).name).font(.cairo(11.5, .extra)).foregroundStyle(Color.mute).fixedSize(); if k > 1 { Text(k == 2 ? "بنقارنه في متجرين" : "بنقارنه في \(k) متاجر").font(.cairo(11.5, .extra)).foregroundStyle(Color(hex: 0x0b7a43)).lineLimit(1).minimumScaleFactor(0.8) } }
                                 }
                                 Spacer(minLength: 0)
                                 Group { if n > 0 { Text("\(n)").font(.cairo(15, .black)).foregroundStyle(.white) } else { Image(systemName: "plus").font(.system(size: 15, weight: .bold)).foregroundStyle(Color(hex: 0xc2410c)) } }.frame(width: 36, height: 36).background(n > 0 ? Color(hex: 0x0b7a43) : Color(hex: 0xfff0e8), in: .circle)

@@ -15,7 +15,7 @@ struct MyView: View {
                     .padding(4).background(.white, in: .rect(cornerRadius: 15)).overlay(RoundedRectangle(cornerRadius: 15).stroke(Color(hex: 0xe3e6ec)))
                 if app.showList { ShopList() } else { tracked }
             }.padding(16)
-        }.background(alignment: .top) { HeaderBG().frame(height: 200).ignoresSafeArea() }.background(Color.bg).toolbar(.hidden, for: .navigationBar)
+        }.background(alignment: .top) { HeaderBG().frame(height: 200).ignoresSafeArea() }.background(Color.bg).toolbar(.hidden, for: .navigationBar).defaultScrollAnchor(Shot.bottom ? .bottom : .top)
         .task(id: app.favs.map(\.id)) { await load() }
         .refreshable { if app.showList { await app.loadOffers() } else { await load(); await FavWatch.check(); app.loadNotes() } }
     }
