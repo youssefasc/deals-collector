@@ -1,0 +1,9 @@
+
+eg.orood.app.UiTest:
+OROOD PRODUCT hyperone:2020700003390 59.95.
+
+Time: 24.926
+
+OK (1 test)
+
+
