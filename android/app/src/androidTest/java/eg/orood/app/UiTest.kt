@@ -34,7 +34,9 @@ class UiTest {
     private fun shot(n: String) { Thread.sleep(1200); sh("screencap -p /data/local/tmp/shot_$n.png") }
     @Before fun ready() { sh("cmd statusbar collapse"); Configurator.getInstance().waitForIdleTimeout = 0; Configurator.getInstance().waitForSelectorTimeout = 0; if (Build.VERSION.SDK_INT >= 33) runCatching { ins.uiAutomation.grantRuntimePermission("eg.orood.app", "android.permission.POST_NOTIFICATIONS") } }
     private fun start(mock: String, vararg x: Pair<String, String>) { ins.targetContext.startActivity(Intent(ins.targetContext, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK).putExtra("mock", mock).putExtra("proxy", "http://10.0.2.2:8899").apply { x.forEach { (k, v) -> putExtra(k, v) } }); assertTrue("app opened", d.wait(Until.hasObject(By.pkg("eg.orood.app")), 40000)) }
-    private fun find(s: BySelector, ms: Long, what: String): UiObject2 = d.wait(Until.findObject(s), ms) ?: run { shot("FAIL"); d.findObjects(By.pkg("eg.orood.app")).mapNotNull { o -> runCatching { listOfNotNull(o.text, o.contentDescription).joinToString("/").take(80) }.getOrNull()?.takeIf { it.isNotBlank() } }.take(60).forEach { say("SEEN $it") }; throw AssertionError("not found: $what") }
+    /** ساعات صورة الشاشة اللي عند أداة الاختبار بتبقى قديمة: بنمسحها كل ثانيتين */
+    private fun look(s: BySelector, ms: Long): UiObject2? { val end = System.currentTimeMillis() + ms; while (true) { d.wait(Until.findObject(s), minOf(2000, ms))?.let { return it }; if (System.currentTimeMillis() > end) return null; runCatching { ins.uiAutomation.serviceInfo = ins.uiAutomation.serviceInfo } } }
+    private fun find(s: BySelector, ms: Long, what: String): UiObject2 = look(s, ms) ?: run { shot("FAIL"); d.findObjects(By.pkg("eg.orood.app")).mapNotNull { o -> runCatching { listOfNotNull(o.text, o.contentDescription).joinToString("/").take(80) }.getOrNull()?.takeIf { it.isNotBlank() } }.take(60).forEach { say("SEEN $it") }; throw AssertionError("not found: $what") }
     private fun has(t: String, ms: Long = 20000) = find(By.text(Pattern.compile(".*" + Pattern.quote(t) + ".*", Pattern.DOTALL)), ms, t)
     private fun lab(t: String, ms: Long = 20000) = find(By.desc(Pattern.compile(".*" + Pattern.quote(t) + ".*", Pattern.DOTALL)), ms, t)
     private fun is_(t: String, ms: Long = 20000) = find(By.text(t), ms, t)
@@ -50,8 +52,10 @@ class UiTest {
     private fun hide() { d.pressBack(); Thread.sleep(900) }
     private fun up() { d.swipe(d.displayWidth / 2, d.displayHeight * 7 / 10, d.displayWidth / 2, d.displayHeight * 3 / 10, 25); Thread.sleep(900) }
     private fun down() { d.swipe(d.displayWidth / 2, d.displayHeight * 4 / 10, d.displayWidth / 2, d.displayHeight * 75 / 100, 25); Thread.sleep(900) }
+    /** الإشعار بيوصل للنظام بعد لحظة */
+    private fun active(n: Int) { val end = System.currentTimeMillis() + 6000; while (active().size != n && System.currentTimeMillis() < end) Thread.sleep(200); assertEquals("notifications", n, active().size) }
     private fun active() = ins.targetContext.getSystemService(NotificationManager::class.java).activeNotifications.filter { it.tag != null }
-    private fun shade(t: String): UiObject2 { d.openNotification(); return d.wait(Until.findObject(By.textContains(t)), 12000) ?: run { shot("FAIL"); throw AssertionError("notification: $t") } }
+    private fun shade(t: String): UiObject2 { d.openNotification(); return look(By.textContains(t), 12000) ?: run { shot("FAIL"); throw AssertionError("notification: $t") } }
 
     /** سعر منتج حقيقي نزل ← إشعار ← دوسة ← صفحة المنتج */
     @Test fun a_drop() {
@@ -60,7 +64,7 @@ class UiTest {
             val p = API.feed("deals_feed?select=${API.COLS}&store=eq.hyperone&image=not.is.null&order=discount_pct.desc&limit=5").first(); say("PRODUCT ${p.id} ${p.price}")
             withContext(Dispatchers.Main) { app.favs = listOf(p.copy(price = p.price + 20, best = emptyList())); app.saveFavs() }; Disk.put("marks", null)
             assertEquals(1, Watcher.check()); assertEquals(0, Watcher.check()); app.loadNotes() }
-        assertEquals(1, active().size); val n = shade("السعر نزل"); shot("notif"); n.click()
+        active(1); val n = shade("السعر نزل"); shot("notif"); n.click()
         has("اشتري من"); shot("notif_opened"); tapLab("رجوع")
         has("نزل سعرها 1"); has("↓ نزل 20 ج"); shot("mine_one"); tapLab("وقّف إشعارات المنتج"); lab("شغّل إشعارات المنتج"); has("مقفول"); Thread.sleep(500)
         tapHas("الإشعارات 1"); has("السعر نزل 20 جنيه"); shot("notes_one")
@@ -69,9 +73,9 @@ class UiTest {
     /** رسالة من لوحة التحكم ← إشعار والتطبيق مش مفتوح ← دوسة ← الرسالة قدامه، ومبتتكررش */
     @Test fun c_message() {
         start("user"); has("عروض متتفوتش"); Thread.sleep(3000); d.pressHome(); Thread.sleep(1500); AccMock.msg = true
-        runBlocking { Watcher.inbox(); Watcher.inbox() }; assertEquals(1, active().size); val n = shade("خصومات نهاية الأسبوع"); shot("msg_notif"); n.click()
-        has("رسالة من الإدارة"); shot("msg_sheet"); AccMock.msg = false; tapIs("حسناً"); gone("رسالة من الإدارة"); assertEquals(0, active().size)
-        AccMock.msg = true; runBlocking { Watcher.inbox() }; assertEquals("no repeat", 0, active().size); AccMock.msg = false
+        runBlocking { Watcher.inbox(); Watcher.inbox() }; active(1); val n = shade("خصومات نهاية الأسبوع"); shot("msg_notif"); n.click()
+        has("رسالة من الإدارة"); shot("msg_sheet"); AccMock.msg = false; tapIs("حسناً"); gone("رسالة من الإدارة"); active(0)
+        AccMock.msg = true; runBlocking { Watcher.inbox() }; Thread.sleep(1500); assertEquals("no repeat", 0, active().size); AccMock.msg = false
     }
     @Test fun d_card() {
         start("user", "route" to "deals"); val add = lab("ضيف لمنتجاتي", 40000); if (add.visibleBounds.bottom > d.displayHeight * 85 / 100) up()
@@ -102,9 +106,10 @@ class UiTest {
     private fun tapLow(t: String) { is_(t); if (d.findObjects(By.text(t)).none { it.visibleBounds.bottom < d.displayHeight * 95 / 100 }) up(); d.findObjects(By.text(t)).maxByOrNull { it.visibleBounds.top }!!.click() }
     @Test fun i_forgot() { start("out"); tapHas("نسيت رمز PIN"); has("إعادة تعيين رمز PIN"); put(0, "01000004521"); put(1, "739154"); put(2, "739154"); hide(); tapLow("متابعة"); has("الرقم المطلوب في تليجرام"); has("47"); shot("auth_pick") }
     @Test fun j_admin() {
-        start("admin", "route" to "admin"); has("إدارة", 30000); has("المستخدمون"); shot("ad_home"); fun page(t: String) { val o = d.findObject(By.text(t))?.takeIf { it.visibleBounds.bottom < d.displayHeight * 85 / 100 }; if (o == null) up(); Thread.sleep(400); d.findObjects(By.text(t)).last().click(); Thread.sleep(2500) }
+        start("admin", "route" to "admin"); has("إدارة", 30000); has("المستخدمون"); shot("ad_home")
         fun back() { tapLab("رجوع"); has("سجل العمليات"); down(); Thread.sleep(500) }
-        fun sub(t: String) { val o = d.findObject(By.text(t))?.takeIf { it.visibleBounds.bottom < d.displayHeight * 85 / 100 }; if (o == null) up(); tapHas(t); Thread.sleep(2500) }
+        fun low(t: String) = runCatching { d.findObject(By.text(t))!!.visibleBounds.bottom > d.displayHeight * 85 / 100 }.getOrDefault(true)
+        fun sub(t: String) { has("الإدارة"); if (low(t)) up(); tapHas(t); Thread.sleep(2500) }
         sub("بحث وإيقاف وحذف"); shot("ad_users"); tapHas("مستخدم تجريبي"); has("01000004521"); shot("ad_user"); tapIs("إيقاف الحساب"); tapIs("تأكيد"); has("إلغاء إيقاف الحساب"); up(); has("حذف الحساب نهائياً"); tapLab("رجوع"); has("بحث بالاسم"); back()
         sub("إظهار وإخفاء وترتيب"); shot("ad_stores"); tapLab("كارفور"); val h = lab("ترتيب نون مينتس").visibleBounds; d.drag(h.centerX(), h.centerY(), h.centerX(), h.centerY() - h.height() * 2, 60); Thread.sleep(1200); shot("ad_drag"); tapIs("حفظ التغييرات"); has("تم الحفظ"); say("STORES " + app.stores.joinToString { it.id }); assertFalse(app.stores.any { it.id == "carrefour" }); back()
         sub("إخفاء أو تمييز منتج"); find(By.clazz("android.widget.EditText"), 8000, "search").let { it.click(); it.text = "شاي ليبتون" }; tapLab("تمييز", 30000); has("تم الحفظ"); tapLab("امسح البحث"); has("المنتجات المميزة (1)"); shot("ad_products"); back()
