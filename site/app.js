@@ -97,10 +97,12 @@ function card(p,live){
   ${unitPrice(p)}
   ${was&&was-pr>=1&&!p.fake_discount?`<div class="save">وفّر ${fmt(was-pr)} جنيه</div>`:''}
   ${CMPON?`<div class="cmpl" data-i="${esc(p.id)}">${cmpLine(p)}</div>`:''}
-  ${CHECKED[p.store]?`<div class="chk">✓ السعر متأكد منه ${ago(CHECKED[p.store])}</div>`:''}
+  ${(t=>t?`<div class="chk">✓ السعر متأكد منه ${ago(t)}</div>`:'')(sureAt(p))}
   <div class="hotbar" title="قوة اللقطة ${sc}"><i style="width:${Math.max(4,sc)}%"></i></div>
   <div class="cfoot"><span title="آخر مرة السعر اتغير — الجامع بيتابع المنتج باستمرار">${Date.now()-new Date(p.last_change)<36e5?'🔥 السعر اتغير '+ago(p.last_change):'✅ نفس السعر من '+ago(p.last_change).replace(/^من /,'')}</span></div></div></a>`;
 }
+// آخر مرة اتأكدنا من سعر المنتج ده هو: الأحدث من لفة المتجر الكاملة، ومراجعة المنتج نفسه، وآخر تغيير
+function sureAt(p){const c=CHECKED[p.store];if(!c)return 0;return Math.max(...[c,p.last_seen,p.last_change].map(x=>+new Date(x||0)||0))}
 const skel=n=>Array.from({length:n},()=>'<div class="sk"></div>').join('');
 
 const stale=k=>{const t=HOME&&HOME.lastseen&&HOME.lastseen[k];return t&&Date.now()-new Date(t)>6*3600e3?t:null};
@@ -337,7 +339,7 @@ async function liveCheck(p){const pe=document.querySelector('.pp .price');if(!pe
   const n=document.createElement('div');n.className='livechk';n.textContent='⏳ بنتأكد من السعر دلوقتي على '+storeName(p.store)+'…';pe.after(n);
   let r;try{r=await (await fetch('/api/live?id='+encodeURIComponent(p.id))).json()}catch(e){}
   if(!document.body.contains(n))return;
-  if(!r||!r.ok){if(CHECKED[p.store]){n.className='livechk ok';n.textContent='✅ السعر متأكد منه على '+storeName(p.store)+' '+ago(CHECKED[p.store])}else n.remove();return}
+  if(!r||!r.ok){if(CHECKED[p.store]){n.className='livechk ok';n.textContent='✅ السعر متأكد منه على '+storeName(p.store)+' '+ago(sureAt(p))}else n.remove();return}
   if(!r.found||!r.in_stock){n.className='livechk bad';n.textContent='⚠️ المنتج ده مش متوفر دلوقتي على '+storeName(p.store);return}
   if(Math.abs(r.price-(+p.price))<0.01&&!!r.list===(+p.list_price>+p.price)){n.className='livechk ok';n.textContent='✅ اتأكدنا من السعر دلوقتي على '+storeName(p.store);return}
   pe.innerHTML=`<b>${fmt(r.price)} <small>ج.م</small></b>${r.list?`<s>${fmt(r.list)}</s> <span class="save">وفّر ${fmt(r.list-r.price)} ج</span>`:''}`;

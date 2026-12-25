@@ -15,7 +15,8 @@ export default async function(req){
   if(!(/^deals_feed\?select=/.test(p)||(/^products\?select=/.test(p)&&(/&store=eq\.[a-z_0-9]+&/.test(p)||/&(title=ilike|and=\((or\()?title\.ilike)/.test(p)||/&order=first_seen\.desc&/.test(p)))))return new Response('bad',{status:400});
   if(w==='none'){
     const r=await pass(p,15);
-    if(!r.ok||/[?&]store=eq\./.test(p))return r;   // متجر واحد مختار: بنعرض منتجاته هو
+    if(!r.ok||!/[?&]select=[^&]*title/.test(p))return r;
+    if(/[?&]store=eq\./.test(p)){const a=await r.json();await addBest([a],null,false);return new Response(JSON.stringify(a),{headers:r.headers})}   // متجر واحد مختار: بنعرض منتجاته هو
     const rows=await r.json();
     const m=p.match(/[?&]store=in\.\(([^)]*)\)/);
     await addBest([rows],m?m[1].split(','):null);

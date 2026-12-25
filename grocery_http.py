@@ -87,7 +87,23 @@ def _save_last():
         pass
 
 
+# آخر مراجعة لكل منتج، للمتاجر اللي لفتها الكاملة طويلة بس. بتتكتب مرة في آخر التشغيل
+CHECKED = {}
+
+
+def mark_items(store, m, at_once=3000):
+    m = list(m.items())
+    for i in range(0, len(m), at_once):
+        r = rpc("mark_items", {"token": TOKEN, "p_store": store, "items": dict(m[i:i + at_once])})
+        log(store, "checked times", len(m[i:i + at_once]), r)
+        if r is None:
+            return False
+    return True
+
+
 def push(item, force=False):
+    if item and item["store"] in ("spinneys", "talabat"):
+        CHECKED.setdefault(item["store"], {})[str(item["pid"])] = int(time.time())
     if item:
         k = item["store"] + ":" + str(item["pid"])
         v = [item.get("price"), item.get("list_price"), bool(item.get("in_stock")), int((time.time() + (zlib.crc32(k.encode()) % 432000)) // 432000)]  # + إعادة كتابة كل ٥ أيام عشان المنتج مايتخفاش
@@ -180,17 +196,24 @@ def spin_plan(st, urls, lists, now):
     seen, dead, known = st["seen"], st["dead"], st["known"]
     age = lambda k: seen.get(k, 0)
     fresh = [k for k in urls if k not in known and k not in dead]                                   # لينكات جديدة لسه متفتحتش
-    deals = sorted((k for k, r in known.items() if r[2] and k in urls and k not in dead and age(k) < now - 6 * 3600), key=age)
+    deals = sorted((k for k, r in known.items() if r[2] and k in urls and k not in dead and age(k) < now - 4 * 3600), key=age)
     ls = sorted((u for u in lists if st["lists"].get(u, 0) < now - 12 * 3600), key=lambda u: st["lists"].get(u, 0))
     # 404: منتج معروف نتأكد منه تاني بعد ٦ ساعات، والباقي مرة كل أسبوعين
     back = sorted((k for k, v in dead.items() if k in urls and now - v[0] > (6 * 3600 if k in known and v[1] < 2 else 14 * 86400)), key=lambda k: (k not in known, dead[k][0]))
     rest = sorted((k for k in known if k in urls and k not in dead), key=age)
     # طول ما فيه منتجات متراجعتش من يومين: أغلب الطلبات ليها (نفس عدد الطلبات، توزيع مختلف). أول ما تخلص نرجع للتوزيع العادي
     late = sum(age(k) < now - 48 * 3600 for k in rest)
-    nf, nl, nd, nb = (10, 15, 25, 5) if late > 300 else (40, 60, 70, 20)
+    # العروض ليها نص الطلبات (~٣١٠ في اللفة) عشان سعرها يفضل جديد. طلب يوسف
+    nf, nl, nd, nb = (10, 15, 100, 5) if late > 300 else (15, 55, 155, 15)
     head = [("p", k) for k in fresh[:nf]] + [("l", u) for u in ls[:nl]] + [("p", k) for k in deals[:nd]] + [("p", k) for k in back[:nb]]
     used = {k for _, k in head}
     return head + [("p", k) for k in rest if k not in used][:SPIN_BATCH]
+
+
+def spin_deals(st, urls, now):
+    """عمر مراجعة العروض: العدد، واللي عدّى عليه ٦ و١٢ ساعة."""
+    a = [now - st["seen"].get(k, 0) for k, r in st["known"].items() if r[2] and k in urls and k not in st["dead"]]
+    return {"deals": len(a), "d6": sum(x > 6 * 3600 for x in a), "d12": sum(x > 12 * 3600 for x in a)}
 
 
 def spinneys():
@@ -266,7 +289,10 @@ def spinneys():
         mark("spinneys", min(ages))
     # تقدم المراجعة: سطر واحد كل لفة، عشان نعرف الجامع ماشي ولا واقف من غير ما نستنى اللفة الطويلة تخلص
     rpc("collector_set_state", {"token": TOKEN, "k": "spinneys_progress", "v": {"at": int(time.time()), "req": c["req"], "got": len(got), "never": sum(a == 0 for a in ages),
-                                "h48": sum(a < now - 48 * 3600 for a in ages), "h24": sum(a < now - 86400 for a in ages), "all": len(ages)}})
+                                "h48": sum(a < now - 48 * 3600 for a in ages), "h24": sum(a < now - 86400 for a in ages), "all": len(ages), **spin_deals(st, urls, now)}})
+    if not st.get("sent"):   # أول مرة: الأوقات اللي الجامع فاكرها أصلاً لكل المنتجات
+        st["sent"] = mark_items("spinneys", {r[0]: st["seen"][k] for k, r in st["known"].items() if st["seen"].get(k)})
+        json.dump(st, open(f, "w"))
     log("spinneys done", len(got), "products |", c, "| لسه متراجعوش", sum(a == 0 for a in ages), "| أقدم من يوم", sum(a < now - 86400 for a in ages), "من", len(ages))
     return len(got)
 
@@ -514,3 +540,5 @@ if __name__ == "__main__":
         except Blocked as e:
             log(name, "blocked — stopping politely:", e)
         push(None, force=True)
+        if CHECKED.get(name):
+            mark_items(name, CHECKED[name])
