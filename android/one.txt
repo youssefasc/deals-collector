@@ -1,0 +1,4 @@
+id=51709351025
+api=26
+target=default
+tests=k_images d_card a_drop b_drop_again h_signup

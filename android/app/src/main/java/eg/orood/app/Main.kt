@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import android.os.Bundle
+import android.provider.Settings
 import android.view.ViewGroup
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -42,7 +43,10 @@ class MainActivity : ComponentActivity() {
     /** خط الموبايل الكبير بيكبر التطبيق لحد ٣٥٪ بس، عشان الشاشات متتكسرش */
     override fun attachBaseContext(b: Context) = super.attachBaseContext(if (b.resources.configuration.fontScale > 1.35f) b.createConfigurationContext(Configuration().apply { fontScale = 1.35f }) else b)
     override fun onCreate(b: Bundle?) {
-        super.onCreate(b); enableEdgeToEdge(SystemBarStyle.light(0, 0), SystemBarStyle.light(0, 0)); if (BuildConfig.MOCK) Debug.setup(intent); if (b == null) route(intent)
+        super.onCreate(b)
+        // زراير النظام التلاتة ليها خلفية بيضا خفيفة عشان متدخلش في الكلام اللي تحتها، والموبايلات اللي بالسحب من غير خلفية
+        val nav = if (Settings.Secure.getInt(contentResolver, "navigation_mode", 0) == 2) 0 else 0xd9ffffff.toInt(); enableEdgeToEdge(SystemBarStyle.light(0, 0), SystemBarStyle.light(nav, nav))
+        if (BuildConfig.MOCK) Debug.setup(intent); if (b == null) route(intent)
         setContent { CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) { MaterialTheme(lightColorScheme(primary = Deep, surface = Color.White, background = Bg)) { Root() } } }
         // على أندرويد ٨ النظام بيختار أول خانة كتابة لوحده، فالكيبورد كان بيفتح مع التطبيق
         findViewById<ViewGroup>(android.R.id.content).apply { descendantFocusability = ViewGroup.FOCUS_BEFORE_DESCENDANTS; isFocusable = true; isFocusableInTouchMode = true; defaultFocusHighlightEnabled = false; requestFocus() }
