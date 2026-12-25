@@ -47,8 +47,13 @@ def tap(n):
     sh("input tap %d %d" % mid(n)); time.sleep(1.2)
 
 
+def hide():
+    if "mInputShown=true" in sh("dumpsys input_method | grep mInputShown"):
+        sh("input keyevent 4"); time.sleep(1.5)
+
+
 def field(i, v):
-    f = sorted((n for n in nodes() if n[1].endswith("EditText")), key=lambda n: n[2][1]); tap(f[i]); sh("input text " + v); time.sleep(1); sh("input keyevent 111"); time.sleep(1)
+    f = sorted((n for n in nodes() if n[1].endswith("EditText")), key=lambda n: n[2][1]); tap(f[i]); sh("input text " + v); time.sleep(1.5); hide()
 
 
 def shot(n):
