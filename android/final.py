@@ -83,8 +83,8 @@ if int(sh("getprop ro.build.version.sdk") or 0) >= 33:
 adb("logcat", "-c"); print(sh(f"am start -W -n {P}/.MainActivity | grep TotalTime").strip()); ok("opens", find("تسجيل حساب جديد", 60)); shot("login")
 field(0, "01000000000"); ok("typed number shows", find("01000000000", 8)); shot("typing"); field(1, "135792"); tap(find("تسجيل الدخول", last=True)); ok("real server answers a wrong login", find("غير صحيح", 25)); shot("wrong")
 tap(find("تسجيل حساب جديد")); ok("sign-up page", find("إنشاء حساب جديد")); f = sorted((n for n in nodes() if n[1].endswith("EditText")), key=lambda n: n[2][1]); ok("4 fields", len(f) == 4, str(len(f)))
-field(0, "Android%stest"); field(2, "482915"); field(3, "482915"); tap(find("متابعة")); v = find("فتح تليجرام", 25); ok("real sign-up starts and asks for Telegram", v); time.sleep(5); ok("keeps waiting", find("في انتظار التأكيد", 10)); shot("verify")
+field(0, "Android%stest"); field(2, "482915"); field(3, "482915"); tap(find("متابعة")); v = find("فتح تليجرام", 25, last=True); ok("real sign-up starts and asks for Telegram", v); time.sleep(5); ok("keeps waiting", find("في انتظار التأكيد", 10)); shot("verify")
 if v:
     tap(v); time.sleep(6); print("opened:", re.findall(r"mResumedActivity.*|topResumedActivity.*", sh("dumpsys activity activities"))[:1]); shot("telegram"); sh(f"am start -n {P}/.MainActivity"); time.sleep(2); tap(find("تغيير الرقم")); ok("cancel", find("إنشاء حساب جديد"))
-j = sh(f"dumpsys jobscheduler | grep -A40 'JOB #.*{P}' | grep -iE 'PERIODIC|network' | head -3"); ok("background check scheduled", "PERIODIC" in j, " ".join(j.split())[:160])
+j = sh(f"dumpsys jobscheduler | grep -A60 'JOB #.*{P}' | grep -E 'PERIODIC' | head -2"); ok("background check scheduled", "PERIODIC" in j, " ".join(j.split())[:160])
 c = adb("logcat", "-d", "-s", "AndroidRuntime:E"); ok("no crashes", "FATAL" not in c, c[-1500:] if "FATAL" in c else ""); sys.exit(fail)
