@@ -1,0 +1,9 @@
+
+eg.orood.app.UiTest:
+OROOD STORES noon_minutes, talabat, spinneys, hyperone, breadfast.
+
+Time: 102.964
+
+OK (1 test)
+
+
