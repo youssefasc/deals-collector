@@ -7,6 +7,7 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.net.Uri
 import android.util.LruCache
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.*
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -24,6 +25,7 @@ import androidx.compose.material.icons.outlined.*
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -180,6 +182,7 @@ fun storeBg(k: String) = hex(AppState.colors[k]?.first ?: 0xf3f4f6); fun storeFg
         DropdownMenu(o, { o = false }, containerColor = Color.White) { opts.forEach { (k, t) -> DropdownMenuItem({ Tx(t, 14.0, if (k == sort) K else B, if (k == sort) Deep else Ink) }, { set(k); o = false }) } } } }
 @Composable fun Skeleton(h: Int = 300, m: Modifier = Modifier) { val t = rememberInfinite(); Box(m.fillMaxWidth().height(h.dp).clip(RoundedCornerShape(20.dp)).background(Color.White).drawBehind { val x = size.width * (t * 2 - 0.5f); drawRect(Brush.horizontalGradient(listOf(Color.Transparent, hex(0xeef0f4), Color.Transparent), x - size.width / 2, x + size.width / 2)) }) }
 @Composable private fun rememberInfinite(): Float { val i = androidx.compose.animation.core.rememberInfiniteTransition(label = ""); val v by i.animateFloat(0f, 1f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(1200)), label = ""); return v }
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable fun Refresh(f: suspend () -> Unit, c: @Composable BoxScope.() -> Unit) { var on by remember { mutableStateOf(false) }; PullToRefreshBox(on, { main.launch { on = true; try { f() } finally { on = false } } }, Modifier.fillMaxSize(), content = c) }
 val BAR = 104.dp     // مكان الشريط اللي تحت
 

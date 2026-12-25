@@ -109,7 +109,8 @@ object Feed {
     Column(Modifier.padding(horizontal = 16.dp)) { Text(androidx.compose.ui.text.buildAnnotatedString { append(a); pushStyle(androidx.compose.ui.text.SpanStyle(Deep)); append(b); pop(); append(c) }, style = ty(21.0, K)); Tx((all?.let { fmt(it) + " منتج بنتابعه · " } ?: "") + (n?.let { fmt(it) + " منهم عليه عرض" } ?: "بيتحدث لحظياً ⚡"), 13.0, M, Mute) } }
 @OptIn(ExperimentalLayoutApi::class)
 @Composable private fun FilterSheet(f0: Filter, apply: (Filter) -> Unit) { var d by remember { mutableStateOf(f0) }
-    @Composable fun H(t: String) = Tx(t, 15.0, K, m = Modifier.padding(top = 8.dp)); @Composable fun Fl(c: @Composable FlowRowScope.() -> Unit) = FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = c)
+    @Composable fun H(t: String) = Tx(t, 15.0, K, m = Modifier.padding(top = 8.dp))
+    @Composable fun Fl(c: @Composable FlowRowScope.() -> Unit) = FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = c)
     Column { Column(Modifier.weight(1f, false).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp), Arrangement.spacedBy(10.dp)) {
         if (d.store.isEmpty()) { H("المتاجر (اختار متجر أو أكتر)"); Fl { app.liveStores.forEach { s -> Chip(s.name, s.id in d.stores, { StoreLogo(s, 20) }) { d = d.copy(stores = if (s.id in d.stores) d.stores - s.id else d.stores + s.id) } } } }
         H("القسم"); Fl { app.cats.forEach { c -> Chip(c.name, d.cat == c.id, { Text(c.icon) }) { d = d.copy(cat = c.id) } } }
@@ -172,7 +173,8 @@ private val seenItems = HashMap<String, Product>()
 }
 @Composable private fun Chart(h: List<Pair<Long, Double>>) { val tm = rememberTextMeasurer(); val st = ty(11.0, c = Mute); val ys = h.map { it.second }; val lo = ys.min() * 0.97; val hi = maxOf(ys.max() * 1.03, lo + 1)
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) { Canvas(Modifier.fillMaxWidth().box(14, Bg, null).padding(12.dp).height(190.dp).semantics { contentDescription = "رسم تاريخ السعر، من ${fmt(ys.min())} إلى ${fmt(ys.max())} جنيه" }) {
-        val l = 40.dp.toPx(); val b = 22.dp.toPx(); val w = size.width - l; val hh = size.height - b; val t0 = h.first().first; val t1 = maxOf(System.currentTimeMillis(), t0 + 1); val pts = h + (t1 to ys.last()); fun X(t: Long) = l + w * ((t - t0).toFloat() / (t1 - t0)); fun Y(v: Double) = (hh * (1 - (v - lo) / (hi - lo))).toFloat()
+        val l = 40.dp.toPx(); val b = 22.dp.toPx(); val w = size.width - l; val hh = size.height - b; val t0 = h.first().first; val t1 = maxOf(System.currentTimeMillis(), t0 + 1); val pts = h + (t1 to ys.last()); fun X(t: Long) = l + w * ((t - t0).toFloat() / (t1 - t0))
+        fun Y(v: Double) = (hh * (1 - (v - lo) / (hi - lo))).toFloat()
         for (i in 0..3) { val v = lo + (hi - lo) * i / 3; drawLine(hex(0xe3e6ec), Offset(l, Y(v)), Offset(size.width, Y(v)), 1.dp.toPx()); drawText(tm, fmt(v), Offset(0f, (Y(v) - 9.dp.toPx()).coerceIn(0f, hh - 14.dp.toPx())), st) }
         val path = Path().apply { moveTo(X(pts[0].first), Y(pts[0].second)); for (i in 1 until pts.size) { lineTo(X(pts[i].first), Y(pts[i - 1].second)); lineTo(X(pts[i].first), Y(pts[i].second)) } }
         drawPath(Path().apply { addPath(path); lineTo(size.width, hh); lineTo(l, hh); close() }, Brush.verticalGradient(listOf(Brand.copy(alpha = .2f), Brand.copy(alpha = 0f)), 0f, hh)); drawPath(path, Brand, style = Stroke(2.5.dp.toPx()))

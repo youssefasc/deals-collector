@@ -51,7 +51,8 @@ object Debug { fun setup(i: Intent?) { val m = i?.getStringExtra("mock") ?: retu
         suspend fun f(q: String, n: Int) = runCatching { API.feed("search?q=${API.enc(q)}&sort=rel&limit=$n&offset=0") }.getOrDefault(emptyList()).map { it.copy(best = emptyList()) }
         if (app.cmp.isEmpty()) app.refresh(); val x = f("قهوة", 4); val mol = runCatching { API.products(listOf("noon_minutes:Z4511A400F5CE1B36996EZ-1", "breadfast:42373819", "spinneys:461487", "breadfast:1018754", "breadfast:1018625")) }.getOrDefault(emptyList())
         app.fam = emptyMap(); app.bases = emptyMap(); app.favs = mol + x.mapIndexed { i, p -> if (i == 1) p.copy(price = p.price + 15) else p }; if (x.size > 2) app.muted = setOf(x[2].id); app.loadFam()
-        if (x.size > 3) { fun n(k: String, p: Product, o: Double, h: Double, s: String) = Note(k, p.id, p.id, p.title, p.image, s, p.store, p.price, o, at = System.currentTimeMillis() - (h * 3600_000).toLong(), read = h > 5); app.notes = listOf(n("drop", x[1], x[1].price + 15, .4, x[1].store), n("cheaper", x[0], x[0].price + 6.5, 2.0, "carrefour"), n("back", x[3], x[3].price, 27.0, x[3].store)) }
+        if (x.size > 3) { fun n(k: String, p: Product, o: Double, h: Double, s: String) = Note(k, p.id, p.id, p.title, p.image, s, p.store, p.price, o, at = System.currentTimeMillis() - (h * 3600_000).toLong(), read = h > 5)
+            app.notes = listOf(n("drop", x[1], x[1].price + 15, .4, x[1].store), n("cheaper", x[0], x[0].price + 6.5, 2.0, "carrefour"), n("back", x[3], x[3].price, 27.0, x[3].store)) }
         val l = ArrayList<ListItem>(); for (q in listOf("لبن جهينة كامل الدسم 1 لتر", "زيت كريستال", "ارز الضحى", "شاي ليبتون", "تونة صن شاين")) f(q, 20).firstOrNull { (app.cmp[it.id]?.first ?: 0) >= 3 }?.let { l.add(ListItem(it, if (q.startsWith("لبن")) 2 else 1)) }; app.list = l; app.loadOffers()
     } }
 
