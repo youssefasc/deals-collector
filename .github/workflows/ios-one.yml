@@ -5,20 +5,17 @@ permissions: {contents: write}
 concurrency: {group: ios-one, cancel-in-progress: true}
 jobs:
   one:
-    strategy: {fail-fast: false, matrix: {os: [macos-26, xcode-27]}}
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    strategy: {fail-fast: false, matrix: {ref: [82695fb, 422c574]}}
+    runs-on: xcode-27
+    timeout-minutes: 45
     defaults: {run: {working-directory: ios}}
     steps:
       - uses: actions/checkout@v4
-      - run: xcodebuild -version && (which xcodegen || HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen) && xcodegen generate
+        with: {fetch-depth: 0}
+      - run: git checkout -q ${{ matrix.ref }} && (which xcodegen || HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen) && xcodegen generate
       - run: |
-          DEV=$(xcrun simctl list devices available -j | python3 -c "import sys,json,re;d=json.load(sys.stdin)['devices'];c=[(k,int(re.findall(r'\d+',x['name'])[0]),x['udid']) for k in d if 'iOS' in k for x in d[k] if re.fullmatch(r'iPhone \d+ Pro',x['name'])];c.sort();print(c[-1][2]);print(c[-1],file=sys.stderr)")
+          DEV=$(xcrun simctl list devices available -j | python3 -c "import sys,json,re;d=json.load(sys.stdin)['devices'];c=[(k,int(re.findall(r'\d+',x['name'])[0]),x['udid']) for k in d if 'iOS' in k for x in d[k] if re.fullmatch(r'iPhone \d+ Pro',x['name'])];c.sort();print(c[-1][2])")
           xcrun simctl boot $DEV; xcrun simctl bootstatus $DEV -b >/dev/null; sleep 20
-          xcodebuild -project Orood.xcodeproj -scheme Orood -destination "id=$DEV" -derivedDataPath dd CODE_SIGNING_ALLOWED=NO -only-testing:OroodUITests/DropTests/testAdminMessageArrivesAsNotification test 2>&1 | tee test.log | grep -E "error:|^BANNER|Test Case.*(passed|failed)|TEST " || true
-          mkdir -p out && cp /tmp/orood_msg*.png out/ 2>/dev/null; grep -q "TEST SUCCEEDED" test.log
-      - name: Save output to a branch
-        if: always()
-        run: |
-          mkdir -p out && cd out && git init -q -b ios-one-out-${{ matrix.os }} && git config user.name bot && git config user.email bot@users.noreply.github.com && git add -A && git commit -qm one --allow-empty
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ios-one-out-${{ matrix.os }}
+          A="-project Orood.xcodeproj -scheme Orood -destination id=$DEV -derivedDataPath dd CODE_SIGNING_ALLOWED=NO -only-testing:OroodUITests/DropTests/testAdminMessageArrivesAsNotification"
+          xcodebuild $A build-for-testing 2>&1 | tail -1
+          for n in 1 2 3 4; do echo "ROUND $n ${{ matrix.ref }}"; xcrun simctl uninstall $DEV eg.orood.app; xcodebuild $A test-without-building 2>&1 | grep -E "^BANNER|Test Case.*(passed|failed)" || true; done
