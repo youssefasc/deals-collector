@@ -1,0 +1,24 @@
+
+eg.orood.app.UiTest:
+OROOD RAW 200 image/png 104360 TLS_1_3 ok https://i.ibb.co/5hnYPcx1/Picture1-2.png
+OROOD RAW 200 image/png 519823 TLS_1_3 ok https://cdn.breadfast.com/wp-content/uploads/73e79ed9369ecfb17aca074b3
+OROOD RAW 200 image/jpeg 35397 TLS_1_3 ok https://cdn.mafrservices.com/pim-content/EGY/media/product/619900/1787
+OROOD RAW 200 image/webp 33232 TLS_1_3 ok https://mcprod.hyperone.com.eg/media/catalog/product/cache/8d4e6327d79
+OROOD RAW 200 image/webp 14128 TLS_1_3 ok https://f.nooncdn.com/p/pzsku/ZC1ED3C78966D16AF7823Z/45/_/1777605601/9
+OROOD RAW 200 image/webp 6564 TLS_1_3 ok https://mcprod.spinneys-egypt.com/media/catalog/product/cache/74c1057f
+OROOD RAW 200 image/webp; width=400; height=400 8880 TLS_1_3 ok https://talabat.dhmedia.io/image/product-information-management/65e97c
+OROOD RAW 200 image/webp 18674 TLS_1_3 ok https://wsrv.nl/?w=400&output=webp&url=i.ibb.co%2F5hnYPcx1%2FPicture1-
+OROOD IMG TOTAL 30 of 30 in 5825ms
+OROOD HEAP 192MB used 32MB native 69MB
+OROOD LIVE carrefour 30 of 30 in 3058ms median 1103ms max 3058ms
+OROOD LIVE talabat 30 of 30 in 856ms median 393ms max 848ms
+OROOD LIVE noon_minutes 30 of 30 in 584ms median 385ms max 581ms
+OROOD LIVE spinneys 30 of 30 in 676ms median 429ms max 652ms
+OROOD LIVE hyperone 30 of 30 in 561ms median 291ms max 560ms
+OROOD LIVE breadfast 30 of 30 in 887ms median 437ms max 881ms.
+
+Time: 21.029
+
+OK (1 test)
+
+
