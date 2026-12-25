@@ -55,6 +55,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import kotlinx.coroutines.Dispatchers
@@ -85,7 +86,7 @@ val Cairo = FontFamily(Font(R.font.cairo_medium, FontWeight.Medium), Font(R.font
 val M = FontWeight.Medium; val B = FontWeight.Bold; val X = FontWeight.ExtraBold; val K = FontWeight.Black
 fun ty(s: Double, w: FontWeight = B, c: Color = Ink) = TextStyle(fontFamily = Cairo, fontSize = s.sp, fontWeight = w, color = c)
 @Composable fun Tx(t: String, s: Double = 14.0, w: FontWeight = B, c: Color = Ink, m: Modifier = Modifier, lines: Int = Int.MAX_VALUE, min: Int = 1, center: Boolean = false, strike: Boolean = false) =
-    Text(t, m, style = ty(s, w, c), maxLines = lines, minLines = min, overflow = TextOverflow.Ellipsis, textAlign = if (center) TextAlign.Center else null, textDecoration = if (strike) TextDecoration.LineThrough else null)
+    Text(t, m, style = ty(s, w, c).copy(textDirection = TextDirection.Content), maxLines = lines, minLines = min, overflow = TextOverflow.Ellipsis, textAlign = if (center) TextAlign.Center else if (LocalLayoutDirection.current == LayoutDirection.Rtl) TextAlign.Right else TextAlign.Left, textDecoration = if (strike) TextDecoration.LineThrough else null)
 fun Modifier.press(label: String? = null, on: Boolean = true, long: (() -> Unit)? = null, f: () -> Unit): Modifier = composed {
     val i = remember { MutableInteractionSource() }; val p by i.collectIsPressedAsState(); val s by animateFloatAsState(if (p) 0.97f else 1f, label = "")
     scale(s).combinedClickable(i, null, on, onLongClick = long, onClick = f).then(if (label != null) Modifier.semantics { contentDescription = label } else Modifier)
@@ -185,6 +186,8 @@ fun storeBg(k: String) = hex(AppState.colors[k]?.first ?: 0xf3f4f6); fun storeFg
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable fun Refresh(f: suspend () -> Unit, c: @Composable BoxScope.() -> Unit) { var on by remember { mutableStateOf(false) }; PullToRefreshBox(on, { main.launch { on = true; try { f() } finally { on = false } } }, Modifier.fillMaxSize(), content = c) }
 val BAR = 104.dp     // مكان الشريط اللي تحت
+/** لما الصفحة تطلع لفوق، المحتوى ميتداخلش مع الساعة والبطارية */
+@Composable fun TopShade(st: LazyListState) { val on by remember { derivedStateOf { st.firstVisibleItemIndex > 0 || st.firstVisibleItemScrollOffset > 24 } }; if (on) Box(Modifier.fillMaxWidth().background(Bg.copy(alpha = .94f)).statusBarsPadding()) }
 
 // ───── الكارت
 @OptIn(ExperimentalLayoutApi::class)

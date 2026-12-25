@@ -38,7 +38,8 @@ import java.util.Locale
 private val STAT = 16.dp
 // ═════ الرئيسية
 @Composable fun HomeScreen() = Refresh({ acc.boot(); app.refresh() }) {
-    LazyColumn(Modifier.fillMaxSize().background(Bg), rememberLazyListState(), PaddingValues(bottom = BAR)) {
+    val st = rememberLazyListState()
+    LazyColumn(Modifier.fillMaxSize().background(Bg), st, PaddingValues(bottom = BAR)) {
         item { Box { TopBar(56); Stats(Modifier.align(Alignment.BottomCenter).padding(horizontal = 16.dp).offset(y = 38.dp)) }; Spacer(Modifier.height(38.dp)) }
         if (app.failed && app.home == null) item { Empty("📡", "مفيش اتصال بالإنترنت", "جرّب تاني") { main.launch { app.refresh() } } }
         item { Tx("المتاجر", 19.0, K, m = Modifier.padding(start = 16.dp, end = 16.dp, top = 22.dp, bottom = 10.dp)); StoreGrid() }
@@ -52,6 +53,7 @@ private val STAT = 16.dp
             listOf(Triple("⏰", "بنتابع على طول", "بنقرا أسعار آلاف المنتجات من المتاجر المصرية كذا مرة في اليوم."), Triple("🔎", "بنكشف الخصم الوهمي", "بنقارن سعر المنتج بتاريخه، ولو الخصم متضخم بنعلّم عليه."), Triple("💸", "إنت بتوفّر", "تعرف إيه اللي نزل سعره دلوقتي وتشتري في الوقت الصح.")).forEach { (i, t, s) -> Row(Modifier.fillMaxWidth().box(line = Line).padding(16.dp), Arrangement.spacedBy(12.dp)) { Text(i, fontSize = 28.sp); Column(Modifier.weight(1f), Arrangement.spacedBy(2.dp)) { Tx(t, 16.0, K); Tx(s, 13.5, M, Mute) } } } } }
         item { Tx("الأسعار متاخدة من موقع أو تطبيق كل متجر، وممكن تختلف حسب الفرع أو تتغير خلال اليوم. عروض متتفوتش مش تابع لأي متجر. اتأكد دايماً من السعر قبل ما تدفع.", 12.5, M, Mute, Modifier.padding(horizontal = 16.dp, vertical = 24.dp)) }
     }
+    TopShade(st)
 }
 @Composable private fun Stats(m: Modifier) { val h = app.home; val all = h?.num("all_total") ?: 0.0
     Row(m.fillMaxWidth().box(22, line = hex(0xece5da)).padding(vertical = 14.dp)) { listOf(Triple(fmt(h?.num("total")), "عرض شغال", Brand), Triple(if (all >= 10000) "${Math.round(all / 1000)}K" else if (all > 0) fmt(all) else "", "منتج", Ink), Triple(fmt(h?.num("drops_24h")), "سعر نزل", Ink)).forEach { (n, l, c) -> Column(Modifier.weight(1f).semantics(true) {}, horizontalAlignment = Alignment.CenterHorizontally) { Tx(n.ifEmpty { "—" }, 22.0, K, c); Tx(l, 12.0, c = Mute) } } } }
@@ -100,7 +102,7 @@ object Feed {
         } }
         if (Feed.rows.isEmpty()) { if (Feed.error) item { Empty("📡", "حصلت مشكلة في الاتصال", "جرّب تاني") { main.launch { Feed.reset(app.filter) } } } else if (Feed.loading || !Feed.done) skeletons() else item { Empty("🤷‍♂️", if (f.q.isEmpty()) "مفيش عروض بالفلتر دا دلوقتي" else "مفيش منتج بالاسم دا — جرّب كلمة أقصر", "امسح الفلاتر") { app.openDeals() } } }
         else { cards(Feed.rows) { main.launch { Feed.next(app.filter) } }; item("end") { Box(Modifier.fillMaxWidth().heightIn(min = 60.dp), Alignment.Center) { if (Feed.error) Box(Modifier.press { main.launch { Feed.next(app.filter) } }.padding(12.dp)) { Tx("حصلت مشكلة — جرّب تاني", 14.0, X, hex(0xd9480f)) } else if (Feed.done) Tx("✅ ده كل اللي موجود", 13.0, c = Mute) else CircularProgressIndicator(Modifier.size(26.dp), Deep, 3.dp) } } }
-    } }
+    }; TopShade(st) }
     if (sheet) ModalBottomSheet({ sheet = false }, sheetState = rememberModalBottomSheetState(true), containerColor = Bg) { FilterSheet(f) { app.filter = it; sheet = false } }
 }
 @Composable private fun Title(f: Filter) { val sn = if (f.store.isEmpty()) "" else app.store(f.store).name; val cn = allCats.firstOrNull { it.id == f.cat && f.cat.isNotEmpty() }?.name ?: ""
@@ -141,7 +143,7 @@ private val seenItems = HashMap<String, Product>()
                 else if (Math.abs(pr - q.price) < 0.01 && (r.num("list") != null) == ((q.listPrice ?: 0.0) > q.price)) "✅ اتأكدنا من السعر دلوقتي على $n" to true else { p = q.copy(price = pr, listPrice = r.num("list")); ("⚠️ السعر اتغير على $n: بقى ${fmt(pr)} ج" + if (r.num("list") == null) " (العرض خلص)" else "") to false } }
     } }
     Column(Modifier.fillMaxSize().background(Bg)) {
-        NavHead("") { p?.let { x -> Box(Modifier.press("مشاركة") { share(x) }.size(44.dp).clip(CircleShape).background(Color.White).border(1.dp, Hair, CircleShape), Alignment.Center) { Ic(Icons.Outlined.Share, 20) } } }
+        NavHead("") { p?.let { x -> Box(Modifier.press("مشاركة") { share(x) }.size(44.dp).clip(CircleShape).background(Color.White).border(1.dp, Hair, CircleShape), Alignment.Center) { Ic(Icons.Outlined.Share, 20, Deep) } } }
         val x = p
         Box(Modifier.weight(1f)) { if (x == null) { if (missing) Empty("🤷‍♂️", "المنتج مش موجود أو اتشال", "شوف العروض") { app.openDeals() } else Skeleton(520, Modifier.padding(16.dp)) }
             else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 20.dp)) { Body(x, full, hist, group, live); if (similar.isNotEmpty()) { Tx("عروض شبهه", 19.0, K, m = Modifier.padding(start = 16.dp, end = 16.dp, top = 22.dp, bottom = 10.dp)); Rail(similar) } } }
