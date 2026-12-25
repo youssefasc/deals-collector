@@ -3,6 +3,7 @@ package eg.orood.app
 import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.os.Bundle
 import android.provider.Settings
@@ -43,7 +44,7 @@ class MainActivity : ComponentActivity() {
     /** خط الموبايل الكبير بيكبر التطبيق لحد ٣٥٪ بس، عشان الشاشات متتكسرش */
     override fun attachBaseContext(b: Context) = super.attachBaseContext(if (b.resources.configuration.fontScale > 1.35f) b.createConfigurationContext(Configuration().apply { fontScale = 1.35f }) else b)
     override fun onCreate(b: Bundle?) {
-        super.onCreate(b)
+        super.onCreate(b); if (resources.configuration.smallestScreenWidthDp >= 600) requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_FULL_USER      // طولي على الموبايل، وبيلف على التابلت، زي الآيفون والآيباد
         // زراير النظام التلاتة ليها خلفية بيضا خفيفة عشان متدخلش في الكلام اللي تحتها، والموبايلات اللي بالسحب من غير خلفية
         val nav = if (Settings.Secure.getInt(contentResolver, "navigation_mode", 0) == 2) 0 else 0xd9ffffff.toInt(); enableEdgeToEdge(SystemBarStyle.light(0, 0), SystemBarStyle.light(nav, nav))
         if (BuildConfig.MOCK) Debug.setup(intent); if (b == null) route(intent)

@@ -40,8 +40,8 @@ jobs:
           cd ci && git init -q -b android-ci && git config user.name bot && git config user.email bot@users.noreply.github.com && git add -A && git commit -qm "build ${{ github.run_number }}" && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" android-ci
   ui:
     needs: build
-    # واحد ورا التاني: الاختبارات بتكلم سيرفر العروض الحقيقي، فمبنزحمهوش
-    strategy: {fail-fast: false, max-parallel: 1, matrix: {include: [{api: 36, target: google_apis}, {api: 34, target: google_apis}, {api: 26, target: default}]}}
+    # اتنين بس مع بعض، والردود بتتحفظ في وسيط: الاختبارات بتكلم سيرفر العروض الحقيقي، فمبنزحمهوش
+    strategy: {fail-fast: false, max-parallel: 2, matrix: {include: [{api: 26, target: default}, {api: 36, target: google_apis}, {api: 34, target: google_apis}]}}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:

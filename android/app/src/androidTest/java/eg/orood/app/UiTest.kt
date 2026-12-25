@@ -42,6 +42,7 @@ class UiTest {
     private fun is_(t: String, ms: Long = 20000) = find(By.text(t), ms, t)
     /** الشاشة ممكن تتحدث بين ما نلاقي الزرار وندوسه: بنلاقيه تاني */
     private fun tap(f: () -> UiObject2) { repeat(5) { try { f().click(); return } catch (e: androidx.test.uiautomator.StaleObjectException) { Thread.sleep(500) } }; f().click() }
+    private fun tap2(f: () -> Unit) { repeat(5) { try { f(); return } catch (e: androidx.test.uiautomator.StaleObjectException) { Thread.sleep(400) } } }
     private fun tapHas(t: String, ms: Long = 20000) = tap { has(t, ms) }
     private fun tapLab(t: String, ms: Long = 20000) = tap { lab(t, ms) }
     private fun tapIs(t: String, ms: Long = 20000) = tap { is_(t, ms) }
@@ -58,7 +59,7 @@ class UiTest {
     private fun shade(t: String): UiObject2 { d.openNotification(); return look(By.textContains(t), 12000) ?: run { shot("FAIL"); throw AssertionError("notification: $t") } }
 
     /** دوسة على الإشعار: على الموبايلات القديمة الستارة بتبقى لسه بتتحرك، فممكن محتاجين دوسة تانية */
-    private fun press(t: String, then: String) { repeat(3) { tap { shade(t) }; if (look(By.text(Pattern.compile(".*" + Pattern.quote(then) + ".*", Pattern.DOTALL)), 12000) != null) return } }
+    private fun press(t: String, then: String) { repeat(4) { k -> var b = android.graphics.Rect(); tap2 { b = shade(t).visibleBounds }; d.click(b.centerX(), if (k % 2 == 0) b.centerY() else b.bottom + b.height() / 2); if (look(By.text(Pattern.compile(".*" + Pattern.quote(then) + ".*", Pattern.DOTALL)), 12000) != null) return } }
     /** سعر منتج حقيقي نزل ← إشعار ← دوسة ← صفحة المنتج */
     @Test fun a_drop() {
         start("user", "route" to "mine"); has("لسه مضفتش منتجات")
