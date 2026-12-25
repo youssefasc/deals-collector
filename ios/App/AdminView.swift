@@ -136,7 +136,7 @@ struct AdminSend: View {
                 Text("نص الرسالة").font(.cairo(16, .black))
                 TextField("", text: $body_, prompt: Text("اكتب الرسالة هنا").foregroundStyle(Color.mute), axis: .vertical).font(.cairo(15.5)).lineLimit(4...12).padding(14).group().accessibilityLabel("نص الرسالة")
                 Text("طريقة الإرسال").font(.cairo(16, .black))
-                VStack(spacing: 0) { Switch(title: "داخل التطبيق", sub: "تظهر عند فتح التطبيق", on: $inApp); Divider(); Switch(title: "تليجرام", sub: "من بوت عروض متتفوتش", on: $tg) }.group()
+                VStack(spacing: 0) { Switch(title: "داخل التطبيق", sub: "إشعار على الموبايل، وتظهر عند فتح التطبيق", on: $inApp); Divider(); Switch(title: "تليجرام", sub: "من بوت عروض متتفوتش", on: $tg) }.group()
                 ErrorLine(text: error)
                 BigButton(text: "معاينة وإرسال", busy: busy) { error = nil; if body_.trimmingCharacters(in: .whitespacesAndNewlines).count < 2 { error = Acc.text(["e": "body"]) } else if !inApp && !tg { error = Acc.text(["e": "way"]) } else { ask = true } }
                 if !sent.isEmpty {
@@ -153,7 +153,7 @@ struct AdminSend: View {
         busy = true; defer { busy = false }
         let r = await acc.admin("send", ["body": body_, "in_app": inApp, "tg": tg, "to": to.map { $0.0 as Any } ?? NSNull()])
         guard r["ok"] as? Bool == true else { error = r["e"] as? String == "net" ? Acc.offline : Acc.text(r); return }
-        body_ = ""; app.say("تم إرسال الرسالة"); await list()
+        body_ = ""; app.say("تم إرسال الرسالة"); await list(); if inApp { try? await Task.sleep(for: .seconds(2)); await acc.boot() }
     }
     private func info(_ m: J) -> String { func n(_ k: String) -> Int { (m[k] as? NSNumber)?.intValue ?? 0 }; var p = [m["to_name"] as? String ?? "الجميع", ago(parseDate(m["at"] as? String))]; if m["tg"] as? Bool == true { p.append("تليجرام: \(n("sent")) من \(n("total"))"); if n("failed") > 0 { p.append("لم تصل: \(n("failed"))") } }; return p.joined(separator: " · ") }
 }

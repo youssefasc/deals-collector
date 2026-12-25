@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import Network
 
 extension Color {
     init(hex: UInt) { self.init(red: Double(hex >> 16 & 255) / 255, green: Double(hex >> 8 & 255) / 255, blue: Double(hex & 255) / 255) }
@@ -76,11 +77,19 @@ final class ImageStore: @unchecked Sendable {
         return UIImage(cgImage: out.cropping(to: box) ?? out)
     }
 }
+/// بيعد كل مرة النت يرجع فيها أو التطبيق يتفتح
+@MainActor @Observable final class Net {
+    static let shared = Net()
+    var tick = 0
+    @ObservationIgnored private let m = NWPathMonitor()
+    private init() { m.pathUpdateHandler = { p in if p.status == .satisfied { Task { @MainActor in Net.shared.tick += 1 } } }; m.start(queue: .main) }
+}
 struct Pic: View {
     let url: String?; var px = 400; var trim = true; var placeholder = "📦"; var size: CGFloat = 40
     @State private var img: UIImage?
     @State private var dead = false
     @State private var shown: String?
+    @State private var again = 0
     var body: some View {
         ZStack {
             if let i = img { Image(uiImage: i).resizable().scaledToFit().transition(.opacity) }
@@ -88,7 +97,8 @@ struct Pic: View {
             else { RoundedRectangle(cornerRadius: 12).fill(Color(hex: 0xf4f5f8)).padding(size * 0.4) }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .task(id: url) {
+        .onChange(of: Net.shared.tick) { if dead, img == nil { again += 1 } }
+        .task(id: "\(again) \(url ?? "")") {
             guard let url, url.hasPrefix("http") else { dead = true; return }
             if shown == url, img != nil { return }
             shown = url; dead = false

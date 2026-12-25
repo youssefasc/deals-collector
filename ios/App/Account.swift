@@ -2,7 +2,9 @@ import SwiftUI
 import Security
 
 struct AccUser: Codable, Equatable { let id: Int; var name: String; let phone: String; let role: String; var admin: Bool { role == "admin" } }
-struct AccMessage: Identifiable, Equatable { let id: Int, body: String, at: Date? }
+struct AccMessage: Identifiable, Equatable { let id: Int, body: String, at: Date?
+    static func list(_ v: Any?) -> [AccMessage] { ((v as? [J]) ?? []).compactMap { m in guard let i = (m["id"] as? NSNumber)?.intValue, let b = m["body"] as? String else { return nil }; return AccMessage(id: i, body: b, at: parseDate(m["at"] as? String)) } }
+}
 typealias J = [String: Any]
 
 /// كل طلبات الحساب. السيرفر هو اللي بيراجع كل حاجة، والتطبيق مبيقررش صلاحيات
@@ -157,12 +159,12 @@ struct Saved: Codable { var favs: [Product] = []; var muted: Set<String> = []; v
         guard let r = try? await (token == nil ? Acc.call("boot", [:]) : call("boot")) else { ready = true; return }
         if let c = r["config"] as? J { app?.overlay(c) }
         if token != nil, let u = Self.user(r["user"]) { user = u; Disk.save(u, "user") }
-        messages = ((r["messages"] as? [J]) ?? []).compactMap { m in guard let i = (m["id"] as? NSNumber)?.intValue, let b = m["body"] as? String else { return nil }; return AccMessage(id: i, body: b, at: parseDate(m["at"] as? String)) }
+        messages = AccMessage.list(r["messages"]); FavWatch.told(messages)
         ready = true
         guard token != nil else { return }
         if dirty { await push() } else if let at = r["data_at"] as? String, at != Disk.load(String.self, "data_at") { if let s = await fetch(), !dirty { app?.adopt(s); Disk.save(at, "data_at") } }
     }
-    func seen() async { guard let l = messages.last?.id else { return }; messages = []; _ = try? await call("seen", ["last": l]) }
+    func seen() async { guard let l = messages.last?.id else { return }; FavWatch.clear(messages); messages = []; _ = try? await call("seen", ["last": l]) }
 }
 
 #if DEBUG
@@ -172,7 +174,7 @@ actor AccMock {
     static let args = ProcessInfo.processInfo.arguments
     static let on = args.contains("-mockuser") || args.contains("-mockadmin") || args.contains("-mockout")
     static let startUser: AccUser? = args.contains("-mockout") ? nil : AccUser(id: 1, name: "يوسف", phone: "01000000000", role: args.contains("-mockadmin") ? "admin" : "user")
-    var polls = 0, tries = 0, cfg: J = [:], off = false, sent = false
+    var polls = 0, tries = 0, cfg: J = [:], off = false, sent = false, asked = false
     private let u: J = ["id": 7, "name": "مستخدم تجريبي", "phone": "01000004521", "role": "user"]
     func reply(_ fn: String, _ b: J) -> J {
         let a = b["a"] as? J ?? [:], now = ISO8601DateFormatter().string(from: .now)
@@ -180,8 +182,9 @@ actor AccMock {
         case "login": tries += 1; return b["pin"] as? String == "482915" ? ["ok": true, "token": "mock", "user": u] : ["ok": false, "e": "bad", "left": 5 - tries]
         case "start": polls = 0; return ["ok": true, "code": String(repeating: "a", count: 32), "poll": "p", "pick": 47, "ttl": 600]
         case "poll": polls += 1; return polls < 4 ? ["ok": true, "status": "wait"] : ["ok": true, "status": "ok", "token": "mock", "user": u]
-        case "boot": return b["token"] == nil ? ["ok": true, "config": cfg] : ["ok": true, "config": cfg, "user": Self.startUser.flatMap { try? JSONSerialization.jsonObject(with: JSONEncoder().encode($0)) } ?? u, "messages": Self.args.contains("-mockmsg") ? [["id": 3, "body": "خصومات نهاية الأسبوع بدأت الآن في كل المتاجر.", "at": now]] : []]
+        case "boot": return b["token"] == nil ? ["ok": true, "config": cfg] : ["ok": true, "config": cfg, "user": Self.startUser.flatMap { try? JSONSerialization.jsonObject(with: JSONEncoder().encode($0)) } ?? u, "messages": Self.args.contains("-mockmsg") || asked ? [["id": 3, "body": "خصومات نهاية الأسبوع بدأت الآن في كل المتاجر.", "at": now]] : []]
         case "load": return ["ok": true, "data": NSNull()]
+        case "inbox": asked = true; return ["ok": true, "messages": [["id": 3, "body": "خصومات نهاية الأسبوع بدأت الآن في كل المتاجر.", "at": now]]]
         case "admin":
             switch b["act"] as? String {
             case "stats": return ["ok": true, "users": 3, "today": 1, "active": 2, "tracked": 14, "notes": 5]

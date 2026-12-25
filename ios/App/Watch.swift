@@ -75,7 +75,7 @@ enum FavWatch {
         return (out, m)
     }
     /// حساب تاني دخل على نفس الموبايل
-    static func forget() { for k in ["marks", "notes", "marks_at"] { Disk.saveRaw(Data("null".utf8), k) } }
+    static func forget() { for k in ["marks", "notes", "marks_at", "msg_told"] { Disk.saveRaw(Data("null".utf8), k) } }
     @MainActor private static var busy = false
     @MainActor private static func enter() -> Bool { if busy { return false }; busy = true; return true }
     @MainActor private static func leave() { busy = false }
@@ -96,8 +96,25 @@ enum FavWatch {
         let each = new.count > 8 ? 7 : new.count      // أكتر من ٨ مرة واحدة: الباقي في إشعار واحد، وكلهم في السجل
         for n in new.prefix(each) { await send(n) }
         if new.count > each { await send(more: new.count - each) }
+        if let t = Vault.read() { _ = try? await Acc.call("count", ["token": t, "n": new.count]) }
         return new.count
     }
+    // MARK: رسايل الإدارة: إشعار على الموبايل حتى والتطبيق مقفول
+    static func inbox() async {
+        var t = Vault.read()
+        #if DEBUG
+        if AccMock.on { t = "mock" }
+        #endif
+        guard let t, let r = try? await Acc.call("inbox", ["token": t]) else { return }
+        let last = Disk.load(Int.self, "msg_told") ?? 0, new = AccMessage.list(r["messages"]).filter { $0.id > last }
+        for m in new {
+            let c = UNMutableNotificationContent(); c.title = "عروض متتفوتش"; c.body = m.body; c.sound = .default; c.threadIdentifier = "admin"
+            try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "msg-\(m.id)", content: c, trigger: nil))
+        }
+        told(new)
+    }
+    static func told(_ l: [AccMessage]) { if let x = l.map(\.id).max(), x > (Disk.load(Int.self, "msg_told") ?? 0) { Disk.save(x, "msg_told") } }
+    static func clear(_ l: [AccMessage]) { UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: l.map { "msg-\($0.id)" }) }
     /// كل منتج بأسعاره دلوقتي في كل المتاجر. اللي طلبه فشل مبيرجعش هنا، فمبنحكمش عليه غلط. بحد أقصى ٦ طلبات مع بعض
     static func families(_ ids: [String], known: [String: [Product]]) async -> [String: [Product]]? {
         var own: [String: Product] = [:]
@@ -131,8 +148,8 @@ enum FavWatch {
         try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "more", content: c, trigger: nil))
     }
     static func schedule() {
-        guard !(Disk.load([Product].self, "favs") ?? []).isEmpty else { return }
-        let r = BGAppRefreshTaskRequest(identifier: task); r.earliestBeginDate = Date(timeIntervalSinceNow: 30 * 60)
+        guard Vault.read() != nil || !(Disk.load([Product].self, "favs") ?? []).isEmpty else { return }
+        let r = BGAppRefreshTaskRequest(identifier: task); r.earliestBeginDate = Date(timeIntervalSinceNow: 15 * 60)
         try? BGTaskScheduler.shared.submit(r)
     }
     static func status() async -> UNAuthorizationStatus { await UNUserNotificationCenter.current().notificationSettings().authorizationStatus }
@@ -145,7 +162,7 @@ final class Delegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterD
     func application(_ a: UIApplication, didFinishLaunchingWithOptions o: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool { UNUserNotificationCenter.current().delegate = self; return true }
     func userNotificationCenter(_ c: UNUserNotificationCenter, willPresent n: UNNotification) async -> UNNotificationPresentationOptions { [.banner, .list, .sound] }
     func userNotificationCenter(_ c: UNUserNotificationCenter, didReceive r: UNNotificationResponse) async {
-        guard let id = r.notification.request.content.userInfo["id"] as? String else { return }
+        let q = r.notification.request; guard let id = q.content.userInfo["id"] as? String ?? (q.identifier.hasPrefix("msg-") ? "" : nil) else { return }      // "" = رسالة من الإدارة
         await MainActor.run { if let f = Self.open { f(id) } else { Self.pending = id } }
     }
 }

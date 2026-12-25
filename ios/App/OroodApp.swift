@@ -1,4 +1,5 @@
 import SwiftUI
+import UserNotifications
 
 @main struct OroodApp: App {
     @UIApplicationDelegateAdaptor(Delegate.self) private var delegate
@@ -16,18 +17,19 @@ import SwiftUI
                 .environment(\.layoutDirection, .rightToLeft).environment(\.locale, Locale(identifier: "ar_EG@numbers=latn")).dynamicTypeSize(...DynamicTypeSize.accessibility1)
                 .task {
                     acc.app = app; app.changed = { [weak acc] in acc?.changed() }
-                    Delegate.open = { id in app.loadNotes(); app.tab = .favs; app.paths[.favs] = [.productID(id)] }
+                    Delegate.open = { id in if id.isEmpty { Task { await acc.boot() }; return }; app.loadNotes(); app.tab = .favs; app.paths[.favs] = [.productID(id)] }
                     debugRoute(); await acc.boot(); await app.refreshHome()
                 }
-                .onChange(of: phase) { _, n in if n == .active { Task { if acc.ready { await acc.boot() } }; Task { await app.refreshHome() }; Task { await FavWatch.check(); app.loadNotes() } } else if n == .background { FavWatch.schedule(); let t = UIApplication.shared.beginBackgroundTask(); Task { await acc.push(); UIApplication.shared.endBackgroundTask(t) } } }
+                .onChange(of: phase) { _, n in if n == .active { Net.shared.tick += 1; Task { if acc.ready { await acc.boot() } }; Task { await app.refreshHome() }; Task { await FavWatch.check(); app.loadNotes() } } else if n == .background { FavWatch.schedule(); let t = UIApplication.shared.beginBackgroundTask(); Task { await acc.push(); UIApplication.shared.endBackgroundTask(t) } } }
         }
-        .backgroundTask(.appRefresh(FavWatch.task)) { FavWatch.schedule(); await FavWatch.check() }
+        .backgroundTask(.appRefresh(FavWatch.task)) { FavWatch.schedule(); await FavWatch.inbox(); await FavWatch.check() }
     }
     // لصور المراجعة بس: orood --route deals
     private func debugRoute() {
         let a = ProcessInfo.processInfo.arguments
         guard let i = a.firstIndex(of: "-route"), i + 1 < a.count else { return }
         if a.contains("-testdrop") { Task { try? await Task.sleep(for: .seconds(4)); guard var p = (try? await API.feed("search?q=\(API.enc("قهوة"))&sort=rel&limit=1&offset=0"))?.first else { return }; _ = await FavWatch.ask(); p.best = []; p.price += 20; app.favs = [p]; Disk.save(app.favs, "favs"); Disk.save([String: FavWatch.Mark](), "marks"); app.clearNotes(); print("TESTDROP", await FavWatch.check(), await FavWatch.check()); app.loadNotes() } }
+        if a.contains("-testmsg") { Task { try? await Task.sleep(for: .seconds(5)); _ = await FavWatch.ask(); await FavWatch.inbox(); await FavWatch.inbox(); print("TESTMSG", await UNUserNotificationCenter.current().deliveredNotifications().count) } }
         let r = a[i + 1]; Shot.bottom = a.contains("-bottom")
 if let i = a.firstIndex(of: "-sec"), i + 1 < a.count { if a[i + 1] == "list" { app.showList = true } else { app.mine = MyTab(rawValue: a[i + 1]) ?? .items } }
         if a.contains("-seed") { Task { await app.seed() } }
@@ -42,7 +44,21 @@ enum Shot { nonisolated(unsafe) static var bottom = false }
 struct Root: View {
     @Environment(AppState.self) private var app
     @Environment(Account.self) private var acc
+    @Environment(\.scenePhase) private var phase
     var body: some View {
+        screen
+            .task(id: acc.user?.id) { if acc.user != nil, !Self.mock, await FavWatch.status() == .notDetermined { _ = await FavWatch.ask() } }
+            .task(id: phase) { while phase == .active, !Task.isCancelled { try? await Task.sleep(for: .seconds(300)); if !Task.isCancelled, acc.user != nil { await acc.boot() } } }
+            .onChange(of: Net.shared.tick) { if app.failed { Task { await app.refreshHome() } } }
+    }
+    private static var mock: Bool {
+        #if DEBUG
+        return AccMock.on
+        #else
+        return false
+        #endif
+    }
+    @ViewBuilder private var screen: some View {
         @Bindable var app = app
         let boss = acc.user?.admin ?? false
         if app.mustUpdate, !boss { Block(icon: "arrow.down.app", title: "يتوفر تحديث جديد", text: "يُرجى تحديث التطبيق للمتابعة.", button: ("تحديث التطبيق", URL(string: "sideinstaller://install?url=https://raw.githubusercontent.com/youssefasc/deals-collector/ios-out-xcode-27/Orood.ipa")!)) }
