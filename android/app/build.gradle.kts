@@ -3,7 +3,7 @@ android {
     namespace = "eg.orood.app"; compileSdk = 36
     defaultConfig {
         applicationId = "eg.orood.app"; minSdk = 26; targetSdk = 36
-        versionName = "1.3.2"; versionCode = (System.getenv("BUILD_NO") ?: "1").toInt()
+        versionName = "1.3.3"; versionCode = (System.getenv("BUILD_NO") ?: "1").toInt()
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"; buildConfigField("boolean", "MOCK", "false"); manifestPlaceholders["http"] = "false"
     }
     // مفتاح التوقيع مش في المستودع: بييجي وقت البناء بس

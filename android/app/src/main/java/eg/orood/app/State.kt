@@ -63,6 +63,8 @@ class AppState {
     var filter by mutableStateOf(Filter())
     var home by mutableStateOf<JSONObject?>(null); var best by mutableStateOf(listOf<Product>()); var lowest by mutableStateOf(listOf<Product>()); var disc by mutableStateOf(listOf<Product>()); var market by mutableStateOf(listOf<Product>()); var pinned by mutableStateOf(listOf<Product>())
     var checked by mutableStateOf(mapOf<String, Long>())
+    /** آخر مرة اتأكدنا من سعر المنتج ده هو: الأحدث من لفة المتجر الكاملة، ومراجعة المنتج نفسه، وآخر تغيير */
+    fun sure(p: Product): Long? = checked[p.store]?.let { maxOf(it, parseDate(p.lastSeen) ?: 0L, parseDate(p.lastChange) ?: 0L) }
     var config by mutableStateOf(JSONObject())
     var over by mutableStateOf(JSONObject())      // إعدادات لوحة تحكم التطبيق، وليها الأولوية
     var cmp by mutableStateOf(mapOf<String, Triple<Int, Double, String>>())

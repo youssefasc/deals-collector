@@ -46,7 +46,7 @@ struct ProductView: View {
     private func check(_ q: Product) async {
         let n = app.store(q.store).name
         live = ("⏳ بنتأكد من السعر دلوقتي على \(n)…", true)
-        guard let r = await API.live(id), r.ok else { live = app.checked[q.store].map { ("✅ السعر متأكد منه على \(n) \(ago($0))", true) }; return }
+        guard let r = await API.live(id), r.ok else { live = app.sure(q).map { ("✅ السعر متأكد منه على \(n) \(ago($0))", true) }; return }
         guard r.found == true, r.in_stock == true, let pr = r.price else { live = ("⚠️ المنتج ده مش متوفر دلوقتي على \(n)", false); return }
         if abs(pr - q.price) < 0.01 && (r.list != nil) == ((q.listPrice ?? 0) > q.price) { live = ("✅ اتأكدنا من السعر دلوقتي على \(n)", true) }
         else { p?.price = pr; p?.listPrice = r.list; live = ("⚠️ السعر اتغير على \(n): بقى \(fmt(pr)) ج" + (r.list == nil ? " (العرض خلص)" : ""), false) }

@@ -139,7 +139,7 @@ private val seenItems = HashMap<String, Product>()
         val q = p ?: return@coroutineScope
         launch { q.category?.takeIf { it.isNotEmpty() }?.let { c -> runCatching { API.feed("deals_feed?select=${API.COLS}&category=eq.$c&discount_pct=gte.15&order=score.desc.nullslast&limit=12&store=in.(${app.liveStores.joinToString(",") { it.id }})") }.onSuccess { r -> similar = cheapTop(r, ok = okDisc).filter { it.id != id } } } }
         if (q.store == "breadfast") { val n = app.store(q.store).name; live = "⏳ بنتأكد من السعر دلوقتي على $n…" to true; val r = API.live(id); val pr = r?.num("price")
-            live = if (r == null || !r.optBoolean("ok")) app.checked[q.store]?.let { "✅ السعر متأكد منه على $n ${ago(it)}" to true } else if (!r.optBoolean("found") || !r.optBoolean("in_stock") || pr == null) "⚠️ المنتج ده مش متوفر دلوقتي على $n" to false
+            live = if (r == null || !r.optBoolean("ok")) app.sure(q)?.let { "✅ السعر متأكد منه على $n ${ago(it)}" to true } else if (!r.optBoolean("found") || !r.optBoolean("in_stock") || pr == null) "⚠️ المنتج ده مش متوفر دلوقتي على $n" to false
                 else if (Math.abs(pr - q.price) < 0.01 && (r.num("list") != null) == ((q.listPrice ?: 0.0) > q.price)) "✅ اتأكدنا من السعر دلوقتي على $n" to true else { p = q.copy(price = pr, listPrice = r.num("list")); ("⚠️ السعر اتغير على $n: بقى ${fmt(pr)} ج" + if (r.num("list") == null) " (العرض خلص)" else "") to false } }
     } }
     Column(Modifier.fillMaxSize().background(Bg)) {

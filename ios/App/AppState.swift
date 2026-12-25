@@ -19,6 +19,8 @@ enum Route: Hashable { case superMarket, product(Product), productID(String), ac
     var disc: [Product] = []
     var market: [Product] = []
     var checked: [String: Date] = [:]
+    /// آخر مرة اتأكدنا من سعر المنتج ده هو: الأحدث من لفة المتجر الكاملة، ومراجعة المنتج نفسه، وآخر تغيير
+    func sure(_ p: Product) -> Date? { checked[p.store].map { c in [c, parseDate(p.lastSeen), parseDate(p.lastChange)].compactMap { $0 }.max() ?? c } }
     var config: [String: Any] = [:]
     var cmp: [String: (Int, Double, String)] = [:]
     var groups: [String: [Product]] = [:]

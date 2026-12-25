@@ -226,7 +226,7 @@ fun storeBg(k: String) = hex(AppState.colors[k]?.first ?: 0xf3f4f6); fun storeFg
     // أسعار باقي المتاجر بنطلبها للكروت اللي باينة بس، زي الآيفون
     var seen by remember(p.id) { mutableStateOf(false) }; if (seen) LaunchedEffect(p.id) { app.loadGroup(p.id) }
     // كل كارت بيتابع اللي يخصه هو بس: لما رد منتج يوصل، باقي الكروت مبتترسمش من جديد
-    val on by remember(p.id) { derivedStateOf { app.isFav(p.id) } }; val pic by remember(p) { derivedStateOf { app.picture(p) } }; val sure by remember(p.store) { derivedStateOf { app.checked[p.store] } }; val pack = remember(p.title) { sizeOf(p.title) }; val unit = remember(p.title, p.price) { unitPrice(p.title, p.price) }
+    val on by remember(p.id) { derivedStateOf { app.isFav(p.id) } }; val pic by remember(p) { derivedStateOf { app.picture(p) } }; val sure by remember(p) { derivedStateOf { app.sure(p) } }; val pack = remember(p.title) { sizeOf(p.title) }; val unit = remember(p.title, p.price) { unitPrice(p.title, p.price) }
     var menu by remember { mutableStateOf(false) }; val hap = LocalHapticFeedback.current
     Column(m.then(if (fill) Modifier.fillMaxHeight() else Modifier).onVisibilityChanged(minFractionVisible = 0.05f) { if (it) seen = true }.press(long = { hap.performHapticFeedback(HapticFeedbackType.LongPress); menu = true }) { app.go(Route.Item(p.id, p)) }.box(20).drawBehind { drawRect(storeFg(p.store), Offset(0f, size.height - 3.dp.toPx()), androidx.compose.ui.geometry.Size(size.width, 3.dp.toPx())) }) {
         Box(Modifier.padding(start = 6.dp, end = 6.dp, top = 6.dp).fillMaxWidth().aspectRatio(1f)) {

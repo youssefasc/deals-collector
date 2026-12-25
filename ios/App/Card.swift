@@ -22,7 +22,7 @@ struct Card: View {
                 if let u = unitPrice(p.title, p.price) { Text(u).font(.cairo(12)).foregroundStyle(Color.mute) }
                 if was - p.price >= 1, !p.fake { Text("وفّر \(fmt(was - p.price)) جنيه").font(.cairo(11.5, .extra)).padding(.horizontal, 9).padding(.vertical, 1).foregroundStyle(Color(hex: 0x3d2f00)).background(Color(hex: 0xffe066), in: .capsule) }
                 CompareLine(p: p)
-                if let c = app.checked[p.store] { Text("✓ السعر متأكد منه \(ago(c))").font(.cairo(11)).foregroundStyle(Color(hex: 0x15803d)).lineLimit(1).minimumScaleFactor(0.8) }
+                if let c = app.sure(p) { Text("✓ السعر متأكد منه \(ago(c))").font(.cairo(11)).foregroundStyle(Color(hex: 0x15803d)).lineLimit(1).minimumScaleFactor(0.8) }
                 if fill { Spacer(minLength: 0) }
             }.padding(.horizontal, 10).padding(.top, 6).padding(.bottom, 12 + AddButton.space)
         }
