@@ -1,6 +1,14 @@
 """منتج اختفى من المتجر ٣ لفات كاملة ورا بعض (وعدّى عليه ساعة) = «غير متوفر» — من غير حذف.
 لو اللفة ناقصة عن الطبيعي، أو المختفي أكتر من المعقول، منغيرش حاجة."""
-import json, os, time, urllib.request
+import gzip, json, os, time, urllib.request
+
+
+def read(req, timeout=60):
+    """بيقرا الرد مضغوط (أقل ~٨٥٪ في استهلاك سوبابيز). لو السيرفر بعته من غير ضغط بيتقري عادي."""
+    req.add_header("Accept-Encoding", "gzip")
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        b = r.read()
+        return gzip.decompress(b) if (r.headers.get("Content-Encoding") or "").lower() == "gzip" else b
 
 
 def stocked(store):
@@ -9,7 +17,7 @@ def stocked(store):
     while True:
         req = urllib.request.Request(f"{os.environ['SUPABASE_URL']}/rest/v1/products?select=pid,price,list_price,url&store=eq.{store}&in_stock=is.true&order=id&limit=1000&offset={off}",
                                      headers={"apikey": key, "Authorization": "Bearer " + key})
-        rows = json.loads(urllib.request.urlopen(req, timeout=60).read())
+        rows = json.loads(read(req))
         out.update({str(r["pid"]): r for r in rows})
         if len(rows) < 1000:
             return out

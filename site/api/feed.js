@@ -27,7 +27,7 @@ export default async function(req){
   const q=parse(p),need=q.limit+q.offset;
   const p2=p.replace(/([?&])limit=\d+/,`$1limit=${need}`).replace(/([?&])offset=\d+/,'$1offset=0');
   const [a,b]=await Promise.all([
-    fetch(SB+p2,{headers:{apikey:KEY,Authorization:'Bearer '+KEY}}).then(r=>r.ok?r.json():null).catch(()=>null),
+    fetch(SB+p2,{headers:{apikey:KEY,'accept-encoding':'gzip',Authorization:'Bearer '+KEY}}).then(r=>r.ok?r.json():null).catch(()=>null),
     query(p,{limit:need,offset:0}).catch(()=>[]),
   ]);
   if(!a)return pass(p,15);

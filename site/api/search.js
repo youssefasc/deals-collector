@@ -8,7 +8,7 @@ export default async function(req){
   if(!q)return new Response('[]',{headers:{'content-type':'application/json'}});
   const st=(p.get('stores')||'').split(',').filter(x=>/^[a-z_0-9]{2,30}$/.test(x)).slice(0,20);
   const body={p_q:q,p_stores:st.length?st:null,p_cat:/^[a-z_]{2,20}$/.test(p.get('cat')||'')?p.get('cat'):null,p_type:T.includes(p.get('type'))?p.get('type'):null,p_pct:n('pct',100),p_since:n('since',1000),p_sort:S.includes(p.get('sort'))?p.get('sort'):'rel',p_limit:n('limit',60)||30,p_offset:n('offset',5000)};
-  const r=await fetch(SB+'rpc/search_products',{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+KEY,'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const r=await fetch(SB+'rpc/search_products',{method:'POST',headers:{apikey:KEY,'accept-encoding':'gzip',Authorization:'Bearer '+KEY,'Content-Type':'application/json'},body:JSON.stringify(body)});
   let t=await r.text();
   if(r.ok)try{const a=JSON.parse(t);await addBest([a],null,false);t=JSON.stringify(a)}catch(e){}
   return new Response(t,{status:r.status,headers:{'content-type':'application/json; charset=utf-8','cache-control':r.ok?'public, s-maxage=10':'no-store','access-control-allow-origin':'*'}});

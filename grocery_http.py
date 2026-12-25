@@ -58,7 +58,7 @@ def rpc(fn, body):
                                           "Content-Type": "application/json"})
     for i in range(3):
         try:
-            return json.loads(urllib.request.urlopen(req, timeout=60).read() or "null")
+            return json.loads(gone.read(req) or "null")
         except urllib.error.HTTPError as e:
             if e.code in (502, 503, 504, 429):
                 time.sleep(60); continue
@@ -348,20 +348,45 @@ TAL = "https://www.talabat.com/egypt/talabat-mart/product/"
 TAL_BATCH = int(os.environ.get("TAL_BATCH", "1500"))
 
 
+TAL_KNOWN_F, TAL_KNOWN_H = os.path.join("out", "talabat_known.json"), 4
+
+
 def _tal_known():
+    """قايمة لينكات طلبات: بتتنزل من سوبابيز كل ٤ ساعات بس، وبين كده بنستعمل النسخة المحفوظة
+    (وبنحدّث فيها الأسعار والمنتجات الجديدة أول بأول من صفحات طلبات نفسها)."""
+    old = None
+    try:
+        old = json.load(open(TAL_KNOWN_F))
+        if old["rows"] and time.time() - old["at"] < TAL_KNOWN_H * 3600:
+            return old
+    except Exception:
+        old = None
     out, off = [], 0
     while True:
-        req = urllib.request.Request(f"{SUPABASE_URL}/rest/v1/products?select=pid,url,list_price,price&store=eq.talabat&limit=1000&offset={off}",
+        req = urllib.request.Request(f"{SUPABASE_URL}/rest/v1/products?select=pid,url,list_price,price&store=eq.talabat&order=id&limit=1000&offset={off}",
                                      headers={"apikey": SUPABASE_KEY, "Authorization": "Bearer " + SUPABASE_KEY})
         try:
-            rows = json.loads(urllib.request.urlopen(req, timeout=60).read())
+            rows = json.loads(gone.read(req))
         except Exception as e:
-            log("talabat known err", e); break
+            log("talabat known err", e)
+            return old or {"at": 0, "rows": out}      # قايمة ناقصة: نستعمل القديمة لو موجودة، ومنحفظش الناقصة
         out += rows
         if len(rows) < 1000:
             break
         off += 1000
-    return out
+    log("talabat list from db", len(out))
+    return {"at": time.time(), "rows": out}
+
+
+def _tal_keep(cache, byid):
+    if not cache["at"]:
+        return
+    try:
+        os.makedirs("out", exist_ok=True)
+        json.dump({"at": cache["at"], "rows": list(byid.values())}, open(TAL_KNOWN_F + ".tmp", "w"))
+        os.replace(TAL_KNOWN_F + ".tmp", TAL_KNOWN_F)
+    except Exception as e:
+        log("talabat keep err", e)
 
 
 def _tal_items(h):
@@ -390,7 +415,8 @@ def _tal_items(h):
 
 
 def talabat():
-    known = _tal_known()
+    cache = _tal_known()
+    known = cache["rows"]; byid = {str(r["pid"]): dict(r) for r in known}
     st = rpc("collector_get_state", {"token": TOKEN, "k": "talabat_cursor"}) or {}
     st = st if isinstance(st, dict) else {}
     pos, dpos = int(st.get("pos", 0)), int(st.get("dpos", 0))
@@ -434,11 +460,13 @@ def talabat():
                   "url": f"{TAL}{slug}/s/{sku}", "price": price, "list_price": was,
                   "discount_pct": round((1 - price / was) * 100) if was else None,
                   "category": classify(title), "src_category": "talabat", "in_stock": it.get("inStock") is not False})
+            byid.setdefault(sku, {"pid": sku, "url": f"{TAL}{slug}/s/{sku}"}).update(price=price, list_price=was)
             n += 1
             if sku not in have:
                 have.add(sku)
                 queue.append(f"{TAL}{slug}/s/{sku}")
     log("talabat pages", done, "items", n, "new total", len(have))
+    _tal_keep(cache, byid)
     if allu:
         pos += max(0, min(done - len(dslice), len(allu) - pos))
         if pos >= len(allu):
