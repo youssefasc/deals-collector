@@ -95,7 +95,7 @@ fun Modifier.box(r: Int = 18, bg: Color = Color.White, line: Color? = Hair, w: D
 @Composable fun Chev(c: Color = hex(0x9ca3af), s: Int = 18) = Ic(Icons.AutoMirrored.Outlined.KeyboardArrowRight, s, c)
 @Composable fun Rule(c: Color = hex(0xf2f3f5)) = Box(Modifier.fillMaxWidth().height(1.dp).background(c))
 fun openUrl(u: String) { runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.onFailure { app.say("تعذر فتح الرابط") } }
-fun share(p: Product) { ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, p.title + "\n" + API.BASE + "/#/p/" + API.enc(p.id)), "مشاركة").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+fun share(p: Product) { ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, p.title + "\n" + API.SITE + "/#/p/" + API.enc(p.id)), "مشاركة").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
 
 /** الصور من المتجر مباشرة بنسخة صغيرة، وقص الأبيض على الموبايل — نفس نسخة الآيفون */
 object ImageStore {

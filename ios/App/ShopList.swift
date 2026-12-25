@@ -35,18 +35,9 @@ extension AppState {
     func setQty(_ id: String, _ q: Int) { guard let i = list.firstIndex(where: { $0.id == id }) else { return }; if q < 1 { list.remove(at: i); offers[id] = nil } else { list[i].qty = q }; saveList() }
     func toggleDone(_ id: String) { guard let i = list.firstIndex(where: { $0.id == id }) else { return }; list[i].done.toggle(); saveList() }
     /// الأسعار دلوقتي في كل المتاجر. لو طلب فشل بنسيب آخر سعر معانا
-    func loadOffers(only: [String]? = nil) async {
-        let ids = only ?? list.map(\.id); guard !ids.isEmpty else { return }
-        var mine: [String: Product] = [:]
-        for i in stride(from: 0, to: ids.count, by: 40) { if let r = try? await API.products(Array(ids[i..<min(i + 40, ids.count)])) { for p in r { mine[p.id] = p } } }
-        for i in stride(from: 0, to: ids.count, by: 6) {
-            await withTaskGroup(of: (String, [Product]?).self) { g in
-                for id in ids[i..<min(i + 6, ids.count)] { g.addTask { (id, try? await API.compare(id)) } }
-                for await (id, r) in g {
-                    if var r { if let m = mine[id] { r.removeAll { $0.id == id }; r.append(m) }; if !r.isEmpty { offers[id] = r } } else if let m = mine[id], offers[id] == nil { offers[id] = [m] }
-                }
-            }
-        }
+    func loadOffers(only: [String]? = nil, full: Bool = false) async {
+        let ids = only ?? list.map(\.id); guard !ids.isEmpty, let r = await (only != nil ? FavWatch.families(ids, known: offers) : FavWatch.current(ids, "offers", full: full)) else { return }
+        offers.merge(r) { $1 }
         var one: [ListItem] = []      // نفس المنتج من متجرين = سطر واحد
         for i in list { if let k = one.firstIndex(where: { o in (offers[o.id] ?? []).contains { $0.id == i.id } }) { one[k].qty += i.qty } else { one.append(i) } }
         if one.count != list.count { list = one; saveList() }

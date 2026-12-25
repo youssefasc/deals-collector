@@ -75,7 +75,7 @@ enum FavWatch {
         return (out, m)
     }
     /// حساب تاني دخل على نفس الموبايل
-    static func forget() { for k in ["marks", "notes", "marks_at", "msg_told"] { Disk.saveRaw(Data("null".utf8), k) } }
+    static func forget() { for k in ["marks", "notes", "marks_at", "msg_told", "full_fam", "chg_fam", "chk_fam", "full_offers", "chg_offers", "chk_offers"] { Disk.saveRaw(Data("null".utf8), k) } }
     @MainActor private static var busy = false
     @MainActor private static func enter() -> Bool { if busy { return false }; busy = true; return true }
     @MainActor private static func leave() { busy = false }
@@ -87,7 +87,8 @@ enum FavWatch {
     private static func run() async -> Int {
         let all = Disk.load([Product].self, "favs") ?? []
         guard !all.isEmpty, Disk.load(Bool.self, "alerts_on") ?? true else { return 0 }
-        guard let fam = await families(all.map(\.id), known: Disk.load([String: [Product]].self, "fam") ?? [:]) else { return -1 }
+        guard let fam = await current(all.map(\.id), "fam") else { return -1 }
+        await MainActor.run { sink?(fam) }
         let one = merge(all, fam: fam, muted: Disk.load(Set<String>.self, "muted") ?? [])
         let (new, marks) = diff(favs: one.favs, marks: Disk.load([String: Mark].self, "marks") ?? [:], fam: fam, muted: one.muted, past: Disk.load([Note].self, "notes") ?? [])
         Disk.save(marks, "marks"); Disk.save(Date.now, "marks_at")
@@ -116,8 +117,9 @@ enum FavWatch {
     static func told(_ l: [AccMessage]) { if let x = l.map(\.id).max(), x > (Disk.load(Int.self, "msg_told") ?? 0) { Disk.save(x, "msg_told") } }
     static func clear(_ l: [AccMessage]) { UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: l.map { "msg-\($0.id)" }) }
     /// كل منتج بأسعاره دلوقتي في كل المتاجر. اللي طلبه فشل مبيرجعش هنا، فمبنحكمش عليه غلط. بحد أقصى ٦ طلبات مع بعض
-    static func families(_ ids: [String], known: [String: [Product]]) async -> [String: [Product]]? {
-        var own: [String: Product] = [:]
+    static func families(_ ids: [String], known: [String: [Product]]) async -> [String: [Product]]? { await fetch(ids, known)?.0 }
+    private static func fetch(_ ids: [String], _ known: [String: [Product]]) async -> ([String: [Product]], Bool)? {
+        var own: [String: Product] = [:], ok = true
         for i in stride(from: 0, to: ids.count, by: 40) { guard let r = try? await API.products(Array(ids[i..<min(i + 40, ids.count)])) else { return nil }; for p in r { own[p.id] = p } }
         let has = Disk.raw("cmp").flatMap { try? JSONSerialization.jsonObject(with: $0) as? [[String: Any]] }?.first?["v"] as? [String: Any]
         let live = Set(Disk.load([String].self, "live") ?? AppState.base.map(\.0))
@@ -127,11 +129,61 @@ enum FavWatch {
         for i in stride(from: 0, to: ask.count, by: 6) {
             await withTaskGroup(of: (String, [Product]?).self) { g in
                 for id in ask[i..<min(i + 6, ask.count)] { g.addTask { (id, try? await API.compare(id)) } }
-                for await (id, r) in g { if let r { let a = r.filter { live.contains($0.store) && $0.id != id } + (own[id].map { [$0] } ?? r.filter { $0.id == id }); if !a.isEmpty { out[id] = a } } }
+                for await (id, r) in g { if let r { let a = r.filter { live.contains($0.store) && $0.id != id } + (own[id].map { [$0] } ?? r.filter { $0.id == id }); if !a.isEmpty { out[id] = a } } else { ok = false } }
+            }
+        }
+        return (out, ok)
+    }
+    // MARK: المتغير بس: الطلب واحد عند كل المستخدمين فبيتخزن في الطريق، وزيادة المستخدمين مبتزودش الضغط على السيرفر
+    /// التطبيق المفتوح بياخد الأسعار الجديدة من هنا
+    @MainActor static var sink: (([String: [Product]]) -> Void)?
+    private static let stamp: DateFormatter = { let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.timeZone = TimeZone(identifier: "UTC"); f.dateFormat = "yyyy-MM-dd'T'HH:mm:ss'Z'"; return f }()
+    /// بداية الفترة متقربة لربع ساعة، عشان كل الموبايلات تطلب نفس اللينك بالظبط
+    static func window(_ since: Date) -> String { stamp.string(from: Date(timeIntervalSince1970: ((since.timeIntervalSince1970 - 600) / 900).rounded(.down) * 900)) }
+    /// nil = الفترة كبيرة أو النت قطع، فبنعمل الفحص الكامل
+    private static func changes(_ stores: Set<String>, _ since: Date) async -> [String: Product]? {
+        var out: [String: Product] = [:]
+        for s in stores {
+            var o = 0
+            while true {
+                guard let d = try? await API.site("/api/feed?p=" + API.enc("products?select=id,price,in_stock,last_seen&store=eq.\(s)&last_seen=gte.\(window(since))&order=last_seen.desc&limit=1000&offset=\(o)")), let r = try? JSONDecoder().decode([Lossy<Product>].self, from: d) else { return nil }
+                for p in r.compactMap(\.v) where out[p.id] == nil { out[p.id] = p }
+                if r.count < 1000 { break }
+                o += 1000; if o >= 3000 { return nil }
             }
         }
         return out
     }
+    static func apply(_ known: [Product], _ ch: [String: Product]) -> [Product] { known.map { x in guard let c = ch[x.id] else { return x }; var x = x; if c.price > 0 { x.price = c.price }; x.inStock = c.inStock; x.lastSeen = c.lastSeen; return x } }
+    /// أسعار المنتجات دي دلوقتي في كل المتاجر. مرة كل يوم بنسأل عن كل منتج لوحده، وباقي اليوم بنجيب المتغير بس. file: ملف منتجاتي (fam) أو القايمة (offers)
+    static func current(_ ids: [String], _ file: String, full: Bool = false) async -> [String: [Product]]? {
+        await gate.enter(file); let r = await now(ids, file, full); await gate.leave(file); return r
+    }
+    private static func now(_ ids: [String], _ file: String, _ full: Bool) async -> [String: [Product]]? {
+        let now = Date.now, known = Disk.load([String: [Product]].self, file) ?? [:]
+        func at(_ k: String) -> Date? { Disk.load(Date.self, k + "_" + file) }
+        func since(_ d: Date?) -> Double { d.map { now.timeIntervalSince($0) } ?? -1 }
+        var out: [String: [Product]]?
+        if let chg = at("chg"), ids.allSatisfy({ !(known[$0] ?? []).isEmpty }), 0...(full ? 60 : 86400) ~= since(at("full")) {
+            if 0...120 ~= since(at("chk")) { return known.filter { ids.contains($0.key) } }
+            if let ch = await changes(Set(ids.flatMap { known[$0] ?? [] }.map(\.store)), chg) {
+                if let m = ch.values.compactMap({ parseDate($0.lastSeen) }).max(), m > chg { Disk.save(m, "chg_" + file) }
+                out = Dictionary(Set(ids).map { ($0, apply(known[$0] ?? [], ch)) }) { $1 }
+            }
+        }
+        if out == nil {
+            guard let (f, ok) = await fetch(ids, known) else { return nil }
+            if ok { Disk.save(now, "full_" + file); Disk.save(now.addingTimeInterval(API.skew - 600), "chg_" + file) }
+            out = f
+        }
+        guard let out else { return nil }
+        // اللي اتضاف أو اتشال أثناء الفحص مبنلمسوش
+        let have = Set(file == "fam" ? (Disk.load([Product].self, "favs") ?? []).map(\.id) : (Disk.load([ListItem].self, "list") ?? []).map(\.id))
+        Disk.save((Disk.load([String: [Product]].self, file) ?? [:]).merging(out) { $1 }.filter { have.contains($0.key) }, file); Disk.save(now, "chk_" + file)
+        return out
+    }
+    private actor Gate { var on = Set<String>(); func enter(_ k: String) async { while on.contains(k) { try? await Task.sleep(for: .milliseconds(100)); if Task.isCancelled { break } }; on.insert(k) }; func leave(_ k: String) { on.remove(k) } }
+    private static let gate = Gate()
     static func send(_ n: Note) async {
         let c = UNMutableNotificationContent()
         c.title = n.head; c.body = n.title + "\n" + n.sub

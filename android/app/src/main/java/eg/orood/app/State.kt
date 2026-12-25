@@ -152,7 +152,7 @@ class AppState {
     private fun writeFavs() { Disk.put("favs", favs.json().toString()); Disk.put("muted", arr(muted).toString()); Disk.put("fam", famJson(fam).toString()); Disk.put("bases", JSONObject(bases as Map<*, *>).toString()) }
     fun saveFavs() { writeFavs(); acc.changed() }
     suspend fun loadFam(only: List<String>? = null, full: Boolean = false) {
-        val ids = only ?: favs.map { it.id }; if (ids.isEmpty()) return; val new = (if (only != null) Watcher.families(ids, fam) else Watcher.current(ids, fam, "fav", full)) ?: return
+        val ids = only ?: favs.map { it.id }; if (ids.isEmpty()) return; val new = (if (only != null) Watcher.families(ids, fam) else Watcher.current(ids, "fam", full)) ?: return
         fam = fam + new.filterKeys { k -> favs.any { it.id == k } }; val had = favs.size; val (f, m) = Watcher.merge(favs, fam, muted); favs = f; muted = m
         val keep = favs.map { it.id }.toSet(); fam = fam.filterKeys { it in keep }; bases = bases.filterKeys { it in keep } + favs.filter { it.id !in bases }.mapNotNull { x -> fam[x.id]?.let { x.id to Watcher.base(x, it) } }
         if (favs.size != had) { saveFavs(); if (only != null) say("المنتج ده موجود في منتجاتي بكل متاجره ✓") } else writeFavs()
@@ -182,7 +182,7 @@ class AppState {
     fun toggleDone(id: String) { list = list.map { if (it.id == id) it.copy(done = !it.done) else it }; saveList() }
     suspend fun loadOffers(only: List<String>? = null, full: Boolean = false) {
         val ids = only ?: list.map { it.id }; if (ids.isEmpty()) return
-        offers = offers + ((if (only != null) Watcher.families(ids, offers) else Watcher.current(ids, offers, "list", full)) ?: return)
+        offers = offers + ((if (only != null) Watcher.families(ids, offers) else Watcher.current(ids, "offers", full)) ?: return)
         val one = ArrayList<ListItem>(); for (i in list) { val k = one.indexOfFirst { o -> offers[o.id]?.any { it.id == i.id } == true }; if (k >= 0) one[k] = one[k].copy(qty = one[k].qty + i.qty) else one.add(i) }
         if (one.size != list.size) { list = one; saveList() }
         val keep = list.map { it.id }.toSet(); offers = offers.filterKeys { it in keep }; Disk.put("offers", famJson(offers).toString())

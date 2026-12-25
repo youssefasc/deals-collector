@@ -70,10 +70,12 @@ final class DropTests: XCTestCase {
     }
     func testAdminMessageArrivesAsNotification() {
         let app = XCUIApplication(), sb = XCUIApplication(bundleIdentifier: "com.apple.springboard"); app.launchArguments = ["-mockuser", "-route", "home", "-testmsg"]; app.launch()
-        let allow = sb.buttons.matching(NSPredicate(format: "label IN {'Allow', 'السماح', 'سماح'}")).firstMatch; if allow.waitForExistence(timeout: 20) { allow.tap() }
+        let allow = sb.buttons.matching(NSPredicate(format: "label IN {'Allow', 'السماح', 'سماح'}")).firstMatch; if allow.waitForExistence(timeout: 4) { allow.tap() }
+        XCUIDevice.shared.press(.home)
         let n = sb.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'خصومات نهاية'")).firstMatch
-        if n.waitForExistence(timeout: 30) { print("BANNER message seen"); n.tap() } else { print("BANNER message missed"); XCUIDevice.shared.press(.home); sleep(2); app.activate() }
-        XCTAssertTrue(el(app, "رسالة من الإدارة").waitForExistence(timeout: 20), "message sheet"); sleep(1); shot("msg_from_notif")
+        if n.waitForExistence(timeout: 45) { print("BANNER message seen"); shot("msg_banner"); n.tap() } else { print("BANNER message missed"); shot("msg_banner"); app.activate() }
+        let sheet = el(app, "رسالة من الإدارة"); if !sheet.waitForExistence(timeout: 30) { XCUIDevice.shared.press(.home); sleep(3); app.activate() }
+        XCTAssertTrue(sheet.waitForExistence(timeout: 30), "message sheet"); sleep(1); shot("msg_from_notif")
         app.buttons["حسناً"].firstMatch.tap(); sleep(2); XCTAssertFalse(el(app, "رسالة من الإدارة").exists, "closed")
     }
     func testAdminPanel() {

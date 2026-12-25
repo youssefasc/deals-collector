@@ -88,24 +88,32 @@ object Watcher {
         return out
     }
     fun apply(known: List<Product>, ch: Map<String, Product>) = known.map { x -> ch[x.id]?.let { c -> x.copy(price = if (c.price > 0) c.price else x.price, inStock = c.inStock, lastSeen = c.lastSeen) } ?: x }
-    /** أسعار المنتجات دي دلوقتي في كل المتاجر. مرة كل يوم بنسأل عن كل منتج لوحده، وباقي اليوم بنجيب المتغير بس. key: منتجاتي أو القايمة */
-    suspend fun current(ids: List<String>, known: Map<String, List<Product>>, key: String, full: Boolean = false): Map<String, List<Product>>? {
-        val now = System.currentTimeMillis(); fun at(k: String) = Disk.raw(k + "_" + key)?.toLongOrNull() ?: 0L
-        val since = at("chg"); val all = ids.all { !known[it].isNullOrEmpty() }
-        if (all && since > 0 && now - at("full") in 0..(if (full) 60_000L else 86_400_000L)) {
-            if (now - at("chk") in 0..120_000L) return ids.associateWith { known[it]!! }
-            changes(ids.flatMap { known[it]!! }.map { it.store }.toSet(), since)?.let { ch -> ch.values.mapNotNull { parseDate(it.lastSeen) }.maxOrNull()?.let { if (it > since) Disk.put("chg_$key", it.toString()) }; Disk.put("chk_$key", now.toString()); return ids.associateWith { apply(known[it]!!, ch) } }
+    /** أسعار المنتجات دي دلوقتي في كل المتاجر. مرة كل يوم بنسأل عن كل منتج لوحده، وباقي اليوم بنجيب المتغير بس. file: ملف منتجاتي (fam) أو القايمة (offers) */
+    suspend fun current(ids: List<String>, file: String, full: Boolean = false): Map<String, List<Product>>? = gate.getValue(file).withLock {
+        val now = System.currentTimeMillis(); val known = famOf(Disk.obj(file)); var out: Map<String, List<Product>>? = null
+        fun at(k: String) = Disk.raw(k + "_" + file)?.toLongOrNull() ?: 0L
+        val since = at("chg")
+        if (since > 0 && ids.all { !known[it].isNullOrEmpty() } && now - at("full") in 0..(if (full) 60_000L else 86_400_000L)) {
+            if (now - at("chk") in 0..120_000L) return known.filterKeys { it in ids }
+            changes(ids.flatMap { known[it]!! }.map { it.store }.toSet(), since)?.let { ch -> ch.values.mapNotNull { parseDate(it.lastSeen) }.maxOrNull()?.let { if (it > since) Disk.put("chg_$file", it.toString()) }; out = ids.associateWith { apply(known[it]!!, ch) } }
         }
-        failed = false; val f = families(ids, known) ?: return null
-        if (!failed) { Disk.put("full_$key", now.toString()); Disk.put("chg_$key", (now + API.skew - 10 * 60_000).toString()); Disk.put("chk_$key", now.toString()) }
-        return f
+        if (out == null) {
+            failed = false; out = families(ids, known) ?: return null
+            if (!failed) { Disk.put("full_$file", now.toString()); Disk.put("chg_$file", (now + API.skew - 10 * 60_000).toString()) }
+        }
+        // اللي اتضاف أو اتشال أثناء الفحص مبنلمسوش
+        withContext(Dispatchers.Main) {
+            val have = if (file == "fam") app.favs.map { it.id }.toSet() else app.list.map { it.id }.toSet(); val mem = if (file == "fam") app.fam else app.offers; val all = (famOf(Disk.obj(file)) + mem + out!!).filterKeys { it in have }
+            if (file == "fam") app.fam = all else app.offers = all; Disk.put(file, famJson(all).toString()); Disk.put("chk_$file", now.toString())
+        }
+        out
     }
+    private val gate = mapOf("fam" to Mutex(), "offers" to Mutex())
     @Volatile private var failed = false
-    fun forget() = listOf("full_fav", "chg_fav", "chk_fav", "full_list", "chg_list", "chk_list").forEach { Disk.put(it, null) }
+    fun forget() = listOf("full", "chg", "chk").forEach { k -> Disk.put(k + "_fam", null); Disk.put(k + "_offers", null) }
     suspend fun check(): Int = lock.withLock {
         val all = Disk.arr("favs").products(); if (all.isEmpty() || Disk.raw("alerts_on") == "false") return 0
-        val fam = current(all.map { it.id }, famOf(Disk.obj("fam")), "fav") ?: return -1
-        withContext(Dispatchers.Main) { app.fam = app.fam + fam.filterKeys { k -> app.favs.any { it.id == k } }; Disk.put("fam", famJson(app.fam).toString()) }
+        val fam = current(all.map { it.id }, "fam") ?: return -1
         val (favs, muted) = merge(all, fam, Disk.arr("muted").strs().toSet())
         val mj = Disk.obj("marks"); val (new, marks) = diff(favs, mj?.keys()?.asSequence()?.mapNotNull { k -> mj.obj(k)?.let { k to Mark.of(it) } }?.toMap() ?: emptyMap(), fam, muted, Disk.arr("notes").objs().mapNotNull { Note.of(it) })
         Disk.put("marks", JSONObject().apply { marks.forEach { (k, v) -> put(k, v.json()) } }.toString()); Disk.put("marks_at", System.currentTimeMillis().toString()); if (new.isEmpty()) return 0

@@ -16,7 +16,7 @@ struct MyView: View {
             }.padding(16)
         }.background(alignment: .top) { HeaderBG().frame(height: 200).ignoresSafeArea() }.background(Color.bg).toolbar(.hidden, for: .navigationBar).defaultScrollAnchor(Shot.bottom ? .bottom : .top)
         .task { await app.loadFam() }
-        .refreshable { if app.showList { await app.loadOffers() } else { await app.loadFam(); await FavWatch.check(); app.loadNotes() } }
+        .refreshable { if app.showList { await app.loadOffers(full: true) } else { await app.loadFam(full: true); await FavWatch.check(); app.loadNotes() } }
     }
     private func seg(_ t: String, _ icon: String, _ v: Bool) -> some View {
         let on = app.showList == v

@@ -59,6 +59,21 @@ final class ImgTests: XCTestCase {
         let m = FavWatch.merge(r, fam: f, muted: []); print("MERGED", r.count, "->", m.favs.count); XCTAssertEqual(m.favs.count, 3)
         let app = AppState(); for x in m.favs { let u = app.picture(x, f[x.id]), t = Date(), i = await ImageStore.shared.load(u ?? "", 400); print("LIVE PIC", x.id, u ?? "-", i != nil, String(format: "%.1fs", Date().timeIntervalSince(t))); XCTAssertNotNil(i) }
     }
+    func testChangesOnly() throws {
+        let t = parseDate("2026-12-25T00:32:10")!; XCTAssertEqual(FavWatch.window(t), "2026-12-25T00:15:00Z"); XCTAssertEqual(FavWatch.window(t), FavWatch.window(t + 120)); XCTAssertEqual(FavWatch.window(parseDate("2026-12-25T00:24:59")!), "2026-12-25T00:00:00Z")
+        let k = [try p("a", 100), try p("b", 90, store: "spinneys"), try p("c", 80, store: "carrefour")]
+        let r = FavWatch.apply(k, ["b": try p("b", 70, store: "x"), "c": try p("c", 0, stock: false)])
+        XCTAssertEqual(r.map(\.price), [100, 70, 80]); XCTAssertEqual(r.map(\.inStock), [true, true, false]); XCTAssertEqual(r.map(\.store), ["talabat", "spinneys", "carrefour"])
+    }
+    /// من السيرفر الحقيقي: الفحص الكامل وبعده المتغير بس لازم يدوا نفس الأسعار
+    func testChangesLive() async throws {
+        let r = try await API.products(["noon_minutes:Z4511A400F5CE1B36996EZ-1", "breadfast:42373819", "spinneys:461487"]); for k in ["full", "chg", "chk"] { Disk.saveRaw(Data("null".utf8), k + "_fam") }
+        Disk.save(r, "favs"); Disk.save([String: [Product]](), "fam"); let ids = r.map(\.id), a = try await XCTUnwrapAsync(await FavWatch.current(ids, "fam")); XCTAssertEqual(a.count, 3)
+        Disk.saveRaw(Data("null".utf8), "chk_fam"); let t = Date.now, b = try await XCTUnwrapAsync(await FavWatch.current(ids, "fam")); print("LIVE CHANGES", String(format: "%.1fs", Date.now.timeIntervalSince(t)), "skew", Int(API.skew)); XCTAssertNotNil(Disk.load(Date.self, "chk_fam"))
+        for i in ids { XCTAssertEqual(Set(a[i]!.map { "\($0.id) \($0.price)" }), Set(b[i]!.map { "\($0.id) \($0.price)" })) }
+        Disk.save([Product](), "favs"); Disk.save([String: [Product]](), "fam")
+    }
+    private func XCTUnwrapAsync<T>(_ v: T?) throws -> T { try XCTUnwrap(v) }
     func testShopSums() throws {
         let l = [ListItem(p: try p("a", 10), qty: 2), ListItem(p: try p("b", 30)), ListItem(p: try p("c", 5), qty: 1, done: true), ListItem(p: try p("d", 7, stock: false))]
         let o = ["a": [try p("a", 10), try p("a2", 8, store: "carrefour")], "b": [try p("b", 30), try p("b2", 33.5, store: "carrefour"), try p("b3", 1.5, stock: false, store: "noon_minutes")], "d": [try p("d", 7, stock: false)]]

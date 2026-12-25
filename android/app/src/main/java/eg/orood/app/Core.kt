@@ -126,8 +126,10 @@ data class Filter(val type: String = "", val store: String = "", val cat: String
 
 /** نفس سيرفر الموقع ونفس الطلبات بتاعة نسخة الآيفون */
 object API {
-    const val BASE = "https://orood-eg.vercel.app"
-    const val SB = "https://unwzvhdwxmlmknvgvrhp.supabase.co/rest/v1/"
+    const val SITE = "https://orood-eg.vercel.app"
+    var proxy: String? = null      // نسخة الاختبار بس
+    val BASE get() = proxy?.let { "$it/site" } ?: SITE
+    val SB get() = (proxy?.let { "$it/sb" } ?: "https://unwzvhdwxmlmknvgvrhp.supabase.co") + "/rest/v1/"
     const val COLS = "id,store,title,image,price,list_price,prev_price,discount_pct,drop_pct,low_price,score,fake_discount,last_change"
     val http: OkHttpClient by lazy { OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(20, TimeUnit.SECONDS).build() }
     fun enc(s: String): String = URLEncoder.encode(s, "UTF-8").replace("+", "%20")

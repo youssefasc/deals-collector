@@ -1,6 +1,7 @@
 #!/bin/bash
 # اختبار التطبيق على موبايل أندرويد تجريبي وتصوير كل الشاشات. بيشتغل على جيت هب بس
 API=$1; P=eg.orood.app; mkdir -p out/shots; fail=0
+python3 android/proxy.py > out/proxy.log 2>&1 & sleep 1
 adb wait-for-device; adb root >/dev/null 2>&1; sleep 5; adb wait-for-device
 adb shell settings put global hide_error_dialogs 1; adb shell settings put secure show_ime_with_hard_keyboard 1; adb shell settings put global auto_time 0; adb shell svc power stayon true
 adb shell settings put global sysui_demo_allowed 1; adb shell am broadcast -a com.android.systemui.demo -e command enter >/dev/null; adb shell am broadcast -a com.android.systemui.demo -e command clock -e hhmm 0941 >/dev/null; adb shell am broadcast -a com.android.systemui.demo -e command network -e wifi show -e level 4 -e mobile hide >/dev/null
@@ -18,7 +19,7 @@ for f in $(adb shell ls /data/local/tmp/ | tr -d '\r' | grep ^shot_); do adb pul
 
 echo "=== النسخة النهائية (بعد الضغط) بحساب وهمي"
 adb uninstall $P.test >/dev/null; adb uninstall $P >/dev/null; adb install -r -t -g apks/qa.apk; adb logcat -c
-shot() { n=$1; w=$2; shift 2; adb shell cmd statusbar collapse >/dev/null 2>&1; adb shell am force-stop $P; adb shell input tap 540 1000; adb shell am start -W -n $P/.MainActivity "$@" | grep -E "TotalTime|Error"; sleep $w; adb exec-out screencap -p > out/shots/q_$n.png; }
+shot() { n=$1; w=$2; shift 2; adb shell cmd statusbar collapse >/dev/null 2>&1; adb shell am force-stop $P; adb shell input tap 540 1000; adb shell am start -W -n $P/.MainActivity --es proxy http://10.0.2.2:8899 "$@" | grep -E "TotalTime|Error"; sleep $w; adb exec-out screencap -p > out/shots/q_$n.png; }
 shot home 16 --es mock user; shot deals 14 --es mock user --es route deals; shot cats 6 --es mock user --es route cats; shot stores 8 --es mock user --es route stores
 shot item 14 --es mock user --es route p/hyperone:6223000350027; shot item_low 14 --es mock user --es route p/talabat:942986; shot item_bf 16 --es mock user --es route p/breadfast:42373819
 shot mine 24 --es mock user --es route mine --es seed 1; shot notes 22 --es mock user --es route mine --es seed 1 --es sec notes; shot list 26 --es mock user --es route mine --es seed 1 --es sec list
@@ -39,5 +40,5 @@ adb shell date @$(( $(date +%s) + 1500 )) >/dev/null; adb shell dumpsys jobsched
 J=$(adb shell dumpsys jobscheduler | grep -E "JOB #.*$P" | head -1 | sed -E 's|.*/([0-9]+):.*|\1|' | tr -d '\r'); adb shell cmd jobscheduler run -f $P $J; adb shell cmd jobscheduler run -f -n androidx.work.systemjobscheduler $P $J; sleep 25
 echo "process: [$(adb shell pidof $P)]"; if adb shell dumpsys notification --noredact | grep -m1 "السعر نزل"; then echo "TEST background ok"; else echo "TEST background FAILED"; fail=1; adb logcat -d | grep -E "WM-|JobScheduler" | tail -30; fi
 adb shell cmd statusbar expand-notifications; sleep 3; adb exec-out screencap -p > out/shots/q_bg_notif.png; adb shell cmd statusbar collapse
-echo "crashes: $(adb logcat -d -s AndroidRuntime:E | grep -c "FATAL EXCEPTION")"; adb logcat -d -s AndroidRuntime:E | head -40; ls out/shots | wc -l
+echo "crashes: $(adb logcat -d -s AndroidRuntime:E | grep -c "FATAL EXCEPTION")"; adb logcat -d -s AndroidRuntime:E | head -40; ls out/shots | wc -l; echo "proxy: $(curl -s localhost:8899/stats)"; head -20 out/proxy.log
 exit $fail

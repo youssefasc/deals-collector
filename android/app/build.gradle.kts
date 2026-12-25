@@ -4,13 +4,13 @@ android {
     defaultConfig {
         applicationId = "eg.orood.app"; minSdk = 26; targetSdk = 36
         versionName = "1.3.2"; versionCode = (System.getenv("BUILD_NO") ?: "1").toInt()
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"; buildConfigField("boolean", "MOCK", "false")
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"; buildConfigField("boolean", "MOCK", "false"); manifestPlaceholders["http"] = "false"
     }
     // مفتاح التوقيع مش في المستودع: بييجي وقت البناء بس
     signingConfigs { create("own") { System.getenv("KEY_FILE")?.let { storeFile = file(it); storePassword = System.getenv("KEY_PASS"); keyAlias = "orood"; keyPassword = System.getenv("KEY_PASS") } } }
     // qa = نفس النسخة النهائية بالظبط بس بحساب وهمي، عشان نختبر الكود بعد الضغط
-    buildTypes { debug { buildConfigField("boolean", "MOCK", "true") }; release { isMinifyEnabled = true; isShrinkResources = true; proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "rules.pro"); if (System.getenv("KEY_FILE") != null) signingConfig = signingConfigs.getByName("own") }
-        create("qa") { initWith(getByName("release")); signingConfig = signingConfigs.getByName("debug"); buildConfigField("boolean", "MOCK", "true"); matchingFallbacks += "release" } }
+    buildTypes { debug { buildConfigField("boolean", "MOCK", "true"); manifestPlaceholders["http"] = "true" }; release { isMinifyEnabled = true; isShrinkResources = true; proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "rules.pro"); if (System.getenv("KEY_FILE") != null) signingConfig = signingConfigs.getByName("own") }
+        create("qa") { initWith(getByName("release")); signingConfig = signingConfigs.getByName("debug"); buildConfigField("boolean", "MOCK", "true"); manifestPlaceholders["http"] = "true"; matchingFallbacks += "release" } }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     buildFeatures { compose = true; buildConfig = true }
     testOptions { unitTests.isReturnDefaultValues = true; unitTests.all { t -> t.testLogging { showStandardStreams = true; exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL } } }

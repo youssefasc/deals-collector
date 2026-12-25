@@ -17,8 +17,12 @@ enum API {
         var r = URLRequest(url: u); headers.forEach { r.setValue($1, forHTTPHeaderField: $0) }
         let (d, resp) = try await session.data(for: r)
         guard let h = resp as? HTTPURLResponse, 200..<300 ~= h.statusCode else { throw URLError(.badServerResponse) }
+        if headers["apikey"] != nil, let t = h.value(forHTTPHeaderField: "Date").flatMap(clock.date(from:)) { skew = t.timeIntervalSinceNow }
         return d
     }
+    /// فرق ساعة السيرفر عن ساعة الموبايل (ساعة الموبايل ممكن تبقى غلط)
+    nonisolated(unsafe) static var skew: TimeInterval = 0
+    private static let clock: DateFormatter = { let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.timeZone = TimeZone(identifier: "GMT"); f.dateFormat = "EEE, dd MMM yyyy HH:mm:ss zzz"; return f }()
     static func site(_ path: String) async throws -> Data { try await get(base + path) }
     static func rows(_ d: Data) throws -> [Product] { try JSONDecoder().decode([Lossy<Product>].self, from: d).compactMap(\.v).filter(Hide.ok) }
 

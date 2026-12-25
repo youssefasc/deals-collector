@@ -44,7 +44,7 @@ class MainActivity : ComponentActivity() {
     private fun route(i: Intent?) { val u = i?.data ?: return; if (u.scheme != "orood") return; if (u.host == "p") u.lastPathSegment?.let { app.openItem(it) } else if (u.host == "notes") { app.tab = Tab.MINE; app.stacks[Tab.MINE]!!.clear(); app.showList = false; app.mine = "notes" } }
 }
 /** فتح شاشة معينة لصور المراجعة — نسخة الاختبار بس */
-object Debug { fun setup(i: Intent?) { val m = i?.getStringExtra("mock") ?: return; AccMock.on = true; AccMock.mode = m; AccMock.msg = i.hasExtra("msg"); acc.mock()
+object Debug { fun setup(i: Intent?) { val m = i?.getStringExtra("mock") ?: return; API.proxy = i.getStringExtra("proxy"); AccMock.on = true; AccMock.mode = m; AccMock.msg = i.hasExtra("msg"); acc.mock()
     when (val r = i.getStringExtra("route") ?: "home") { "home" -> {}; "deals" -> app.openDeals(); "cats" -> app.tab = Tab.CATS; "stores" -> app.tab = Tab.STORES; "mine" -> { app.tab = Tab.MINE; i.getStringExtra("sec")?.let { if (it == "list") app.showList = true else app.mine = it } }; "me" -> app.go(Route.Me); "admin" -> { app.go(Route.Me); app.go(Route.Admin) }
         else -> if (r.startsWith("p/")) app.go(Route.Item(r.drop(2), null)) else if (r.startsWith("a/")) { app.go(Route.Me); app.go(Route.Admin); app.go(if (r == "a/user") Route.User(7) else Route.Page(r.drop(2))) } }
     if (i.hasExtra("seed")) main.launch { seed() } }

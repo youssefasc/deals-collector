@@ -135,12 +135,14 @@ enum Route: Hashable { case superMarket, product(Product), productID(String), ac
         guard let v = (try? JSONSerialization.jsonObject(with: d) as? [[String: Any]])?.first?["v"] as? [String: [Any]] else { return }
         cmp = v.compactMapValues { a in guard a.count >= 3, let n = a[0] as? NSNumber, let m = a[1] as? NSNumber, let s = a[2] as? String else { return nil }; return (n.intValue, m.doubleValue, s) }
     }
-    func refreshHome() async {
+    /// force = المستخدم سحب للتحديث. غير كده مبنطلبش تاني قبل ٣ دقايق
+    func refreshHome(force: Bool = true) async {
+        if !force, home != nil, !failed, 0...180 ~= Date.now.timeIntervalSince(freshAt) { return }
         async let h = API.site("/api/home"), s = API.site("/api/sections")
-        async let m: () = loadMarket(), k: () = loadChecked(), c: () = loadConfig(), pin: () = loadPinned()
-        if let d = try? await h { apply(d); Disk.saveRaw(d, "home"); failed = false } else if home == nil { failed = true }
+        async let m: () = loadMarket(), k: () = loadChecked(), pin: () = loadPinned()
+        if let d = try? await h { apply(d); Disk.saveRaw(d, "home"); failed = false; freshAt = .now } else if home == nil { failed = true }
         if let d = try? await s { applySections(d); Disk.saveRaw(d, "sections") }
-        _ = await (m, k, c, pin)
+        _ = await (m, k, pin)
         let ids = liveStores.map(\.id)
         Disk.save(ids, "live")
         if let r = try? await API.feed("deals_feed?select=\(API.cols)&image=not.is.null&fake_discount=is.false&discount_pct=gte.10&order=discount_pct.desc&limit=20&store=in.(\(ids.joined(separator: ",")))"), !r.isEmpty {
@@ -149,6 +151,7 @@ enum Route: Hashable { case superMarket, product(Product), productID(String), ac
         if cmp.isEmpty || Date().timeIntervalSince(cmpAt) > 600, let d = try? await API.site("/api/cmp") { applyCmp(d); cmpAt = .now; Disk.saveRaw(d, "cmp") }
     }
     @ObservationIgnored private var cmpAt = Date.distantPast
+    @ObservationIgnored private var freshAt = Date.distantPast
     func loadMarket() async {
         struct S: Decodable { let v: [Lossy<Product>]? }
         if let d = try? await API.site("/api/super"), let v = (try? JSONDecoder().decode([S].self, from: d))?.first?.v { market = v.compactMap(\.v).filter(Hide.ok) }
@@ -156,11 +159,6 @@ enum Route: Hashable { case superMarket, product(Product), productID(String), ac
     func loadChecked() async {
         struct C: Decodable { let store: String, at: String }
         if let d = try? await API.site("/api/live?checked=1"), let r = try? JSONDecoder().decode([C].self, from: d) { checked = Dictionary(r.compactMap { c in parseDate(c.at).map { (c.store, $0) } }, uniquingKeysWith: { $1 }) }
-    }
-    private func loadConfig() async {
-        if let d = try? await API.direct("site_config?select=key,value"), let r = try? JSONSerialization.jsonObject(with: d) as? [[String: Any]] {
-            for x in r { if let k = x["key"] as? String, let v = x["value"] { config[k] = v } }
-        }
     }
 
     // MARK: مقارنة الأسعار على الكارت
@@ -190,8 +188,8 @@ enum Route: Hashable { case superMarket, product(Product), productID(String), ac
     }
     func saveFavs() { Disk.save(favs, "favs"); Disk.save(muted, "muted"); Disk.save(fam, "fam"); Disk.save(bases, "bases"); changed() }
     /// بيجيب الأسعار دلوقتي في كل المتاجر، وبيلم المتكرر في سطر واحد
-    func loadFam(_ only: [String]? = nil) async {
-        let ids = only ?? favs.map(\.id); guard !ids.isEmpty, let new = await FavWatch.families(ids, known: fam) else { return }
+    func loadFam(_ only: [String]? = nil, full: Bool = false) async {
+        let ids = only ?? favs.map(\.id); guard !ids.isEmpty, let new = await (only != nil ? FavWatch.families(ids, known: fam) : FavWatch.current(ids, "fam", full: full)) else { return }
         for (k, v) in new where favs.contains(where: { $0.id == k }) { fam[k] = v }
         let had = favs.count, r = FavWatch.merge(favs, fam: fam, muted: muted)
         favs = r.favs; muted = r.muted

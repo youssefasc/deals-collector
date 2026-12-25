@@ -18,9 +18,10 @@ import UserNotifications
                 .task {
                     acc.app = app; app.changed = { [weak acc] in acc?.changed() }
                     Delegate.open = { id in if id.isEmpty { Task { await acc.boot() }; return }; app.loadNotes(); app.tab = .favs; app.paths[.favs] = [.productID(id)] }
-                    debugRoute(); await acc.boot(); await app.refreshHome()
+                    FavWatch.sink = { f in for (k, v) in f where app.favs.contains(where: { $0.id == k }) { app.fam[k] = v }; Disk.save(app.fam, "fam") }
+                    debugRoute(); await acc.boot(); await app.refreshHome(force: false)
                 }
-                .onChange(of: phase) { _, n in if n == .active { Net.shared.tick += 1; Task { if acc.ready { await acc.boot() } }; Task { await app.refreshHome() }; Task { await FavWatch.check(); app.loadNotes() } } else if n == .background { FavWatch.schedule(); let t = UIApplication.shared.beginBackgroundTask(); Task { await acc.push(); UIApplication.shared.endBackgroundTask(t) } } }
+                .onChange(of: phase) { _, n in if n == .active { Net.shared.tick += 1; Task { if acc.ready { await acc.boot() } }; Task { await app.refreshHome(force: false) }; Task { await FavWatch.check(); app.loadNotes() } } else if n == .background { FavWatch.schedule(); let t = UIApplication.shared.beginBackgroundTask(); Task { await acc.push(); UIApplication.shared.endBackgroundTask(t) } } }
         }
         .backgroundTask(.appRefresh(FavWatch.task)) { FavWatch.schedule(); await FavWatch.inbox(); await FavWatch.check() }
     }
@@ -29,7 +30,7 @@ import UserNotifications
         let a = ProcessInfo.processInfo.arguments
         guard let i = a.firstIndex(of: "-route"), i + 1 < a.count else { return }
         if a.contains("-testdrop") { Task { try? await Task.sleep(for: .seconds(4)); guard var p = (try? await API.feed("search?q=\(API.enc("قهوة"))&sort=rel&limit=1&offset=0"))?.first else { return }; _ = await FavWatch.ask(); p.best = []; p.price += 20; app.favs = [p]; Disk.save(app.favs, "favs"); Disk.save([String: FavWatch.Mark](), "marks"); app.clearNotes(); print("TESTDROP", await FavWatch.check(), await FavWatch.check()); app.loadNotes() } }
-        if a.contains("-testmsg") { Task { try? await Task.sleep(for: .seconds(5)); _ = await FavWatch.ask(); await FavWatch.inbox(); await FavWatch.inbox(); print("TESTMSG", await UNUserNotificationCenter.current().deliveredNotifications().count) } }
+        if a.contains("-testmsg") { let t = UIApplication.shared.beginBackgroundTask(); Task { _ = await FavWatch.ask(); try? await Task.sleep(for: .seconds(9)); await FavWatch.inbox(); await FavWatch.inbox(); try? await Task.sleep(for: .seconds(2)); UIApplication.shared.endBackgroundTask(t) } }
         let r = a[i + 1]; Shot.bottom = a.contains("-bottom")
 if let i = a.firstIndex(of: "-sec"), i + 1 < a.count { if a[i + 1] == "list" { app.showList = true } else { app.mine = MyTab(rawValue: a[i + 1]) ?? .items } }
         if a.contains("-seed") { Task { await app.seed() } }
