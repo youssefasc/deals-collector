@@ -1,0 +1,114 @@
+package eg.orood.app
+
+import android.app.NotificationManager
+import android.content.Intent
+import android.os.Build
+import android.util.Log
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.BySelector
+import androidx.test.uiautomator.Configurator
+import androidx.test.uiautomator.Direction
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.UiObject2
+import androidx.test.uiautomator.Until
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import org.junit.Assert.*
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.util.regex.Pattern
+
+/** بيستعمل التطبيق زي ما المستخدم بيستعمله: بيدوس ويكتب ويفتح الإشعارات. كل اختبار بيشتغل لوحده في تشغيلة جديدة */
+@RunWith(AndroidJUnit4::class)
+class UiTest {
+    private val ins = InstrumentationRegistry.getInstrumentation()
+    private val d = UiDevice.getInstance(ins)
+    private fun say(s: String) { Log.i("OROOD", s); ins.sendStatus(0, android.os.Bundle().apply { putString("stream", "\nOROOD $s") }) }
+    private fun sh(c: String) = d.executeShellCommand(c)
+    private fun shot(n: String) { Thread.sleep(1200); sh("screencap -p /data/local/tmp/shot_$n.png") }
+    @Before fun ready() { Configurator.getInstance().waitForIdleTimeout = 0; Configurator.getInstance().waitForSelectorTimeout = 0; if (Build.VERSION.SDK_INT >= 33) runCatching { ins.uiAutomation.grantRuntimePermission("eg.orood.app", "android.permission.POST_NOTIFICATIONS") } }
+    private fun start(mock: String, vararg x: Pair<String, String>) { ins.targetContext.startActivity(Intent(ins.targetContext, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK).putExtra("mock", mock).apply { x.forEach { (k, v) -> putExtra(k, v) } }); assertTrue("app opened", d.wait(Until.hasObject(By.pkg("eg.orood.app").depth(0)), 20000)) }
+    private fun find(s: BySelector, ms: Long, what: String): UiObject2 = d.wait(Until.findObject(s), ms) ?: run { shot("FAIL"); d.findObjects(By.pkg("eg.orood.app")).mapNotNull { o -> runCatching { listOfNotNull(o.text, o.contentDescription).joinToString("/").take(80) }.getOrNull()?.takeIf { it.isNotBlank() } }.take(60).forEach { say("SEEN $it") }; throw AssertionError("not found: $what") }
+    private fun has(t: String, ms: Long = 20000) = find(By.text(Pattern.compile(".*" + Pattern.quote(t) + ".*", Pattern.DOTALL)), ms, t)
+    private fun lab(t: String, ms: Long = 20000) = find(By.desc(Pattern.compile(".*" + Pattern.quote(t) + ".*", Pattern.DOTALL)), ms, t)
+    private fun is_(t: String, ms: Long = 20000) = find(By.text(t), ms, t)
+    private fun gone(t: String, ms: Long = 10000) = assertTrue("gone: $t", d.wait(Until.gone(By.text(t)), ms))
+    private fun field(l: String) = find(By.desc(l).clazz("android.widget.EditText"), 15000, "field $l")
+    private fun put(l: String, t: String) { field(l).click(); Thread.sleep(400); field(l).text = t; Thread.sleep(400) }
+    private fun hide() { d.pressBack(); Thread.sleep(900) }
+    private fun up() { d.swipe(d.displayWidth / 2, d.displayHeight * 7 / 10, d.displayWidth / 2, d.displayHeight * 3 / 10, 25); Thread.sleep(900) }
+    private fun down() { d.swipe(d.displayWidth / 2, d.displayHeight * 4 / 10, d.displayWidth / 2, d.displayHeight * 75 / 100, 25); Thread.sleep(900) }
+    private fun active() = ins.targetContext.getSystemService(NotificationManager::class.java).activeNotifications.filter { it.tag != null }
+    private fun shade(t: String): UiObject2 { d.openNotification(); return d.wait(Until.findObject(By.textContains(t)), 12000) ?: run { shot("FAIL"); throw AssertionError("notification: $t") } }
+
+    /** سعر منتج حقيقي نزل ← إشعار ← دوسة ← صفحة المنتج */
+    @Test fun a_drop() {
+        start("user", "route" to "mine"); has("لسه مضفتش منتجات")
+        runBlocking {
+            val p = API.feed("deals_feed?select=${API.COLS}&store=eq.hyperone&image=not.is.null&order=discount_pct.desc&limit=5").first(); say("PRODUCT ${p.id} ${p.price}")
+            withContext(Dispatchers.Main) { app.favs = listOf(p.copy(price = p.price + 20, best = emptyList())); app.saveFavs() }; Disk.put("marks", null)
+            assertEquals(1, Watcher.check()); assertEquals(0, Watcher.check()); app.loadNotes() }
+        assertEquals(1, active().size); val n = shade("السعر نزل"); shot("notif"); n.click()
+        has("اشتري من"); shot("notif_opened"); lab("رجوع").click()
+        has("نزل سعرها 1"); has("↓ نزل 20 ج"); shot("mine_one"); lab("وقّف إشعارات المنتج").click(); lab("شغّل إشعارات المنتج"); has("مقفول"); Thread.sleep(500)
+        has("الإشعارات 1").click(); has("السعر نزل 20 جنيه"); shot("notes_one")
+    }
+    @Test fun b_drop_again() { start("user", "route" to "mine"); lab("شغّل إشعارات المنتج").click(); lab("وقّف إشعارات المنتج"); lab("شيل من منتجاتي").click(); has("لسه مضفتش منتجات") }
+    /** رسالة من لوحة التحكم ← إشعار والتطبيق مش مفتوح ← دوسة ← الرسالة قدامه، ومبتتكررش */
+    @Test fun c_message() {
+        start("user"); has("عروض متتفوتش"); Thread.sleep(3000); d.pressHome(); Thread.sleep(1500); AccMock.msg = true
+        runBlocking { Watcher.inbox(); Watcher.inbox() }; assertEquals(1, active().size); val n = shade("خصومات نهاية الأسبوع"); shot("msg_notif"); n.click()
+        has("رسالة من الإدارة"); shot("msg_sheet"); AccMock.msg = false; is_("حسناً").click(); gone("رسالة من الإدارة"); assertEquals(0, active().size)
+        AccMock.msg = true; runBlocking { Watcher.inbox() }; assertEquals("no repeat", 0, active().size); AccMock.msg = false
+    }
+    @Test fun d_card() {
+        start("user", "route" to "deals"); val add = lab("ضيف لمنتجاتي", 40000); if (add.visibleBounds.bottom > d.displayHeight * 85 / 100) up()
+        lab("ضيف لمنتجاتي").click(); lab("شيل من منتجاتي"); assertNull("card did not open", d.findObject(By.textContains("اشتري من"))); shot("card")
+        is_("منتجاتي").click(); lab("وقّف إشعارات المنتج"); has("جرسها شغال"); is_("الإشعارات").click(); has("لسه مفيش إشعارات")
+        is_("العروض").click(); lab("شيل من منتجاتي"); val before = Feed.rows.size; repeat(9) { up() }; Thread.sleep(4000); say("FEED $before -> ${Feed.rows.size}"); assertTrue("more rows", Feed.rows.size > before); shot("deals_down")
+    }
+    @Test fun e_search() {
+        start("user"); val f = find(By.clazz("android.widget.EditText"), 20000, "search"); f.click(); Thread.sleep(500); find(By.clazz("android.widget.EditText"), 5000, "search").text = "لبن جهينة"; Thread.sleep(500); d.pressEnter()
+        has("نتايج «"); lab("ضيف لمنتجاتي", 40000); shot("search"); assertTrue(Feed.rows.size > 5); has("فلترة").click(); has("نسبة الخصم"); shot("filter"); is_("+20%").click(); is_("عرض النتايج").click(); Thread.sleep(6000); say("FILTERED ${Feed.rows.size}"); assertTrue(Feed.rows.all { (it.discountPct ?: 0.0) >= 20 })
+    }
+    @Test fun f_list() {
+        start("user", "route" to "mine", "sec" to "list"); has("ضيف طلبات للقايمة").click(); val f = find(By.clazz("android.widget.EditText"), 10000, "add field"); f.click(); f.text = "لبن جهينة"
+        val r = has("الأرخص من", 40000); Thread.sleep(1500); shot("add"); r.click(); Thread.sleep(1500); is_("تم").click()
+        has("القايمة بكام في كل متجر", 30000); lab("زود الكمية").click(); Thread.sleep(800); assertEquals(2, app.list[0].qty); has("كل الطلبات عنده").click(); Thread.sleep(1000); shot("list_one")
+    }
+    @Test fun g_list_again() { start("user", "route" to "mine", "sec" to "list"); lab("قلل الكمية"); assertEquals(2, app.list[0].qty); lab("اتشترى").click(); has("شيل اللي اتشترى").click(); has("اكتب طلبات البيت") }
+    @Test fun h_signup() {
+        start("out"); has("تسجيل حساب جديد"); shot("auth_login"); field("رقم الموبايل").click(); Thread.sleep(1200); sh("input text 01000004521"); Thread.sleep(1200); assertEquals("01000004521", field("رقم الموبايل").text); shot("typing"); hide()
+        has("تسجيل حساب جديد").click(); has("إنشاء حساب جديد"); put("الاسم", "مستخدم تجريبي"); assertEquals("01000004521", field("رقم الموبايل").text); field("رمز PIN (6 أرقام)").click(); Thread.sleep(800); sh("input text 482915"); Thread.sleep(800); shot("typing_pin"); hide()
+        up(); put("تأكيد رمز PIN", "482916"); hide(); is_("متابعة").click(); has("رمز PIN غير متطابق"); shot("auth_signup"); put("تأكيد رمز PIN", "482915"); hide(); is_("متابعة").click()
+        has("فتح تليجرام"); shot("auth_verify"); lab("حسابي", 30000).click(); has("مستخدم تجريبي"); assertNull("no panel for users", d.findObject(By.text("لوحة التحكم"))); assertNull("no delete", d.findObject(By.textContains("حذف"))); shot("account")
+        is_("تغيير رمز PIN").click(); has("رمز PIN الحالي"); shot("edit_pin"); d.pressBack(); Thread.sleep(1000); if (d.hasObject(By.text("رمز PIN الحالي"))) { d.pressBack(); Thread.sleep(1000) }
+        is_("تسجيل الخروج").click(); has("هل تريد تسجيل الخروج"); shot("logout"); d.findObjects(By.text("تسجيل الخروج")).maxBy { it.visibleBounds.left.let { x -> -x } }.click(); has("تسجيل حساب جديد")
+        put("رقم الموبايل", "01000004521"); put("رمز PIN", "111112"); hide(); d.findObjects(By.text("تسجيل الدخول")).last().click(); has("غير صحيح"); put("رمز PIN", "482915"); hide(); d.findObjects(By.text("تسجيل الدخول")).last().click(); lab("حسابي", 20000)
+    }
+    @Test fun i_forgot() { start("out"); has("نسيت رمز PIN").click(); has("إعادة تعيين رمز PIN"); put("رقم الموبايل", "01000004521"); put("رمز PIN الجديد (6 أرقام)", "739154"); put("تأكيد رمز PIN", "739154"); hide(); is_("متابعة").click(); has("الرقم المطلوب في تليجرام"); has("47"); shot("auth_pick") }
+    @Test fun j_admin() {
+        start("admin", "route" to "admin"); has("إدارة", 30000); has("المستخدمون"); shot("ad_home"); fun page(t: String) { val o = d.findObject(By.text(t))?.takeIf { it.visibleBounds.bottom < d.displayHeight * 85 / 100 }; if (o == null) up(); Thread.sleep(400); d.findObjects(By.text(t)).last().click(); Thread.sleep(2500) }
+        fun back() { lab("رجوع").click(); has("سجل العمليات"); down(); Thread.sleep(500) }
+        fun sub(t: String) { val o = d.findObject(By.text(t))?.takeIf { it.visibleBounds.bottom < d.displayHeight * 85 / 100 }; if (o == null) up(); has(t).click(); Thread.sleep(2500) }
+        sub("بحث وإيقاف وحذف"); shot("ad_users"); has("مستخدم تجريبي").click(); has("01000004521"); shot("ad_user"); is_("إيقاف الحساب").click(); is_("تأكيد").click(); has("إلغاء إيقاف الحساب"); up(); has("حذف الحساب نهائياً"); lab("رجوع").click(); has("بحث بالاسم"); back()
+        sub("إظهار وإخفاء وترتيب"); shot("ad_stores"); lab("كارفور").click(); val h = lab("ترتيب نون مينتس").visibleBounds; d.drag(h.centerX(), h.centerY(), h.centerX(), h.centerY() - h.height() * 2, 60); Thread.sleep(1200); shot("ad_drag"); is_("حفظ التغييرات").click(); has("تم الحفظ"); say("STORES " + app.stores.joinToString { it.id }); assertFalse(app.stores.any { it.id == "carrefour" }); back()
+        sub("إخفاء أو تمييز منتج"); find(By.clazz("android.widget.EditText"), 8000, "search").let { it.click(); it.text = "شاي ليبتون" }; lab("تمييز", 30000).click(); has("تم الحفظ"); has("المنتجات المميزة (1)"); shot("ad_products"); back()
+        sub("شريط أعلى الصفحة"); shot("ad_announce"); back(); sub("تشغيل وإيقاف والصيانة"); shot("ad_features"); back(); sub("آخر تحديث لكل متجر"); shot("ad_collectors"); back(); sub("كل تعديل تم من اللوحة"); shot("ad_log"); back()
+        sub("إلى الجميع أو مستخدم محدد"); find(By.clazz("android.widget.EditText"), 8000, "body").let { it.click(); it.text = "رسالة تجريبية" }; hide(); shot("ad_send"); if (d.findObject(By.text("معاينة وإرسال")) == null) up(); is_("معاينة وإرسال").click(); has("إرسال إلى"); shot("ad_confirm"); is_("إرسال").click(); has("تم إرسال الرسالة")
+        lab("رجوع").click(); is_("الرئيسية").click(); has("منتجات مميزة"); shot("home_pinned")
+    }
+    /** أول ٣٠ عرض من كل متجر + قايمة صور متنوعة، من سيرفرات المتاجر الحقيقية */
+    @Test fun k_images() = runBlocking {
+        start("user"); var bad = 0; val l = javaClass.getResource("/imgs.txt")!!.readText().lines().filter { it.startsWith("http") }; val t0 = System.currentTimeMillis()
+        val r = l.map { u -> async(Dispatchers.IO) { val t = System.currentTimeMillis(); val b = ImageStore.load(u, 400); Triple(u, b, System.currentTimeMillis() - t) } }.awaitAll(); r.filter { it.second == null || it.third > 15000 }.forEach { say("IMG ${if (it.second == null) "FAIL" else "SLOW"} ${it.third}ms ${it.first}") }; bad += r.count { it.second == null }; say("IMG TOTAL ${r.count { it.second != null }} of ${r.size} in ${System.currentTimeMillis() - t0}ms")
+        for (s in AppState.base.map { it.first }) { val rows = API.feed(Filter(store = s, sort = "pct").path(0, 0, emptyList())); val t = System.currentTimeMillis(); val x = rows.mapNotNull { it.image }.map { u -> async(Dispatchers.IO) { val a = System.currentTimeMillis(); val b = ImageStore.load(u, 400); if (b == null) say("IMG FAIL $u"); (System.currentTimeMillis() - a) to (b != null) } }.awaitAll(); bad += x.count { !it.second }; val o = x.map { it.first }.sorted(); say("LIVE $s ${x.count { it.second }} of ${rows.size} in ${System.currentTimeMillis() - t}ms median ${o[o.size / 2]}ms max ${o.last()}ms") }
+        assertEquals(0, bad)
+    }
+}
