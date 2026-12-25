@@ -67,6 +67,13 @@ class CoreTest {
         val (fv, mu) = Watcher.merge(three, fam, setOf("n", "q")); assertEquals(listOf("n", "q"), fv.map { it.id }); assertEquals(470.0, fv[0].price, 0.0); assertEquals(setOf("q"), mu)
         assertEquals(470.0, Watcher.base(three[0], fam["n"]!!), 0.0); assertEquals(520.0, Watcher.base(three[0], g(500.0, 520.0, 470.0)["n"]!!), 0.0)
     }
+    /** «المتغير بس»: كل الموبايلات بتطلب نفس الفترة، والأسعار بتتطبق صح */
+    @Test fun changesOnly() {
+        val t = parseDate("2026-12-25T00:32:10")!!; assertEquals("2026-12-25T00:15:00Z", Watcher.window(t)); assertEquals(Watcher.window(t), Watcher.window(t + 9 * 60_000)); assertEquals("2026-12-25T00:00:00Z", Watcher.window(parseDate("2026-12-25T00:24:59")!!))
+        val k = listOf(p("a", 100.0), p("b", 90.0, store = "spinneys"), p("c", 80.0, store = "carrefour")); val r = Watcher.apply(k, mapOf("b" to Product("b", "", "", price = 70.0, inStock = true, lastSeen = "2026-12-25T00:20:00"), "c" to Product("c", "", "", price = 0.0, inStock = false, lastSeen = "2026-12-25T00:20:00")))
+        assertEquals(listOf(100.0, 70.0, 80.0), r.map { it.price }); assertEquals(listOf(true, true, false), r.map { it.inStock }); assertEquals(listOf("talabat", "spinneys", "carrefour"), r.map { it.store }); assertEquals("x", r[1].title)
+        val (d, _) = Watcher.diff(listOf(k[0]), mapOf("a" to Mark(100.0, true, mapOf("a" to 100.0, "b" to 90.0, "c" to 80.0), 80.0, "carrefour")), mapOf("a" to r)); assertEquals(listOf("drop:b"), k(d))
+    }
     @Test fun shoppingTotals() {
         val l = listOf(ListItem(p("a", 10.0), 2), ListItem(p("b", 30.0)), ListItem(p("c", 5.0), 1, true), ListItem(p("d", 7.0, false)))
         val o = mapOf("a" to listOf(p("a", 10.0), p("a2", 8.0, store = "carrefour")), "b" to listOf(p("b", 30.0), p("b2", 33.5, store = "carrefour"), p("b3", 1.5, false, "noon_minutes")), "d" to listOf(p("d", 7.0, false)))

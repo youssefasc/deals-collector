@@ -120,11 +120,13 @@ class AppState {
     }
     private fun readCmp(s: String) { val v = JSONArray(s).optJSONObject(0)?.obj("v") ?: return; cmp = v.keys().asSequence().mapNotNull { k -> v.optJSONArray(k)?.takeIf { it.length() >= 3 }?.let { k to Triple(it.optInt(0), it.optDouble(1), it.optString(2)) } }.toMap() }
     private var cmpAt = 0L
-    suspend fun refresh() = coroutineScope {
+    private var freshAt = 0L
+    /** force = المستخدم سحب للتحديث. غير كده مبنطلبش تاني قبل ٣ دقايق */
+    suspend fun refresh(force: Boolean = true) = coroutineScope {
+        if (!force && home != null && !failed && System.currentTimeMillis() - freshAt in 0..180_000L) return@coroutineScope
         val h = async { runCatching { API.site("/api/home") } }; val s = async { runCatching { API.site("/api/sections") } }
         launch { loadMarket() }; launch { loadChecked() }; launch { loadPinned() }
-        launch { runCatching { val r = JSONArray(API.direct("site_config?select=key,value")); val n = JSONObject(); r.objs().forEach { x -> x.str("key")?.let { k -> if (!x.isNull("value")) n.put(k, x.get("value")) } }; merge(n) } }
-        h.await().onSuccess { t -> runCatching { readHome(t); Disk.put("home", t) }; failed = false }.onFailure { if (home == null) failed = true }
+        h.await().onSuccess { t -> runCatching { readHome(t); Disk.put("home", t) }; failed = false; freshAt = System.currentTimeMillis() }.onFailure { if (home == null) failed = true }
         s.await().onSuccess { t -> runCatching { sections(t); Disk.put("sections", t) } }
         runCatching { API.feed("deals_feed?select=${API.COLS}&image=not.is.null&fake_discount=is.false&discount_pct=gte.10&order=discount_pct.desc&limit=20&store=in.(${liveStores.joinToString(",") { it.id }})") }.onSuccess { r -> if (r.isNotEmpty()) disc = cheapTop(r, ok = okDisc).sortedByDescending { it.discountPct ?: 0.0 } }
         if (cmp.isEmpty() || System.currentTimeMillis() - cmpAt > 600_000) runCatching { val t = API.site("/api/cmp"); readCmp(t); cmpAt = System.currentTimeMillis(); Disk.put("cmp", t) }
@@ -149,8 +151,8 @@ class AppState {
     }
     private fun writeFavs() { Disk.put("favs", favs.json().toString()); Disk.put("muted", arr(muted).toString()); Disk.put("fam", famJson(fam).toString()); Disk.put("bases", JSONObject(bases as Map<*, *>).toString()) }
     fun saveFavs() { writeFavs(); acc.changed() }
-    suspend fun loadFam(only: List<String>? = null) {
-        val ids = only ?: favs.map { it.id }; if (ids.isEmpty()) return; val new = Watcher.families(ids, fam) ?: return
+    suspend fun loadFam(only: List<String>? = null, full: Boolean = false) {
+        val ids = only ?: favs.map { it.id }; if (ids.isEmpty()) return; val new = (if (only != null) Watcher.families(ids, fam) else Watcher.current(ids, fam, "fav", full)) ?: return
         fam = fam + new.filterKeys { k -> favs.any { it.id == k } }; val had = favs.size; val (f, m) = Watcher.merge(favs, fam, muted); favs = f; muted = m
         val keep = favs.map { it.id }.toSet(); fam = fam.filterKeys { it in keep }; bases = bases.filterKeys { it in keep } + favs.filter { it.id !in bases }.mapNotNull { x -> fam[x.id]?.let { x.id to Watcher.base(x, it) } }
         if (favs.size != had) { saveFavs(); if (only != null) say("المنتج ده موجود في منتجاتي بكل متاجره ✓") } else writeFavs()
@@ -178,11 +180,9 @@ class AppState {
     }
     fun setQty(id: String, q: Int) { list = if (q < 1) list.filter { it.id != id } else list.map { if (it.id == id) it.copy(qty = q) else it }; if (q < 1) offers = offers - id; saveList() }
     fun toggleDone(id: String) { list = list.map { if (it.id == id) it.copy(done = !it.done) else it }; saveList() }
-    suspend fun loadOffers(only: List<String>? = null) {
+    suspend fun loadOffers(only: List<String>? = null, full: Boolean = false) {
         val ids = only ?: list.map { it.id }; if (ids.isEmpty()) return
-        val mine = ids.chunked(40).flatMap { runCatching { API.products(it) }.getOrDefault(emptyList()) }.associateBy { it.id }
-        for (c in ids.chunked(6)) { val r = coroutineScope { c.map { id -> async { id to runCatching { API.compare(id) }.getOrNull() } }.map { it.await() } }
-            for ((id, g) in r) { val m = mine[id]; if (g != null) { val a = if (m != null) g.filter { it.id != id } + m else g; if (a.isNotEmpty()) offers = offers + (id to a) } else if (m != null && id !in offers) offers = offers + (id to listOf(m)) } }
+        offers = offers + ((if (only != null) Watcher.families(ids, offers) else Watcher.current(ids, offers, "list", full)) ?: return)
         val one = ArrayList<ListItem>(); for (i in list) { val k = one.indexOfFirst { o -> offers[o.id]?.any { it.id == i.id } == true }; if (k >= 0) one[k] = one[k].copy(qty = one[k].qty + i.qty) else one.add(i) }
         if (one.size != list.size) { list = one; saveList() }
         val keep = list.map { it.id }.toSet(); offers = offers.filterKeys { it in keep }; Disk.put("offers", famJson(offers).toString())
@@ -266,7 +266,7 @@ class Account {
     private suspend fun enter(r: JSONObject) {
         val u = AccUser.of(r.obj("user")) ?: return; token = r.getString("token"); Vault.write(token); Disk.put("user", u.json().toString())
         val owner = Disk.raw("owner")?.toIntOrNull(); val remote = fetch()
-        if (owner != null && owner != u.id) { app.adopt(remote ?: Saved()); listOf("marks", "notes", "marks_at", "msg_told").forEach { Disk.put(it, null) }; app.loadNotes(); dirty = false } else { if (remote != null) app.adopt(Saved.join(app.saved, remote)); dirty = true }
+        if (owner != null && owner != u.id) { app.adopt(remote ?: Saved()); listOf("marks", "notes", "marks_at", "msg_told").forEach { Disk.put(it, null) }; Watcher.forget(); app.loadNotes(); dirty = false } else { if (remote != null) app.adopt(Saved.join(app.saved, remote)); dirty = true }
         Disk.put("owner", u.id.toString()); user = u; main.launch { push(); boot(); app.loadFam() }
     }
     fun drop() { token = null; Vault.write(null); user = null; messages = emptyList(); saving?.cancel(); app.stacks.values.forEach { it.clear() }; app.tab = Tab.HOME }

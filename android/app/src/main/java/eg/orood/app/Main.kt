@@ -32,6 +32,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.*
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -59,7 +60,8 @@ object Debug { fun setup(i: Intent?) { val m = i?.getStringExtra("mock") ?: retu
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable fun Root() {
     val boss = acc.user?.admin == true; val holder = rememberSaveableStateHolder()
-    LifecycleResumeEffect(Unit) { main.launch { acc.boot(); app.refresh() }; main.launch { Watcher.check(); app.loadNotes() }; onPauseOrDispose { main.launch { acc.push() } } }
+    LifecycleResumeEffect(Unit) { app.tick++; main.launch { acc.boot(); app.refresh(false) }; main.launch { Watcher.check(); app.loadNotes() }; onPauseOrDispose { main.launch { acc.push() } } }
+    LifecycleResumeEffect("live") { val j = main.launch { while (true) { delay(300_000); if (acc.user != null) acc.boot() } }; onPauseOrDispose { j.cancel() } }      // رسالة الإدارة توصل والتطبيق مفتوح
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
     LaunchedEffect(acc.user?.id) { if (acc.user != null && Notifier.needAsk() && !AccMock.on && Disk.raw("asked") == null) { Disk.put("asked", "1"); ask.launch(Manifest.permission.POST_NOTIFICATIONS) } }
     Box(Modifier.fillMaxSize().background(Bg)) {

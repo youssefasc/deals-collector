@@ -56,6 +56,7 @@ data class Cat(val id: String, val icon: String, val name: String)
 // ───── تواريخ وأرقام
 private val EN = Locale.ENGLISH
 fun parseDate(s: String?): Long? { if (s == null || s.length < 19) return null; return runCatching { SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", EN).apply { timeZone = TimeZone.getTimeZone("UTC") }.parse(s.substring(0, 19).replace(' ', 'T'))?.time }.getOrNull() }
+fun iso(t: Long): String = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", EN).apply { timeZone = TimeZone.getTimeZone("UTC") }.format(Date(t))
 fun fmt(n: Double?): String = if (n == null) "" else DecimalFormat("#,##0", DecimalFormatSymbols(EN)).apply { roundingMode = java.math.RoundingMode.HALF_UP }.format(n)
 /** زي fmt بس بيبين القروش لو موجودة */
 fun money(n: Double): String = if (Math.abs(n - Math.round(n)) < 0.005) fmt(n) else String.format(EN, "%.2f", n)
@@ -111,7 +112,7 @@ data class Filter(val type: String = "", val store: String = "", val cat: String
         var p = "deals_feed?select=" + API.COLS
         if (store.isNotEmpty()) p += "&store=eq.$store" else if (stores.isNotEmpty()) p += "&store=in.(${stores.joinToString(",")})"
         when (type) { "drop" -> p += "&drop_pct=gt.0"; "disc" -> p += "&discount_pct=gt.0"; "lowest" -> p += "&drop_pct=gt.0&low_at=not.is.null"; else -> if (minDiscount > 0 && pct == 0) p += "&or=(discount_pct.gte.$minDiscount,drop_pct.gt.0)" }
-        if (since > 0) p += "&last_change=gte." + SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", EN).apply { timeZone = TimeZone.getTimeZone("UTC") }.format(Date((System.currentTimeMillis() - since * 3600_000L) / 60000 * 60000))
+        if (since > 0) p += "&last_change=gte." + iso((System.currentTimeMillis() - since * 3600_000L) / 600_000 * 600_000)
         if (cat.isNotEmpty()) p += "&category=eq.$cat"; if (pct > 0) p += "&discount_pct=gte.$pct"
         val o = mapOf("new" to "last_change.desc", "score" to "score.desc.nullslast,last_change.desc", "pct" to "discount_pct.desc.nullslast", "low" to "low_at.desc.nullslast", "cheap" to "price.asc", "exp" to "price.desc", "drop" to "drop_pct.desc.nullslast,last_change.desc")[sort] ?: "last_change.desc"
         if ((sort == "drop" || sort == "low") && type.isEmpty()) p += "&drop_pct=gt.0"
@@ -132,8 +133,9 @@ object API {
     fun enc(s: String): String = URLEncoder.encode(s, "UTF-8").replace("+", "%20")
     suspend fun get(u: String, auth: Boolean = false, post: String? = null): String = withContext(Dispatchers.IO) {
         val r = Request.Builder().url(u); if (auth) r.header("apikey", ANON).header("Authorization", "Bearer $ANON"); if (post != null) r.post(post.toRequestBody("application/json".toMediaType()))
-        http.newCall(r.build()).execute().use { if (!it.isSuccessful) throw IOException("HTTP ${it.code}"); it.body!!.string() }
+        http.newCall(r.build()).execute().use { if (auth) it.headers.getDate("Date")?.let { d -> skew = d.time - System.currentTimeMillis() }; if (!it.isSuccessful) throw IOException("HTTP ${it.code}"); it.body!!.string() }
     }
+    @Volatile var skew = 0L      // فرق ساعة السيرفر عن ساعة الموبايل
     suspend fun site(p: String) = get(BASE + p)
     suspend fun direct(p: String) = get(SB + p, true)
     fun rows(s: String) = JSONArray(s).products().filter(Hide::ok)
