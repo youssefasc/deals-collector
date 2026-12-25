@@ -264,6 +264,9 @@ def spinneys():
     ages = [st["seen"].get(k, 0) for k in st["known"] if k in urls and k not in st["dead"]]
     if ages and min(ages) > 0:
         mark("spinneys", min(ages))
+    # تقدم المراجعة: سطر واحد كل لفة، عشان نعرف الجامع ماشي ولا واقف من غير ما نستنى اللفة الطويلة تخلص
+    rpc("collector_set_state", {"token": TOKEN, "k": "spinneys_progress", "v": {"at": int(time.time()), "req": c["req"], "got": len(got), "never": sum(a == 0 for a in ages),
+                                "h48": sum(a < now - 48 * 3600 for a in ages), "h24": sum(a < now - 86400 for a in ages), "all": len(ages)}})
     log("spinneys done", len(got), "products |", c, "| لسه متراجعوش", sum(a == 0 for a in ages), "| أقدم من يوم", sum(a < now - 86400 for a in ages), "من", len(ages))
     return len(got)
 
