@@ -5,7 +5,7 @@ permissions: {contents: write}
 concurrency: {group: ios, cancel-in-progress: true}
 jobs:
   build:
-    strategy: {fail-fast: false, matrix: {os: [xcode-27, macos-26, macos-15]}}
+    strategy: {fail-fast: false, max-parallel: 1, matrix: {os: [xcode-27, macos-26, macos-15]}}      # واحد ورا التاني عشان منزحمش السيرفر
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     defaults: {run: {working-directory: ios}}
