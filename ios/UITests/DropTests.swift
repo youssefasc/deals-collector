@@ -70,7 +70,7 @@ final class DropTests: XCTestCase {
     }
     func testAdminMessageArrivesAsNotification() {
         let app = XCUIApplication(), sb = XCUIApplication(bundleIdentifier: "com.apple.springboard"); app.launchArguments = ["-mockuser", "-route", "home", "-testmsg"]; app.launch()
-        let allow = sb.buttons.matching(NSPredicate(format: "label IN {'Allow', 'السماح', 'سماح'}")).firstMatch; if allow.waitForExistence(timeout: 4) { allow.tap() }
+        let allow = sb.buttons.matching(NSPredicate(format: "label IN {'Allow', 'السماح', 'سماح'}")).firstMatch; if allow.waitForExistence(timeout: 40) { allow.tap() }; sleep(2)      // الرسالة بتوصل بعد ما التطبيق يروح في الخلفية
         XCUIDevice.shared.press(.home)
         let n = sb.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'خصومات نهاية'")).firstMatch
         if n.waitForExistence(timeout: 45) { print("BANNER message seen"); shot("msg_banner"); n.tap() } else { print("BANNER message missed"); shot("msg_banner"); app.activate() }

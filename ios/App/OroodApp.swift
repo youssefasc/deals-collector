@@ -30,7 +30,7 @@ import UserNotifications
         let a = ProcessInfo.processInfo.arguments
         guard let i = a.firstIndex(of: "-route"), i + 1 < a.count else { return }
         if a.contains("-testdrop") { Task { try? await Task.sleep(for: .seconds(4)); guard var p = (try? await API.feed("search?q=\(API.enc("قهوة"))&sort=rel&limit=1&offset=0"))?.first else { return }; _ = await FavWatch.ask(); p.best = []; p.price += 20; app.favs = [p]; Disk.save(app.favs, "favs"); Disk.save([String: FavWatch.Mark](), "marks"); app.clearNotes(); print("TESTDROP", await FavWatch.check(), await FavWatch.check()); app.loadNotes() } }
-        if a.contains("-testmsg") { let t = UIApplication.shared.beginBackgroundTask(); Task { _ = await FavWatch.ask(); try? await Task.sleep(for: .seconds(9)); await FavWatch.inbox(); await FavWatch.inbox(); try? await Task.sleep(for: .seconds(2)); UIApplication.shared.endBackgroundTask(t) } }
+        if a.contains("-testmsg") { let t = UIApplication.shared.beginBackgroundTask(); Task { _ = await FavWatch.ask(); while UIApplication.shared.applicationState != .background { try? await Task.sleep(for: .milliseconds(500)) }; try? await Task.sleep(for: .seconds(2)); await FavWatch.inbox(); await FavWatch.inbox(); try? await Task.sleep(for: .seconds(2)); UIApplication.shared.endBackgroundTask(t) } }
         let r = a[i + 1]; Shot.bottom = a.contains("-bottom")
 if let i = a.firstIndex(of: "-sec"), i + 1 < a.count { if a[i + 1] == "list" { app.showList = true } else { app.mine = MyTab(rawValue: a[i + 1]) ?? .items } }
         if a.contains("-seed") { Task { await app.seed() } }

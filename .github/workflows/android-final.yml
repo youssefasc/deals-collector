@@ -1,0 +1,22 @@
+name: آخر فحص لنسخة الأندرويد الموقعة
+on:
+  push: {branches: [android-verify]}
+permissions: {contents: write}
+concurrency: {group: android-final, cancel-in-progress: true}
+jobs:
+  final:
+    strategy: {fail-fast: false, max-parallel: 1, matrix: {include: [{api: 35, target: google_apis}, {api: 29, target: default}]}}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules >/dev/null; sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+          U=https://raw.githubusercontent.com/${{ github.repository }}; curl -fsSL -o Orood.apk $U/android-out/Orood.apk; curl -fsSL -o prev.apk $U/android-prev/Orood.apk; sha256sum *.apk; mkdir -p out/shots
+      - uses: reactivecircus/android-emulator-runner@v2
+        with: {api-level: '${{ matrix.api }}', target: '${{ matrix.target }}', arch: x86_64, profile: pixel_6, disable-animations: true, emulator-options: '-no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot', script: 'python3 android/final.py'}
+      - name: Save output to a branch
+        if: always()
+        run: |
+          cd out && git init -q -b android-ci-final-${{ matrix.api }} && git config user.name bot && git config user.email bot@users.noreply.github.com && git add -A && git commit -qm "final" --allow-empty
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" android-ci-final-${{ matrix.api }}
