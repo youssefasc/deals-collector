@@ -90,7 +90,8 @@ object Watcher {
     fun apply(known: List<Product>, ch: Map<String, Product>) = known.map { x -> ch[x.id]?.let { c -> x.copy(price = if (c.price > 0) c.price else x.price, inStock = c.inStock, lastSeen = c.lastSeen) } ?: x }
     /** أسعار المنتجات دي دلوقتي في كل المتاجر. مرة كل يوم بنسأل عن كل منتج لوحده، وباقي اليوم بنجيب المتغير بس. key: منتجاتي أو القايمة */
     suspend fun current(ids: List<String>, known: Map<String, List<Product>>, key: String, full: Boolean = false): Map<String, List<Product>>? {
-        val now = System.currentTimeMillis(); fun at(k: String) = Disk.raw(k + "_" + key)?.toLongOrNull() ?: 0L; val since = at("chg"); val all = ids.all { !known[it].isNullOrEmpty() }
+        val now = System.currentTimeMillis(); fun at(k: String) = Disk.raw(k + "_" + key)?.toLongOrNull() ?: 0L
+        val since = at("chg"); val all = ids.all { !known[it].isNullOrEmpty() }
         if (all && since > 0 && now - at("full") in 0..(if (full) 60_000L else 86_400_000L)) {
             if (now - at("chk") in 0..120_000L) return ids.associateWith { known[it]!! }
             changes(ids.flatMap { known[it]!! }.map { it.store }.toSet(), since)?.let { ch -> ch.values.mapNotNull { parseDate(it.lastSeen) }.maxOrNull()?.let { if (it > since) Disk.put("chg_$key", it.toString()) }; Disk.put("chk_$key", now.toString()); return ids.associateWith { apply(known[it]!!, ch) } }
