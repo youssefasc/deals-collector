@@ -86,5 +86,5 @@ tap(find("تسجيل حساب جديد")); ok("sign-up page", find("إنشاء �
 field(0, "Android%stest"); field(2, "482915"); field(3, "482915"); tap(find("متابعة")); v = find("فتح تليجرام", 25, last=True); ok("real sign-up starts and asks for Telegram", v); time.sleep(5); ok("keeps waiting", find("في انتظار التأكيد", 10)); shot("verify")
 if v:
     tap(v); time.sleep(6); print("opened:", re.findall(r"mResumedActivity.*|topResumedActivity.*", sh("dumpsys activity activities"))[:1]); shot("telegram"); sh(f"am start -n {P}/.MainActivity"); time.sleep(2); tap(find("تغيير الرقم")); ok("cancel", find("إنشاء حساب جديد"))
-j = sh(f"dumpsys jobscheduler | grep -A60 'JOB #.*{P}' | grep -E 'PERIODIC' | head -2"); ok("background check scheduled", "PERIODIC" in j, " ".join(j.split())[:160])
+j = sh(f"dumpsys jobscheduler | grep -A60 'JOB .*{P}' | grep -E 'PERIODIC' | head -2"); ok("background check scheduled", "PERIODIC" in j, " ".join(j.split())[:160])
 c = adb("logcat", "-d", "-s", "AndroidRuntime:E"); ok("no crashes", "FATAL" not in c, c[-1500:] if "FATAL" in c else ""); sys.exit(fail)

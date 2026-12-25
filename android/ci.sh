@@ -37,8 +37,8 @@ PY
 adb shell am force-stop $P; adb shell am start -W -n $P/.MainActivity --es mock user >/dev/null; sleep 12; adb shell input keyevent HOME; sleep 2
 D=/data/data/$P/files; U=$(adb shell stat -c %U $D | tr -d '\r'); adb push favs.json /data/local/tmp/favs.json >/dev/null; adb shell "cp /data/local/tmp/favs.json $D/favs.json; chown $U:$U $D/favs.json; restorecon $D/favs.json; rm -f $D/marks.json $D/notes.json"
 adb shell am kill $P; sleep 3; echo "process: [$(adb shell pidof $P)]"; adb shell cmd notification 2>/dev/null | head -0
-adb shell date @$(( $(date +%s) + 1500 )) >/dev/null; adb shell dumpsys jobscheduler | grep -E "JOB #.*$P" | head -4
-J=$(adb shell dumpsys jobscheduler | grep -E "JOB #.*$P" | head -1 | sed -E 's|.*/([0-9]+):.*|\1|' | tr -d '\r'); adb shell cmd jobscheduler run -f $P $J; adb shell cmd jobscheduler run -f -n androidx.work.systemjobscheduler $P $J; sleep 25
+adb shell date @$(( $(date +%s) + 1500 )) >/dev/null; adb shell dumpsys jobscheduler | grep -E "JOB .*$P" | head -4
+J=$(adb shell dumpsys jobscheduler | grep -E "JOB .*$P" | head -1 | sed -E 's|.*/([0-9]+):.*|\1|' | tr -d '\r'); adb shell cmd jobscheduler run -f $P $J; adb shell cmd jobscheduler run -f -n androidx.work.systemjobscheduler $P $J; sleep 25
 echo "process: [$(adb shell pidof $P)]"; if adb shell dumpsys notification --noredact | grep -m1 "السعر نزل"; then echo "TEST background ok"; else echo "TEST background FAILED"; fail=1; adb logcat -d | grep -E "WM-|JobScheduler" | tail -30; fi
 adb shell cmd statusbar expand-notifications; sleep 3; adb exec-out screencap -p > out/shots/q_bg_notif.png; adb shell cmd statusbar collapse
 echo "crashes: $(adb logcat -d -s AndroidRuntime:E | grep -c "FATAL EXCEPTION")"; adb logcat -d -s AndroidRuntime:E | head -40; ls out/shots | wc -l; echo "proxy: $(curl -s localhost:8899/stats)"; head -20 out/proxy.log
