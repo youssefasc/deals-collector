@@ -1,0 +1,24 @@
+
+eg.orood.app.UiTest:
+OROOD PRODUCT hyperone:2020700003390 59.95
+Error in a_drop(eg.orood.app.UiTest):
+java.lang.AssertionError: not found: اشتري من
+	at eg.orood.app.UiTest.find(UiTest.kt:39)
+	at eg.orood.app.UiTest.has(UiTest.kt:40)
+	at eg.orood.app.UiTest.has$default(UiTest.kt:40)
+	at eg.orood.app.UiTest.a_drop(UiTest.kt:70)
+
+
+Time: 63.511
+There was 1 failure:
+1) a_drop(eg.orood.app.UiTest)
+java.lang.AssertionError: not found: اشتري من
+	at eg.orood.app.UiTest.find(UiTest.kt:39)
+	at eg.orood.app.UiTest.has(UiTest.kt:40)
+	at eg.orood.app.UiTest.has$default(UiTest.kt:40)
+	at eg.orood.app.UiTest.a_drop(UiTest.kt:70)
+
+FAILURES!!!
+Tests run: 1,  Failures: 1
+
+

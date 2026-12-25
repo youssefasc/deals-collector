@@ -1,0 +1,7 @@
+12-25 02:48:17.081  3334  3334 D AndroidRuntime: Shutting down VM
+12-25 02:48:17.397  3465  3465 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-25 02:48:17.425  3465  3465 D AndroidRuntime: Calling main entry com.android.commands.pm.Pm
+12-25 02:48:17.440  3465  3465 I AndroidRuntime: VM exiting with result code 0.
+12-25 02:48:20.528  3485  3485 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-25 02:48:20.554  3485  3485 D AndroidRuntime: Calling main entry com.android.commands.am.Am
+12-25 02:49:24.169  3485  3485 D AndroidRuntime: Shutting down VM

@@ -1,0 +1,56 @@
+
+eg.orood.app.UiTest:
+OROOD SEEN منتجاتي
+OROOD SEEN بنتابع أسعارها ونبلغك بأي نزول
+OROOD SEEN بتابعها
+OROOD SEEN قايمة المشتريات
+OROOD SEEN منتجاتي 1
+OROOD SEEN نزل سعرها 1
+OROOD SEEN الإشعارات 1
+OROOD SEEN هيوصلك إشعار للمنتجات اللي جرسها شغال 🔔
+OROOD SEEN آخر فحص دلوقتي
+OROOD SEEN Top Value Mushrooms - 200g
+OROOD SEEN 59.95 ج
+OROOD SEEN ↓ نزل 20 ج
+OROOD SEEN هايبر وان
+OROOD SEEN وقّف إشعارات المنتج
+OROOD SEEN شغال
+OROOD SEEN شيل من منتجاتي
+OROOD SEEN شيل
+OROOD SEEN الرئيسية
+OROOD SEEN العروض
+OROOD SEEN الأقسام
+OROOD SEEN المتاجر
+OROOD SEEN 1
+OROOD SEEN منتجاتي
+Error in b_drop_again(eg.orood.app.UiTest):
+java.lang.AssertionError: not found: شغّل إشعارات المنتج
+	at eg.orood.app.UiTest.find(UiTest.kt:39)
+	at eg.orood.app.UiTest.lab(UiTest.kt:41)
+	at eg.orood.app.UiTest.tapLab$lambda$0(UiTest.kt:46)
+	at eg.orood.app.UiTest.$r8$lambda$mCfPYbb0NRpGck_XU3j7Ruppnu0(Unknown Source:0)
+	at eg.orood.app.UiTest$$ExternalSyntheticLambda3.invoke(D8$$SyntheticClass:0)
+	at eg.orood.app.UiTest.tap(UiTest.kt:44)
+	at eg.orood.app.UiTest.tapLab(UiTest.kt:46)
+	at eg.orood.app.UiTest.tapLab$default(UiTest.kt:46)
+	at eg.orood.app.UiTest.b_drop_again(UiTest.kt:74)
+
+
+Time: 24.097
+There was 1 failure:
+1) b_drop_again(eg.orood.app.UiTest)
+java.lang.AssertionError: not found: شغّل إشعارات المنتج
+	at eg.orood.app.UiTest.find(UiTest.kt:39)
+	at eg.orood.app.UiTest.lab(UiTest.kt:41)
+	at eg.orood.app.UiTest.tapLab$lambda$0(UiTest.kt:46)
+	at eg.orood.app.UiTest.$r8$lambda$mCfPYbb0NRpGck_XU3j7Ruppnu0(Unknown Source:0)
+	at eg.orood.app.UiTest$$ExternalSyntheticLambda3.invoke(D8$$SyntheticClass:0)
+	at eg.orood.app.UiTest.tap(UiTest.kt:44)
+	at eg.orood.app.UiTest.tapLab(UiTest.kt:46)
+	at eg.orood.app.UiTest.tapLab$default(UiTest.kt:46)
+	at eg.orood.app.UiTest.b_drop_again(UiTest.kt:74)
+
+FAILURES!!!
+Tests run: 1,  Failures: 1
+
+
