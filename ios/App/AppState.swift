@@ -139,7 +139,7 @@ enum Route: Hashable { case superMarket, product(Product), productID(String), ac
     func refreshHome(force: Bool = true) async {
         if !force, home != nil, !failed, 0...180 ~= Date.now.timeIntervalSince(freshAt) { return }
         async let h = API.site("/api/home"), s = API.site("/api/sections")
-        async let m: () = loadMarket(), k: () = loadChecked(), pin: () = loadPinned()
+        async let m: () = loadMarket(), k: () = loadChecked(), pin: () = loadPinned(), c: () = loadCmp()
         if let d = try? await h { apply(d); Disk.saveRaw(d, "home"); failed = false; freshAt = .now } else if home == nil { failed = true }
         if let d = try? await s { applySections(d); Disk.saveRaw(d, "sections") }
         _ = await (m, k, pin)
@@ -148,8 +148,9 @@ enum Route: Hashable { case superMarket, product(Product), productID(String), ac
         if let r = try? await API.feed("deals_feed?select=\(API.cols)&image=not.is.null&fake_discount=is.false&discount_pct=gte.10&order=discount_pct.desc&limit=20&store=in.(\(ids.joined(separator: ",")))"), !r.isEmpty {
             disc = cheapTop(r, ok: okDisc).sorted { ($0.discountPct ?? 0) > ($1.discountPct ?? 0) }
         }
-        if cmp.isEmpty || Date().timeIntervalSince(cmpAt) > 600, let d = try? await API.site("/api/cmp") { applyCmp(d); cmpAt = .now; Disk.saveRaw(d, "cmp") }
+        await c
     }
+    private func loadCmp() async { if cmp.isEmpty || Date().timeIntervalSince(cmpAt) > 600, let d = try? await API.site("/api/cmp") { applyCmp(d); cmpAt = .now; Disk.saveRaw(d, "cmp") } }
     @ObservationIgnored private var cmpAt = Date.distantPast
     @ObservationIgnored private var freshAt = Date.distantPast
     func loadMarket() async {
@@ -163,7 +164,10 @@ enum Route: Hashable { case superMarket, product(Product), productID(String), ac
 
     // MARK: مقارنة الأسعار على الكارت
     func available(_ x: Product) -> Bool { x.inStock && x.price > 0 && Date().timeIntervalSince(parseDate(x.lastSeen) ?? .distantPast) < 6 * 86400 }
+    /// أول فتح بعد التسطيب: ملف «موجود في كام متجر» بيوصل بعد كام ثانية، فبنستناه بدل ما الكارت يفضل من غير أسعار باقي المتاجر
+    func cmpReady(_ secs: Double = 20) async { let end = Date.now + secs; while cmp.isEmpty, Date.now < end, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(400)) } }
     func loadGroup(_ id: String) async {
+        await cmpReady()
         guard cmp[id] != nil, groups[id] == nil, asked.insert(id).inserted else { return }
         if let r = try? await API.compare(id) { groups[id] = r } else { asked.remove(id) }
     }

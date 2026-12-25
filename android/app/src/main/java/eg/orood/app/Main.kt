@@ -1,8 +1,11 @@
 package eg.orood.app
 
 import android.Manifest
+import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.os.Bundle
+import android.view.ViewGroup
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -36,9 +39,13 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
+    /** خط الموبايل الكبير بيكبر التطبيق لحد ٣٥٪ بس، عشان الشاشات متتكسرش */
+    override fun attachBaseContext(b: Context) = super.attachBaseContext(if (b.resources.configuration.fontScale > 1.35f) b.createConfigurationContext(Configuration().apply { fontScale = 1.35f }) else b)
     override fun onCreate(b: Bundle?) {
         super.onCreate(b); enableEdgeToEdge(SystemBarStyle.light(0, 0), SystemBarStyle.light(0, 0)); if (BuildConfig.MOCK) Debug.setup(intent); if (b == null) route(intent)
         setContent { CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) { MaterialTheme(lightColorScheme(primary = Deep, surface = Color.White, background = Bg)) { Root() } } }
+        // على أندرويد ٨ النظام بيختار أول خانة كتابة لوحده، فالكيبورد كان بيفتح مع التطبيق
+        findViewById<ViewGroup>(android.R.id.content).apply { descendantFocusability = ViewGroup.FOCUS_BEFORE_DESCENDANTS; isFocusable = true; isFocusableInTouchMode = true; defaultFocusHighlightEnabled = false; requestFocus() }
     }
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); route(i) }
     private fun route(i: Intent?) { val u = i?.data ?: return; if (u.scheme != "orood") return; if (u.host == "p") u.lastPathSegment?.let { app.openItem(it) } else if (u.host == "notes") { app.tab = Tab.MINE; app.stacks[Tab.MINE]!!.clear(); app.showList = false; app.mine = "notes" } }

@@ -92,7 +92,7 @@ import kotlinx.coroutines.launch
     if (i != null) Box(Modifier.size(36.dp).clip(RoundedCornerShape(11.dp)).background(if (red) Rose else Peach), Alignment.Center) { Ic(i, 20, if (red) Red else Rust) }; Column(Modifier.weight(1f)) { Tx(t, 15.0, X, if (red) Red else Ink); if (sub.isNotEmpty()) Tx(sub, 12.0, M, Mute, lines = 2) }; if (end != null) end() else Chev() }
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable fun MeScreen() { val u = acc.user ?: return; var edit by remember { mutableStateOf<String?>(null) }; var out by remember { mutableStateOf(false) }
-    Column(Modifier.fillMaxSize().background(Bg)) { NavHead("حسابي"); Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = BAR), Arrangement.spacedBy(14.dp)) {
+    Column(Modifier.fillMaxSize().background(Bg)) { NavHead("حسابي"); Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = bar()), Arrangement.spacedBy(14.dp)) {
         Row(Modifier.fillMaxWidth().box(line = null).padding(16.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) { Avatar(u.name, 62); Column(verticalArrangement = Arrangement.spacedBy(2.dp)) { Tx(u.name, 20.0, K); Tx("\u2066${u.phone}\u2069", 14.0, M, Mute) } }
         if (u.admin) Column(Modifier.box()) { RowItem(Icons.Rounded.Tune, "لوحة التحكم", "إدارة المستخدمين والتطبيق") { app.go(Route.Admin) } }
         Column(Modifier.box()) { RowItem(Icons.Outlined.Person, "تعديل الاسم") { edit = "name" }; Rule(); RowItem(Icons.Outlined.Lock, "تغيير رمز PIN") { edit = "pin" } }

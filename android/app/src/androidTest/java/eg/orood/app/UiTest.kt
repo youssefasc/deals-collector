@@ -57,6 +57,8 @@ class UiTest {
     private fun active() = ins.targetContext.getSystemService(NotificationManager::class.java).activeNotifications.filter { it.tag != null }
     private fun shade(t: String): UiObject2 { d.openNotification(); return look(By.textContains(t), 12000) ?: run { shot("FAIL"); throw AssertionError("notification: $t") } }
 
+    /** دوسة على الإشعار: على الموبايلات القديمة الستارة بتبقى لسه بتتحرك، فممكن محتاجين دوسة تانية */
+    private fun press(t: String, then: String) { repeat(3) { tap { shade(t) }; if (look(By.text(Pattern.compile(".*" + Pattern.quote(then) + ".*", Pattern.DOTALL)), 12000) != null) return } }
     /** سعر منتج حقيقي نزل ← إشعار ← دوسة ← صفحة المنتج */
     @Test fun a_drop() {
         start("user", "route" to "mine"); has("لسه مضفتش منتجات")
@@ -64,7 +66,7 @@ class UiTest {
             val p = API.feed("deals_feed?select=${API.COLS}&store=eq.hyperone&image=not.is.null&order=discount_pct.desc&limit=5").first(); say("PRODUCT ${p.id} ${p.price}")
             withContext(Dispatchers.Main) { app.favs = listOf(p.copy(price = p.price + 20, best = emptyList())); app.saveFavs() }; Disk.put("marks", null)
             assertEquals(1, Watcher.check()); assertEquals(0, Watcher.check()); app.loadNotes() }
-        active(1); val n = shade("السعر نزل"); shot("notif"); n.click()
+        active(1); shade("السعر نزل"); shot("notif"); press("السعر نزل", "اشتري من")
         has("اشتري من"); shot("notif_opened"); tapLab("رجوع")
         has("نزل سعرها 1"); has("↓ نزل 20 ج"); shot("mine_one"); tapLab("وقّف إشعارات المنتج"); lab("شغّل إشعارات المنتج"); has("مقفول"); Thread.sleep(500)
         tapHas("الإشعارات 1"); has("السعر نزل 20 جنيه"); shot("notes_one")
@@ -73,7 +75,7 @@ class UiTest {
     /** رسالة من لوحة التحكم ← إشعار والتطبيق مش مفتوح ← دوسة ← الرسالة قدامه، ومبتتكررش */
     @Test fun c_message() {
         start("user"); has("عروض متتفوتش"); Thread.sleep(3000); d.pressHome(); Thread.sleep(1500); AccMock.msg = true
-        runBlocking { Watcher.inbox(); Watcher.inbox() }; active(1); val n = shade("خصومات نهاية الأسبوع"); shot("msg_notif"); n.click()
+        runBlocking { Watcher.inbox(); Watcher.inbox() }; active(1); shade("خصومات نهاية الأسبوع"); shot("msg_notif"); press("خصومات نهاية الأسبوع", "رسالة من الإدارة")
         has("رسالة من الإدارة"); shot("msg_sheet"); AccMock.msg = false; tapIs("حسناً"); gone("رسالة من الإدارة"); active(0)
         AccMock.msg = true; runBlocking { Watcher.inbox() }; Thread.sleep(1500); assertEquals("no repeat", 0, active().size); AccMock.msg = false
     }
@@ -120,7 +122,10 @@ class UiTest {
     /** أول ٣٠ عرض من كل متجر + قايمة صور متنوعة، من سيرفرات المتاجر الحقيقية */
     @Test fun k_images() = runBlocking {
         start("user"); var bad = 0; val l = javaClass.getResource("/imgs.txt")!!.readText().lines().filter { it.startsWith("http") }; val t0 = System.currentTimeMillis()
+        // رد كل متجر زي ما هو، عشان لو نوع صورة أو شهادة أمان مش مدعومة على أندرويد قديم نعرف
+        withContext(Dispatchers.IO) { l.distinctBy { it.substringAfter("//").substringBefore("/") }.map { ImageStore.small(it, 400) }.plus("https://wsrv.nl/?w=400&output=webp&url=" + API.enc(l.first().removePrefix("https://"))).forEach { u -> say("RAW " + runCatching { API.http.newCall(okhttp3.Request.Builder().url(u).header("Accept", "image/webp,image/png,image/jpeg").build()).execute().use { x -> val b = x.body!!.bytes(); "${x.code} ${x.header("content-type")} ${b.size} ${x.handshake?.tlsVersion} ${if (ImageStore.decode(b, 400, true) == null) "NOT DECODED" else "ok"}" } }.getOrElse { it.toString().take(160) } + " " + u.take(70)) } }
         val r = l.map { u -> async(Dispatchers.IO) { val t = System.currentTimeMillis(); val b = ImageStore.load(u, 400); Triple(u, b, System.currentTimeMillis() - t) } }.awaitAll(); r.filter { it.second == null || it.third > 15000 }.forEach { say("IMG ${if (it.second == null) "FAIL" else "SLOW"} ${it.third}ms ${it.first}") }; bad += r.count { it.second == null }; say("IMG TOTAL ${r.count { it.second != null }} of ${r.size} in ${System.currentTimeMillis() - t0}ms")
+        say("HEAP ${Runtime.getRuntime().maxMemory() shr 20}MB used ${(Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory()) shr 20}MB native ${android.os.Debug.getNativeHeapAllocatedSize() shr 20}MB")
         for (s in AppState.base.map { it.first }) { val rows = API.feed(Filter(store = s, sort = "pct").path(0, 0, emptyList())); val t = System.currentTimeMillis(); val x = rows.mapNotNull { it.image }.map { u -> async(Dispatchers.IO) { val a = System.currentTimeMillis(); val b = ImageStore.load(u, 400); if (b == null) say("IMG FAIL $u"); (System.currentTimeMillis() - a) to (b != null) } }.awaitAll(); bad += x.count { !it.second }; val o = x.map { it.first }.sorted(); say("LIVE $s ${x.count { it.second }} of ${rows.size} in ${System.currentTimeMillis() - t}ms median ${o[o.size / 2]}ms max ${o.last()}ms") }
         assertEquals(0, bad)
     }

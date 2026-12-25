@@ -16,11 +16,15 @@ def sh(c):
     return adb("shell", c)
 
 
+def parse(x):
+    r = re.finditer(r'<node [^>]*?text="([^"]*)"[^>]*?class="([^"]*)"[^>]*?content-desc="([^"]*)"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', x); return [(m[1] or m[3], m[2], tuple(map(int, m.groups()[3:7]))) for m in r]
+
+
 def nodes():
     for _ in range(4):
         sh("rm -f /sdcard/u.xml; uiautomator dump /sdcard/u.xml"); x = sh("cat /sdcard/u.xml")
         if "<node" in x:
-            return [(m[1] or m[3], m[2], tuple(map(int, m[4:8]))) for m in re.finditer(r'<node [^>]*?text="([^"]*)"[^>]*?class="([^"]*)"[^>]*?content-desc="([^"]*)"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', x)]
+            return parse(x)
         time.sleep(2)
     return []
 

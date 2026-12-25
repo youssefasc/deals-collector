@@ -16,9 +16,11 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.*
@@ -44,6 +46,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.onVisibilityChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -63,7 +67,10 @@ import androidx.compose.ui.unit.*
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -73,7 +80,10 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.selects.onTimeout
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.Dispatcher
@@ -90,8 +100,12 @@ val Bg = hex(0xf4f5f8); val Ink = hex(0x14161c); val Mute = hex(0x6b7280); val L
 val Cairo = FontFamily(Font(R.font.cairo_medium, FontWeight.Medium), Font(R.font.cairo_bold, FontWeight.Bold), Font(R.font.cairo_extrabold, FontWeight.ExtraBold), Font(R.font.cairo_black, FontWeight.Black))
 val M = FontWeight.Medium; val B = FontWeight.Bold; val X = FontWeight.ExtraBold; val K = FontWeight.Black
 fun ty(s: Double, w: FontWeight = B, c: Color = Ink) = TextStyle(fontFamily = Cairo, fontSize = s.sp, fontWeight = w, color = c)
+/** اتجاه السطر من أول حرف حقيقي: علامات زي 🆕 و ℹ️ النظام بيعتبرها إنجليزي فكانت بتقلب السطر العربي */
+fun dirOf(t: String): TextDirection { for (c in t) { if (c in '\u0590'..'\u08ff' || c in '\ufb50'..'\ufefc') return TextDirection.Rtl; if (c < '\u0250' && c.isLetter()) return TextDirection.Ltr }; return TextDirection.Content }
+/** بيصغر الكلام شوية لو المكان ضيق بدل ما يتقص */
+@Composable fun Fit(t: String, s: Double, w: FontWeight = B, c: Color = Ink, m: Modifier = Modifier, lines: Int = 1, min: Int = 1, center: Boolean = false) = BasicText(t, m, ty(s, w, c).copy(textDirection = dirOf(t), textAlign = if (center) TextAlign.Center else if (LocalLayoutDirection.current == LayoutDirection.Rtl) TextAlign.Right else TextAlign.Left), maxLines = lines, minLines = min, overflow = TextOverflow.Ellipsis, autoSize = TextAutoSize.StepBased((s * 0.72).sp, s.sp, 0.5.sp))
 @Composable fun Tx(t: String, s: Double = 14.0, w: FontWeight = B, c: Color = Ink, m: Modifier = Modifier, lines: Int = Int.MAX_VALUE, min: Int = 1, center: Boolean = false, strike: Boolean = false) =
-    Text(t, m, style = ty(s, w, c).copy(textDirection = TextDirection.Content), maxLines = lines, minLines = min, overflow = TextOverflow.Ellipsis, textAlign = if (center) TextAlign.Center else if (LocalLayoutDirection.current == LayoutDirection.Rtl) TextAlign.Right else TextAlign.Left, textDecoration = if (strike) TextDecoration.LineThrough else null)
+    Text(t, m, style = ty(s, w, c).copy(textDirection = dirOf(t)), maxLines = lines, minLines = min, overflow = TextOverflow.Ellipsis, textAlign = if (center) TextAlign.Center else if (LocalLayoutDirection.current == LayoutDirection.Rtl) TextAlign.Right else TextAlign.Left, textDecoration = if (strike) TextDecoration.LineThrough else null)
 fun Modifier.press(label: String? = null, on: Boolean = true, long: (() -> Unit)? = null, f: () -> Unit): Modifier = composed {
     val i = remember { MutableInteractionSource() }; val p by i.collectIsPressedAsState(); val s by animateFloatAsState(if (p) 0.97f else 1f, label = "")
     scale(s).combinedClickable(i, null, on, onLongClick = long, onClick = f).then(if (label != null) Modifier.semantics { contentDescription = label } else Modifier)
@@ -119,27 +133,35 @@ object ImageStore {
         val b = race(u.replaceFirst(Regex("^http://"), "https://"), px, trim) ?: return@withContext null
         mem.put(k, b); runCatching { val t = File(dir, f.name + ".t" + System.nanoTime()); t.outputStream().use { b.compress(Bitmap.CompressFormat.JPEG, 88, it) }; if (!t.renameTo(f)) t.delete() }; b
     }
-    private class R(val b: Bitmap?)
-    /** المتجر الأول. لو رفض، أو اتأخر ٥ ثواني، بنجرب الباقي معاه واللي يوصل الأول يكسب */
+    private class R(val b: Bitmap?, val heavy: Boolean = false)
+    /** المتجر الأول. لو رفض، أو اتأخر ٥ ثواني، أو طلع باعت صورة أكبر من ميجا ونص، بنجرب النسخ الخفيفة معاه واللي يوصل الأول يكسب.
+     *  الصورة التقيلة بتستنى: مبننزلهاش غير لو كل الباقي فشل، فمنضيعش باقة المستخدم ولا رامات الموبايل */
     @OptIn(ExperimentalCoroutinesApi::class)
     private suspend fun race(u: String, px: Int, trim: Boolean): Bitmap? = coroutineScope {
-        val ch = Channel<R>(Channel.UNLIMITED); var left = 0; fun go(x: String) { left++; launch { ch.send(R(fetch(x, px, trim))) } }
-        val s = small(u, px); go(s); var extra = false
+        val ch = Channel<R>(Channel.UNLIMITED); var left = 0; val alone = CompletableDeferred<Unit>(); val s = small(u, px)
+        fun go(x: String) { left++; launch { ch.send(R(fetch(x, px, trim) { if (!x.startsWith(LIGHT)) { ch.send(R(null, true)); withTimeoutOrNull(9000) { alone.await() } } })) } }
+        go(s); var extra = false
         while (left > 0) {
             val r: R? = if (extra) ch.receive() else select { ch.onReceive { it }; onTimeout(5000) { null } }
-            if (r != null) { left--; if (r.b != null) { coroutineContext.cancelChildren(); return@coroutineScope r.b } }
-            if (!extra) { extra = true; if (s != u) go(u); go("https://wsrv.nl/?w=$px&h=$px&fit=contain&we&output=webp&q=80&url=" + API.enc(u.removePrefix("https://"))) }
+            if (r != null && !r.heavy) { left--; if (r.b != null) { coroutineContext.cancelChildren(); return@coroutineScope r.b } }
+            if (!extra) { extra = true; go(LIGHT + "?w=$px&h=$px&fit=contain&we&output=webp&q=80&url=" + API.enc(u.removePrefix("https://"))); if (s != u) go(u) }
+            else if (r != null && !r.heavy) alone.complete(Unit)
         }
         null
     }
-    private suspend fun fetch(u: String, px: Int, trim: Boolean): Bitmap? {
-        val d = suspendCancellableCoroutine<ByteArray?> { c ->
-            val call = runCatching { http.newCall(Request.Builder().url(u).header("Accept", "image/webp,image/png,image/jpeg,image/*;q=0.8").build()) }.getOrNull() ?: return@suspendCancellableCoroutine c.resume(null)
+    private const val LIGHT = "https://wsrv.nl/"
+    private const val BIG = 1_500_000L
+    private val decoding = Semaphore(3)      // ٣ صور بس تتفك مع بعض، عشان رامات الموبايلات الضعيفة
+    private suspend fun fetch(u: String, px: Int, trim: Boolean, heavy: suspend () -> Unit): Bitmap? {
+        val call = runCatching { http.newCall(Request.Builder().url(u).header("Accept", "image/webp,image/png,image/jpeg").build()) }.getOrNull() ?: return null
+        val r = suspendCancellableCoroutine<Response?> { c ->
             c.invokeOnCancellation { call.cancel() }       // الصورة خرجت من الشاشة: منضيعش باقة المستخدم
             call.enqueue(object : Callback { override fun onFailure(call: Call, e: IOException) { if (c.isActive) c.resume(null) }
-                override fun onResponse(call: Call, response: Response) { val b = response.use { r -> if (r.isSuccessful) runCatching { r.body?.bytes() }.getOrNull() else null }; if (c.isActive) c.resume(b) } })
+                override fun onResponse(call: Call, response: Response) { c.resume(response) { _, x, _ -> x.close() } } })
         } ?: return null
-        return runCatching { decode(d, px, trim) }.getOrNull()
+        return r.use { x -> if (!x.isSuccessful) return null; if ((x.body?.contentLength() ?: 0) > BIG) heavy()
+            val d = coroutineScope { val j = async(Dispatchers.IO) { runCatching { x.body?.bytes() }.getOrNull() }; try { j.await() } catch (e: CancellationException) { call.cancel(); throw e } } ?: return null
+            decoding.withPermit { runCatching { decode(d, px, trim) }.getOrNull() } }
     }
     /** الكاش ميزيدش عن ٢٠٠ ميجا: بنشيل الأقدم استخداماً */
     fun tidy() { runCatching { var n = 0L; dir.listFiles()?.sortedByDescending { it.lastModified() }?.forEach { n += it.length(); if (n > 200L shl 20) it.delete() } } }
@@ -187,24 +209,26 @@ fun storeBg(k: String) = hex(AppState.colors[k]?.first ?: 0xf3f4f6); fun storeFg
 @Composable fun ChipRow(c: @Composable RowScope.() -> Unit) = Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), Arrangement.spacedBy(7.dp), content = c)
 @Composable fun StoreChips(store: String, only: Set<String>? = null, set: (String) -> Unit) = ChipRow { Chip("كل المتاجر", store.isEmpty(), { Text("🛒") }) { set("") }; app.liveStores.filter { only == null || it.id in only }.forEach { s -> Chip(s.name, store == s.id, { StoreLogo(s, 20) }) { set(s.id) } } }
 @Composable fun SortMenu(sort: String, opts: List<Pair<String, String>>, m: Modifier = Modifier, set: (String) -> Unit) { var o by remember { mutableStateOf(false) }
-    Box(m) { Row(Modifier.fillMaxWidth().press("ترتيب حسب") { o = true }.box(12, line = Line).padding(horizontal = 12.dp).height(44.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) { Ic(Icons.Outlined.SwapVert, 18, Mute); Tx(opts.firstOrNull { it.first == sort }?.second ?: "ترتيب", 14.0, lines = 1, m = Modifier.weight(1f)); Ic(Icons.Outlined.KeyboardArrowDown, 18, Mute) }
+    Box(m) { Row(Modifier.fillMaxWidth().press("ترتيب حسب") { o = true }.box(12, line = Line).padding(horizontal = 12.dp).height(44.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) { Ic(Icons.Outlined.SwapVert, 18, Mute); Fit(opts.firstOrNull { it.first == sort }?.second ?: "ترتيب", 14.0, m = Modifier.weight(1f)); Ic(Icons.Outlined.KeyboardArrowDown, 18, Mute) }
         DropdownMenu(o, { o = false }, containerColor = Color.White) { opts.forEach { (k, t) -> DropdownMenuItem({ Tx(t, 14.0, if (k == sort) K else B, if (k == sort) Deep else Ink) }, { set(k); o = false }) } } } }
 @Composable fun Skeleton(h: Int = 300, m: Modifier = Modifier) { val t = rememberInfinite(); Box(m.fillMaxWidth().height(h.dp).clip(RoundedCornerShape(20.dp)).background(Color.White).drawBehind { val x = size.width * (t * 2 - 0.5f); drawRect(Brush.horizontalGradient(listOf(Color.Transparent, hex(0xeef0f4), Color.Transparent), x - size.width / 2, x + size.width / 2)) }) }
 @Composable private fun rememberInfinite(): Float { val i = androidx.compose.animation.core.rememberInfiniteTransition(label = ""); val v by i.animateFloat(0f, 1f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(1200)), label = ""); return v }
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable fun Refresh(f: suspend () -> Unit, c: @Composable BoxScope.() -> Unit) { var on by remember { mutableStateOf(false) }; PullToRefreshBox(on, { main.launch { on = true; try { f() } finally { on = false } } }, Modifier.fillMaxSize(), content = c) }
-val BAR = 104.dp     // مكان الشريط اللي تحت
+/** مكان الشريط اللي تحت، ومعاه زراير النظام (بتفرق من موبايل للتاني) */
+@Composable fun bar() = 80.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 /** لما الصفحة تطلع لفوق، المحتوى ميتداخلش مع الساعة والبطارية */
 @Composable fun TopShade(st: LazyListState) { val on by remember { derivedStateOf { st.firstVisibleItemIndex > 0 || st.firstVisibleItemScrollOffset > 24 } }; if (on) Box(Modifier.fillMaxWidth().background(Bg.copy(alpha = .94f)).statusBarsPadding()) }
 
 // ───── الكارت
 @OptIn(ExperimentalLayoutApi::class)
 @Composable fun Card(p: Product, m: Modifier = Modifier, fill: Boolean = false) {
-    LaunchedEffect(p.id) { app.loadGroup(p.id) }
+    // أسعار باقي المتاجر بنطلبها للكروت اللي باينة بس، زي الآيفون
+    var seen by remember(p.id) { mutableStateOf(false) }; if (seen) LaunchedEffect(p.id) { app.loadGroup(p.id) }
     // كل كارت بيتابع اللي يخصه هو بس: لما رد منتج يوصل، باقي الكروت مبتترسمش من جديد
     val on by remember(p.id) { derivedStateOf { app.isFav(p.id) } }; val pic by remember(p) { derivedStateOf { app.picture(p) } }; val sure by remember(p.store) { derivedStateOf { app.checked[p.store] } }; val pack = remember(p.title) { sizeOf(p.title) }; val unit = remember(p.title, p.price) { unitPrice(p.title, p.price) }
     var menu by remember { mutableStateOf(false) }; val hap = LocalHapticFeedback.current
-    Column(m.then(if (fill) Modifier.fillMaxHeight() else Modifier).press(long = { hap.performHapticFeedback(HapticFeedbackType.LongPress); menu = true }) { app.go(Route.Item(p.id, p)) }.box(20).drawBehind { drawRect(storeFg(p.store), Offset(0f, size.height - 3.dp.toPx()), androidx.compose.ui.geometry.Size(size.width, 3.dp.toPx())) }) {
+    Column(m.then(if (fill) Modifier.fillMaxHeight() else Modifier).onVisibilityChanged(minFractionVisible = 0.05f) { if (it) seen = true }.press(long = { hap.performHapticFeedback(HapticFeedbackType.LongPress); menu = true }) { app.go(Route.Item(p.id, p)) }.box(20).drawBehind { drawRect(storeFg(p.store), Offset(0f, size.height - 3.dp.toPx()), androidx.compose.ui.geometry.Size(size.width, 3.dp.toPx())) }) {
         Box(Modifier.padding(start = 6.dp, end = 6.dp, top = 6.dp).fillMaxWidth().aspectRatio(1f)) {
             Pic(pic, Modifier.fillMaxSize().padding(8.dp))
             if (p.pct > 0) Box(Modifier.align(Alignment.TopStart).padding(6.dp).clip(CircleShape).background(Dark).padding(horizontal = 9.dp, vertical = 1.dp)) { Tx("\u200E-${p.pct}%", 12.0, K, Color.White) }
@@ -230,7 +254,9 @@ val BAR = 104.dp     // مكان الشريط اللي تحت
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) { o.forEach { x -> val low = x.price < p.price - 0.009; Row(Modifier.semantics(true) { contentDescription = "${app.store(x.store).name} ${fmt(x.price)} جنيه" }, Arrangement.spacedBy(4.dp), Alignment.CenterVertically) { StoreLogo(app.store(x.store), 18); Tx("${fmt(x.price)} ج", 12.0, if (low) K else B, if (low) hex(0x0f7a3d) else hex(0x4b5563), lines = 1) } } } }
     else if (app.feature("compare")) app.cmp[p.id]?.let { c -> Tx(if (p.price <= c.second + 0.009 || c.third == p.store) "🏷️ أرخص سعر بين ${if (c.first == 2) "متجرين" else "${c.first} متاجر"}" else "💡 أرخص في ${app.store(c.third).name} بـ ${fmt(c.second)} ج", 12.0, c = hex(0x0f7a3d), lines = 2) }
 }
-fun LazyListScope.cards(rows: List<Product>, last: () -> Unit = {}) { val g = rows.chunked(2); items(g.size, { g[it][0].id }) { i -> if (i >= g.size - 3) LaunchedEffect(g.size) { last() }; Row(Modifier.padding(horizontal = 16.dp, vertical = 5.dp), Arrangement.spacedBy(10.dp)) { g[i].forEach { Card(it, Modifier.weight(1f)) }; if (g[i].size == 1) Spacer(Modifier.weight(1f)) } } }
+/** كارتين في الصف على الموبايل، وأكتر على التابلت */
+@Composable fun cols() = (LocalConfiguration.current.screenWidthDp / 200).coerceIn(2, 6)
+fun LazyListScope.cards(rows: List<Product>, n: Int, last: () -> Unit = {}) { val g = rows.chunked(n); items(g.size, { g[it][0].id }) { i -> if (i >= g.size - 3) LaunchedEffect(g.size) { last() }; Row(Modifier.padding(horizontal = 16.dp, vertical = 5.dp), Arrangement.spacedBy(10.dp)) { g[i].forEach { Card(it, Modifier.weight(1f)) }; repeat(n - g[i].size) { Spacer(Modifier.weight(1f)) } } } }
 fun LazyListScope.skeletons() = items(4) { Row(Modifier.padding(horizontal = 16.dp, vertical = 5.dp), Arrangement.spacedBy(10.dp)) { Skeleton(m = Modifier.weight(1f)); Skeleton(m = Modifier.weight(1f)) } }
 /** ١٦ كارت في الصف: اللي باين الأول، والباقي كارتين كل لحظة، عشان الشاشة متهنجش على الموبايلات الضعيفة. h = ارتفاع الصف كامل، عشان مينطش لما نرجعله */
 @Composable fun Rail(rows: List<Product>) { val st = rememberScrollState(); var n by remember { mutableIntStateOf(if (st.value > 0) 16 else 4) }; var h by rememberSaveable { mutableIntStateOf(0) }; val now = remember { intArrayOf(0) }; val was = remember { arrayOf(rows) }; val min = with(LocalDensity.current) { h.toDp() }

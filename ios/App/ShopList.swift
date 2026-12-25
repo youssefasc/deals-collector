@@ -204,7 +204,7 @@ struct AddSheet: View {
             let r = try await API.feed("search?q=\(API.enc(s))&sort=rel&limit=40&offset=0").filter { live.contains($0.store) && $0.price >= 1 }
             if Task.isCancelled { return }
             var seen = Set<String>(); let u = r.filter { seen.insert($0.id).inserted }
-            let two = u.filter { app.cmp[$0.id] != nil }
+            await app.cmpReady(6); let two = u.filter { app.cmp[$0.id] != nil }
             for i in stride(from: 0, to: min(two.count, 24), by: 8) { await withTaskGroup(of: Void.self) { g in for p in two[i..<min(i + 8, two.count, 24)] { g.addTask { await app.loadGroup(p.id) } } } }
             if Task.isCancelled { return }
             var had = Set<String>()       // نفس المنتج من كذا متجر بيظهر مرة واحدة

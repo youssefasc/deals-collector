@@ -12,7 +12,7 @@ for t in a_drop b_drop_again c_message d_card e_search f_list g_list_again h_sig
   case $t in b_*|g_*) ;; *) adb shell pm clear $P >/dev/null;; esac
   adb logcat -c; adb shell rm -f /data/local/tmp/shot_FAIL.png
   timeout 420 adb shell am instrument -w -e class $P.UiTest#$t $P.test/androidx.test.runner.AndroidJUnitRunner > out/$t.txt 2>&1
-  if grep -q "^OK (" out/$t.txt; then echo "TEST $t ok $(grep '^Time' out/$t.txt)"; else echo "TEST $t FAILED"; fail=1; grep -vE "^INSTR|OROOD SEEN" out/$t.txt | grep -v '^$' | head -14; adb logcat -d -s AndroidRuntime:E | tail -40 | tee out/$t.log; adb pull /data/local/tmp/shot_FAIL.png out/shots/FAIL_$t.png >/dev/null 2>&1; fi
+  if grep -q "^OK (" out/$t.txt; then echo "TEST $t ok $(grep '^Time' out/$t.txt)"; else echo "TEST $t FAILED"; fail=1; grep -vE "^INSTR|OROOD SEEN" out/$t.txt | grep -v '^$' | head -14; adb logcat -d -b crash,main,system | grep -E 'FATAL|AndroidRuntime|has died|lowmemory|lmkd|am_kill|OutOfMemory|Out of memory|DEBUG  *:|SIG[A-Z]+|art  *: .*(abort|throw)' | tail -40 | cut -c1-220 | tee out/$t.log; adb pull /data/local/tmp/shot_FAIL.png out/shots/FAIL_$t.png >/dev/null 2>&1; fi
   grep -oE "OROOD .*" out/$t.txt | head -70
 done
 for f in $(adb shell ls /data/local/tmp/ | tr -d '\r' | grep ^shot_); do adb pull /data/local/tmp/$f out/shots/${f#shot_} >/dev/null 2>&1; done

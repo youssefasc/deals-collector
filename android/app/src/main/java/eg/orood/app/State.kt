@@ -130,20 +130,22 @@ class AppState {
     suspend fun refresh(force: Boolean = true) = coroutineScope {
         if (!force && home != null && !failed && System.currentTimeMillis() - freshAt in 0..180_000L) return@coroutineScope
         val h = async { runCatching { API.site("/api/home") } }; val s = async { runCatching { API.site("/api/sections") } }
-        launch { loadMarket() }; launch { loadChecked() }; launch { loadPinned() }
+        launch { loadMarket() }; launch { loadChecked() }; launch { loadPinned() }; launch { loadCmp() }
         h.await().onSuccess { t -> runCatching { readHome(t); Disk.put("home", t) }; failed = false; freshAt = System.currentTimeMillis() }.onFailure { if (home == null) failed = true }
         s.await().onSuccess { t -> runCatching { sections(t); Disk.put("sections", t) } }
         runCatching { API.feed("deals_feed?select=${API.COLS}&image=not.is.null&fake_discount=is.false&discount_pct=gte.10&order=discount_pct.desc&limit=20&store=in.(${liveStores.joinToString(",") { it.id }})") }.onSuccess { r -> if (r.isNotEmpty()) disc = cheapTop(r, ok = okDisc).sortedByDescending { it.discountPct ?: 0.0 } }
-        if (cmp.isEmpty() || System.currentTimeMillis() - cmpAt > 600_000) runCatching { val t = API.site("/api/cmp"); bg { cmpOf(t).also { if (it != null) Disk.put("cmp", t) } }?.let { cmp = it; cmpAt = System.currentTimeMillis() } }
         Unit
     }
+    private suspend fun loadCmp() { if (cmp.isNotEmpty() && System.currentTimeMillis() - cmpAt in 0..600_000L) return; runCatching { val t = API.site("/api/cmp"); bg { cmpOf(t).also { if (it != null) Disk.put("cmp", t) } }?.let { cmp = it; cmpAt = System.currentTimeMillis() } } }
     suspend fun loadMarket() { runCatching { val t = API.site("/api/super"); market = bg { JSONArray(t).optJSONObject(0)?.optJSONArray("v").products().filter(Hide::ok).distinctBy { it.id } } } }
     suspend fun loadChecked() { runCatching { checked = JSONArray(API.site("/api/live?checked=1")).objs().mapNotNull { j -> val s = j.str("store"); val t = parseDate(j.str("at")); if (s != null && t != null) s to t else null }.toMap() } }
     suspend fun loadPinned() { val ids = over.obj("products")?.optJSONArray("pinned").objs().mapNotNull { it.str("id") }; if (ids.isEmpty()) { pinned = emptyList(); return }; runCatching { val r = API.products(ids); pinned = ids.mapNotNull { i -> r.firstOrNull { it.id == i } }.filter(::stocked) } }
 
     // ── المقارنة
     fun available(x: Product) = x.inStock && x.price > 0 && System.currentTimeMillis() - (parseDate(x.lastSeen) ?: 0L) < 6 * 86400_000L
-    suspend fun loadGroup(id: String) { if (id !in cmp || id in groups || !asked.add(id)) return; runCatching { API.compare(id) }.onSuccess { groups[id] = it }.onFailure { asked.remove(id) } }
+    /** أول فتح بعد التسطيب: ملف «موجود في كام متجر» بيوصل بعد كام ثانية، فبنستناه بدل ما الكارت يفضل من غير أسعار باقي المتاجر */
+    suspend fun cmpReady(ms: Long = 20_000) { val end = System.currentTimeMillis() + ms; while (cmp.isEmpty() && System.currentTimeMillis() < end) delay(400) }
+    suspend fun loadGroup(id: String) { cmpReady(); if (id !in cmp || id in groups || !asked.add(id)) return; runCatching { API.compare(id) }.onSuccess { groups[id] = it }.onFailure { asked.remove(id) } }
     fun others(p: Product): List<Product> { if (!feature("compare")) return emptyList(); val live = liveStores.map { it.id }.toSet(); return (groups[p.id] ?: emptyList()).filter { it.store != p.store && it.store in live && available(it) }.sortedBy { it.price } }
 
     // ── منتجاتي: المنتج الواحد سطر واحد بكل متاجره
@@ -271,7 +273,7 @@ class Account {
     private suspend fun enter(r: JSONObject) {
         val u = AccUser.of(r.obj("user")) ?: return; token = r.getString("token"); Vault.write(token); Disk.put("user", u.json().toString())
         val owner = Disk.raw("owner")?.toIntOrNull(); val remote = fetch()
-        if (owner != null && owner != u.id) { app.adopt(remote ?: Saved()); listOf("marks", "notes", "marks_at", "msg_told").forEach { Disk.put(it, null) }; Watcher.forget(); app.loadNotes(); dirty = false } else { if (remote != null) app.adopt(Saved.join(app.saved, remote)); dirty = true }
+        if (owner != null && owner != u.id) { app.adopt(remote ?: Saved()); listOf("marks", "notes", "marks_at", "msg_told", "msg_seen").forEach { Disk.put(it, null) }; Watcher.forget(); app.loadNotes(); dirty = false } else { if (remote != null) app.adopt(Saved.join(app.saved, remote)); dirty = true }
         Disk.put("owner", u.id.toString()); user = u; main.launch { push(); boot(); app.loadFam() }
     }
     fun drop() { token = null; Vault.write(null); user = null; messages = emptyList(); saving?.cancel(); app.stacks.values.forEach { it.clear() }; app.tab = Tab.HOME }
@@ -283,10 +285,11 @@ class Account {
         val r = runCatching { if (token == null) Acc.call("boot") else call("boot") }.getOrNull(); if (r == null) { ready = true; return }
         r.obj("config")?.let { app.overlay(it) }
         if (token != null) AccUser.of(r.obj("user"))?.let { user = it; Disk.put("user", it.json().toString()) }
-        messages = AccMessage.list(r.optJSONArray("messages")); if (messages.isNotEmpty()) Notifier.told(messages); ready = true; if (token == null) return
+        val last = Disk.raw("msg_seen")?.toIntOrNull() ?: 0; messages = AccMessage.list(r.optJSONArray("messages")).filter { it.id > last }; if (messages.isNotEmpty()) Notifier.told(messages); ready = true; if (token == null) return
         if (dirty) push() else r.str("data_at")?.let { at -> if (at != Disk.raw("data_at")) fetch()?.let { if (!dirty) { app.adopt(it); Disk.put("data_at", at) } } }
     }
-    suspend fun seen() { val l = messages.lastOrNull()?.id ?: return; messages = emptyList(); Notifier.clearMessages(); runCatching { call("seen", J("last" to l)) } }
+    /** اللي اتقفل على الموبايل ده ميظهرش تاني، حتى لو النت قطع قبل ما السيرفر يعرف */
+    suspend fun seen() { val l = messages.maxOfOrNull { it.id } ?: return; Disk.put("msg_seen", l.toString()); messages = emptyList(); Notifier.clearMessages(); runCatching { call("seen", J("last" to l)) } }
 }
 
 /** سيرفر وهمي لاختبار الشاشات في نسخة الاختبار بس */

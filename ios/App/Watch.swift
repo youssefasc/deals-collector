@@ -75,7 +75,7 @@ enum FavWatch {
         return (out, m)
     }
     /// حساب تاني دخل على نفس الموبايل
-    static func forget() { for k in ["marks", "notes", "marks_at", "msg_told", "full_fam", "chg_fam", "chk_fam", "full_offers", "chg_offers", "chk_offers"] { Disk.saveRaw(Data("null".utf8), k) } }
+    static func forget() { for k in ["marks", "notes", "marks_at", "msg_told", "msg_seen", "full_fam", "chg_fam", "chk_fam", "full_offers", "chg_offers", "chk_offers"] { Disk.saveRaw(Data("null".utf8), k) } }
     @MainActor private static var busy = false
     @MainActor private static func enter() -> Bool { if busy { return false }; busy = true; return true }
     @MainActor private static func leave() { busy = false }

@@ -159,12 +159,14 @@ struct Saved: Codable { var favs: [Product] = []; var muted: Set<String> = []; v
         guard let r = try? await (token == nil ? Acc.call("boot", [:]) : call("boot")) else { ready = true; return }
         if let c = r["config"] as? J { app?.overlay(c) }
         if token != nil, let u = Self.user(r["user"]) { user = u; Disk.save(u, "user") }
-        messages = AccMessage.list(r["messages"]); FavWatch.told(messages)
+        messages = AccMessage.list(r["messages"]).filter { $0.id > seenID }; FavWatch.told(messages)
         ready = true
         guard token != nil else { return }
         if dirty { await push() } else if let at = r["data_at"] as? String, at != Disk.load(String.self, "data_at") { if let s = await fetch(), !dirty { app?.adopt(s); Disk.save(at, "data_at") } }
     }
-    func seen() async { guard let l = messages.last?.id else { return }; FavWatch.clear(messages); messages = []; _ = try? await call("seen", ["last": l]) }
+    /// آخر رسالة اتقفلت على الموبايل ده: متظهرش تاني حتى لو النت قطع قبل ما السيرفر يعرف
+    @ObservationIgnored private var seenID: Int { get { Disk.load(Int.self, "msg_seen") ?? 0 } set { Disk.save(newValue, "msg_seen") } }
+    func seen() async { guard let l = messages.map(\.id).max() else { return }; seenID = max(seenID, l); FavWatch.clear(messages); messages = []; _ = try? await call("seen", ["last": l]) }
 }
 
 #if DEBUG
@@ -182,7 +184,7 @@ actor AccMock {
         case "login": tries += 1; return b["pin"] as? String == "482915" ? ["ok": true, "token": "mock", "user": u] : ["ok": false, "e": "bad", "left": 5 - tries]
         case "start": polls = 0; return ["ok": true, "code": String(repeating: "a", count: 32), "poll": "p", "pick": 47, "ttl": 600]
         case "poll": polls += 1; return polls < 4 ? ["ok": true, "status": "wait"] : ["ok": true, "status": "ok", "token": "mock", "user": u]
-        case "boot": return b["token"] == nil ? ["ok": true, "config": cfg] : ["ok": true, "config": cfg, "user": Self.startUser.flatMap { try? JSONSerialization.jsonObject(with: JSONEncoder().encode($0)) } ?? u, "messages": Self.args.contains("-mockmsg") || asked ? [["id": 3, "body": "خصومات نهاية الأسبوع بدأت الآن في كل المتاجر.", "at": now]] : []]
+        case "boot": return b["token"] == nil ? ["ok": true, "config": cfg] : ["ok": true, "config": cfg, "user": Self.startUser.flatMap { try? JSONSerialization.jsonObject(with: JSONEncoder().encode($0)) } ?? u, "messages": Self.args.contains("-mockmsg") || asked ? [["id": asked ? 3 : 4, "body": "خصومات نهاية الأسبوع بدأت الآن في كل المتاجر.", "at": now]] : []]
         case "load": return ["ok": true, "data": NSNull()]
         case "inbox": asked = true; return ["ok": true, "messages": [["id": 3, "body": "خصومات نهاية الأسبوع بدأت الآن في كل المتاجر.", "at": now]]]
         case "admin":
