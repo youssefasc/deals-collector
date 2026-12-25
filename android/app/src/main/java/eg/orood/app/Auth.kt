@@ -24,7 +24,6 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -59,7 +58,7 @@ import kotlinx.coroutines.launch
         busy = true; main.launch { try { err = if (page == "login") acc.login(phone, pin) else acc.start(if (page == "signup") "signup" else "reset", phone, pin, name); if (page != "login" && err == null) { pin = ""; again = "" } else if (page == "login" && err != null) pin = "" } finally { busy = false } } }
     if (page != "login" && acc.pending == null) androidx.activity.compose.BackHandler { move("login") }
     Column(Modifier.fillMaxSize().background(Bg).imePadding().verticalScroll(rememberScrollState())) {
-        Box(Modifier.fillMaxWidth()) { HeadBg(Modifier.matchParentSize()); Row(Modifier.statusBarsPadding().padding(start = 22.dp, end = 22.dp, top = 18.dp, bottom = 22.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { Image(painterResource(R.drawable.logo), null, Modifier.size(60.dp).clip(RoundedCornerShape(16.dp))); Column { Tx("عروض متتفوتش", 24.0, K); Tx("كل عروض مصر في مكان واحد", 13.5, c = Rust) } } }
+        Box(Modifier.fillMaxWidth()) { HeadBg(Modifier.matchParentSize()); Row(Modifier.statusBarsPadding().padding(start = 22.dp, end = 22.dp, top = 18.dp, bottom = 22.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { Res(R.drawable.logo, Modifier.size(60.dp).clip(RoundedCornerShape(16.dp))); Column { Tx("عروض متتفوتش", 24.0, K); Tx("كل عروض مصر في مكان واحد", 13.5, c = Rust) } } }
         Column(Modifier.align(Alignment.CenterHorizontally).widthIn(max = 520.dp).padding(horizontal = 22.dp, vertical = 16.dp).navigationBarsPadding(), Arrangement.spacedBy(14.dp)) {
             val p = acc.pending; if (p != null) { Verify(p) { err = it }; return@Column }
             Tx(if (page == "login") "تسجيل الدخول" else if (page == "signup") "إنشاء حساب جديد" else "إعادة تعيين رمز PIN", 25.0, K)

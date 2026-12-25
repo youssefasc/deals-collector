@@ -28,6 +28,10 @@ final class OroodTests: XCTestCase {
         let p = try await API.product(r[0].id); XCTAssertNotNil(p?.url); _ = try await API.history(r[0].id)
         let g = try await API.products(r.prefix(3).map(\.id)); XCTAssertEqual(g.count, 3)
     }
+    func testHiddenDoesNotEndTheList() async throws {      // لو المدير خفى منتجات، القايمة تكمل عادي ومتقفش بدري
+        var f = Filter(); f.sort = "pct"; let u = f.path(offset: 0, minDiscount: 0, live: []), a = try await API.page(u); XCTAssertEqual(a.n, Filter.page)
+        Hide.set(ids: Set(a.rows.prefix(3).map(\.id)), stores: []); let b = try await API.page(u); Hide.set(ids: [], stores: []); print("SIZES hidden", b.rows.count, "of", b.n); XCTAssertEqual(b.n, Filter.page)
+    }
     func testAccountHelpers() throws {
         XCTAssertEqual(Acc.phone("+20 101 234 5678"), "01012345678"); XCTAssertEqual(Acc.phone("٠١٠١٢٣٤٥٦٧٨"), "01012345678"); XCTAssertTrue(Acc.validPhone("01512345678")); XCTAssertFalse(Acc.validPhone("01312345678"))
         XCTAssertTrue(newer("1.10.0", than: "1.9.2")); XCTAssertFalse(newer("1.3.0", than: "1.3.0"))

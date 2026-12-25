@@ -41,6 +41,8 @@ class CoreTest {
         // حساب محفوظ من الآيفون بيتقرا هنا زي ما هو
         val ios = Saved.of(JSONObject("""{"favs":[{"id":"talabat:1","store":"talabat","title":"لبن","price":45.5,"fake_discount":false,"in_stock":true,"best":[]}],"muted":["talabat:1"],"bases":{"talabat:1":50},"list":[{"p":{"id":"x:1","store":"spinneys","title":"زيت","price":90},"qty":3,"done":true}]}"""))
         assertEquals(45.5, ios.favs[0].price, 0.0); assertEquals(50.0, ios.bases["talabat:1"]!!, 0.0); assertEquals(3, ios.list[0].qty); assertTrue(ios.list[0].done)
+        // منتج متكرر في بيانات الحساب ميوقعش الشاشة
+        val dup = Saved.of(J("favs" to arr(listOf(q("a").json(), q("a").json(), q("b").json())), "list" to arr(listOf(ListItem(q("l")).json(), ListItem(q("l")).json())))); assertEquals(listOf("a", "b"), dup.favs.map { it.id }); assertEquals(1, dup.list.size); assertEquals(1, marketSort(listOf(q("a"), q("a")), "pct", "talabat").size)
         Hide.ids = setOf("a"); Hide.stores = setOf("noon"); assertEquals(listOf("b", "c"), cheapTop(j.favs).map { it.id }); Hide.ids = emptySet(); Hide.stores = emptySet()
     }
     private fun p(id: String, pr: Double, stock: Boolean = true, store: String = "talabat", seen: Double = 1.0) = Product(id, store, "x", price = pr, inStock = stock, lastSeen = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.ENGLISH).apply { timeZone = TimeZone.getTimeZone("UTC") }.format(Date(System.currentTimeMillis() - (seen * 86400_000).toLong())))

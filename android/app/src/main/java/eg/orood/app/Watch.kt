@@ -71,8 +71,8 @@ object Watcher {
     }
     suspend fun families(ids: List<String>, known: Map<String, List<Product>>): Map<String, List<Product>>? {
         val own = runCatching { ids.chunked(40).flatMap { API.products(it) }.associateBy { it.id } }.getOrElse { return null }
-        val has = Disk.raw("cmp")?.let { runCatching { JSONArray(it).optJSONObject(0)?.obj("v") }.getOrNull() }; val live = Disk.arr("live")?.strs()?.toSet() ?: AppState.base.map { it.first }.toSet()
-        val ask = ids.filter { has == null || has.has(it) || (known[it]?.size ?: 0) > 1 }; val out = HashMap<String, List<Product>>()
+        val has = app.cmp.keys.ifEmpty { null } ?: bg { Disk.raw("cmp")?.let { AppState.cmpOf(it)?.keys } }; val live = Disk.arr("live")?.strs()?.toSet() ?: AppState.base.map { it.first }.toSet()
+        val ask = ids.filter { has == null || it in has || (known[it]?.size ?: 0) > 1 }; val out = HashMap<String, List<Product>>()
         (ids - ask.toSet()).forEach { i -> own[i]?.let { out[i] = listOf(it) } }
         for (c in ask.chunked(6)) coroutineScope { c.map { i -> async { i to runCatching { API.compare(i) }.getOrNull() } }.map { it.await() } }.forEach { (i, r) -> if (r == null) failed = true else { val a = r.filter { it.store in live && it.id != i } + (own[i]?.let { listOf(it) } ?: r.filter { it.id == i }); if (a.isNotEmpty()) out[i] = a } }
         return out
@@ -83,7 +83,7 @@ object Watcher {
     /** اللي اتغير في المتاجر دي من آخر مرة. الطلب واحد عند كل المستخدمين، فزيادة المستخدمين مبتزودش الضغط على السيرفر. null = الفترة كبيرة أو النت قطع */
     private suspend fun changes(stores: Set<String>, since: Long): Map<String, Product>? {
         val out = HashMap<String, Product>()
-        for (s in stores) { var o = 0; while (true) { val r = runCatching { JSONArray(API.site("/api/feed?p=" + API.enc("products?select=id,price,in_stock,last_seen&store=eq.$s&last_seen=gte.${window(since)}&order=last_seen.desc&limit=1000&offset=$o"))).products() }.getOrElse { return null }
+        for (s in stores) { var o = 0; while (true) { val r = runCatching { val t = API.site("/api/feed?p=" + API.enc("products?select=id,price,in_stock,last_seen&store=eq.$s&last_seen=gte.${window(since)}&order=last_seen.desc&limit=1000&offset=$o")); bg { JSONArray(t).products() } }.getOrElse { return null }
             r.forEach { if (it.id !in out) out[it.id] = it }; if (r.size < 1000) break; o += 1000; if (o >= 3000) return null } }
         return out
     }

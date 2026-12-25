@@ -8,6 +8,7 @@ import android.os.Build
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
@@ -48,7 +49,7 @@ data class ListItem(val p: Product, val qty: Int = 1, val done: Boolean = false)
 data class Saved(val favs: List<Product> = emptyList(), val muted: Set<String> = emptySet(), val bases: Map<String, Double> = emptyMap(), val list: List<ListItem> = emptyList()) {
     fun json() = J("favs" to favs.json(), "muted" to arr(muted), "bases" to JSONObject(bases as Map<*, *>), "list" to arr(list.map { it.json() }))
     companion object {
-        fun of(j: JSONObject?): Saved { if (j == null) return Saved(); val b = j.obj("bases"); return Saved(j.optJSONArray("favs").products(), j.optJSONArray("muted").strs().toSet(), b?.keys()?.asSequence()?.mapNotNull { k -> b.num(k)?.let { k to it } }?.toMap() ?: emptyMap(), j.optJSONArray("list").objs().mapNotNull { ListItem.of(it) }) }
+        fun of(j: JSONObject?): Saved { if (j == null) return Saved(); val b = j.obj("bases"); return Saved(j.optJSONArray("favs").products().distinctBy { it.id }, j.optJSONArray("muted").strs().toSet(), b?.keys()?.asSequence()?.mapNotNull { k -> b.num(k)?.let { k to it } }?.toMap() ?: emptyMap(), j.optJSONArray("list").objs().mapNotNull { ListItem.of(it) }.distinctBy { it.id }) }
         fun join(a: Saved, b: Saved): Saved {
             val have = a.favs.map { it.id }.toSet(); val items = a.list.map { it.id }.toSet(); val add = b.favs.filter { it.id !in have }; val ids = add.map { it.id }.toSet()
             return Saved(a.favs + add, a.muted + b.muted.filter { it in ids }, a.bases + b.bases.filterKeys { it in ids }, a.list + b.list.filter { it.id !in items })
@@ -76,24 +77,20 @@ class AppState {
     companion object {
         val base = listOf(Triple("carrefour", "كارفور", "carrefouregypt.com"), Triple("talabat", "طلبات مارت", "talabat.com"), Triple("noon_minutes", "نون مينتس", "noon.com"), Triple("spinneys", "سبينيس", "spinneys-egypt.com"), Triple("hyperone", "هايبر وان", "hyperone.com.eg"), Triple("breadfast", "بريد فاست", "breadfast.com"))
         val hidden = setOf("amazon", "amazon_resale", "amazon_now")
+        /** ملف «موجود في كام متجر»: ٧٠٠ كيلو، فبيتقري بعيد عن خيط الشاشة */
+        fun cmpOf(s: String): Map<String, Triple<Int, Double, String>>? = runCatching { JSONArray(s).optJSONObject(0)?.obj("v")?.let { v -> v.keys().asSequence().mapNotNull { k -> v.optJSONArray(k)?.takeIf { it.length() >= 3 }?.let { k to Triple(it.optInt(0), it.optDouble(1), it.optString(2)) } }.toMap() } }.getOrNull()
         val colors = mapOf("breadfast" to (0xf6ecf6 to 0x7a1f7a), "talabat" to (0xfff0e8 to 0xc8460a), "carrefour" to (0xebf1fb to 0x1f4fa8), "hyperone" to (0xeef1fb to 0x0d3aa9), "spinneys" to (0xecf6ef to 0x2e7d4f), "noon_minutes" to (0xfffbe0 to 0x8a7300))
     }
-    init {
-        Disk.obj("appcfg")?.let { over = it; hide() }
-        val s = Saved(Disk.arr("favs").products(), Disk.arr("muted").strs().toSet(), Saved.of(J("bases" to Disk.obj("bases"))).bases, Disk.arr("list").objs().mapNotNull { ListItem.of(it) })
-        favs = s.favs; muted = s.muted; bases = s.bases; list = s.list; fam = famOf(Disk.obj("fam")); offers = famOf(Disk.obj("offers")); loadNotes()
-        Disk.raw("home")?.let { runCatching { readHome(it) } }; Disk.raw("sections")?.let { runCatching { sections(it) } }; Disk.raw("cmp")?.let { runCatching { readCmp(it) } }
-    }
-
     // ── المتاجر والإعدادات
     private fun shop(j: JSONObject?, k: String) = j?.obj("stores")?.obj(k)
-    val siteStores: List<Store> get() {
+    // بيتحسبوا مرة واحدة، ومن جديد بس لما الإعدادات تتغير: كل كارت بيسأل عنهم كذا مرة
+    val siteStores: List<Store> by derivedStateOf {
         val o = config.obj("stores"); val extra = o?.keys()?.asSequence()?.filter { k -> base.none { it.first == k } }?.sorted()?.map { Triple(it, o.obj(it)?.str("name") ?: it, o.obj(it)?.str("domain") ?: "") }?.toList() ?: emptyList()
         val all = (base + extra).mapNotNull { (k, n, d) -> val c = o?.obj(k); if (k in hidden || c?.optBoolean("hidden") == true) null else Store(k, c?.str("name") ?: n, d, c?.str("logo"), if (c != null && !c.isNull("on")) c.optBoolean("on") else base.any { it.first == k }) }
-        return all.withIndex().sortedBy { (i, s) -> shop(over, s.id)?.num("order")?.toInt() ?: (100 + i) }.map { it.value }
+        all.withIndex().sortedBy { (i, s) -> shop(over, s.id)?.num("order")?.toInt() ?: (100 + i) }.map { it.value }
     }
-    val stores get() = siteStores.filter { shop(over, it.id)?.optBoolean("hidden") != true }
-    val liveStores get() = stores.filter { it.on }
+    val stores by derivedStateOf { siteStores.filter { shop(over, it.id)?.optBoolean("hidden") != true } }
+    val liveStores by derivedStateOf { stores.filter { it.on } }
     fun store(k: String) = siteStores.firstOrNull { it.id == k } ?: Store(k, "المتجر", "", null, true)
     val minDiscount get() = (over.num("min_discount") ?: config.num("min_discount") ?: 10.0).toInt()
     val defaultSort get() = over.str("default_sort") ?: config.str("default_sort") ?: "new"
@@ -102,13 +99,22 @@ class AppState {
     val maintenance: String? get() = listOf(over, config).firstNotNullOfOrNull { it.obj("maintenance")?.takeIf { m -> m.optBoolean("on") }?.let { m -> m.str("text")?.takeIf { t -> t.isNotBlank() } ?: "التطبيق تحت الصيانة حالياً، وسيعود قريباً." } }
     fun feature(k: String) = over.obj("features")?.let { if (it.isNull(k)) true else it.optBoolean(k, true) } ?: true
     val mustUpdate get() = over.str("min_version")?.let { newer(it, BuildConfig.VERSION_NAME) } ?: false
-    val siteCats: List<Cat> get() { val h = config.optJSONArray("hidden_cats").strs(); val o = over.obj("cats")?.optJSONArray("order").strs(); return allCats.filter { it.id !in h }.withIndex().sortedBy { (i, c) -> if (c.id.isEmpty()) -1 else o.indexOf(c.id).takeIf { it >= 0 } ?: (100 + i) }.map { it.value } }
-    val cats get() = over.obj("cats")?.optJSONArray("hidden").strs().let { h -> siteCats.filter { it.id !in h } }
+    val siteCats: List<Cat> by derivedStateOf { val h = config.optJSONArray("hidden_cats").strs(); val o = over.obj("cats")?.optJSONArray("order").strs(); allCats.filter { it.id !in h }.withIndex().sortedBy { (i, c) -> if (c.id.isEmpty()) -1 else o.indexOf(c.id).takeIf { it >= 0 } ?: (100 + i) }.map { it.value } }
+    val cats by derivedStateOf { over.obj("cats")?.optJSONArray("hidden").strs().let { h -> siteCats.filter { it.id !in h } } }
     fun overlay(c: JSONObject) {
         val old = liveStores.map { it.id }.toSet(); over = c; Disk.put("appcfg", c.toString()); hide(); Disk.put("alerts_on", feature("alerts").toString()); if (!feature("list")) showList = false
         val now = liveStores.map { it.id }; if (old != now.toSet()) { Disk.put("live", arr(now).toString()); if (filter.store.isNotEmpty() && filter.store !in now) filter = Filter(sort = defaultSort); best = cheapTop(best); lowest = cheapTop(lowest); disc = cheapTop(disc); market = market.filter(Hide::ok); main.launch { refresh() } }
     }
     private fun hide() { Hide.ids = over.obj("products")?.optJSONArray("hidden").objs().mapNotNull { it.str("id") }.toSet(); val s = over.obj("stores"); Hide.stores = s?.keys()?.asSequence()?.filter { s.obj(it)?.optBoolean("hidden") == true }?.toSet() ?: emptySet() }
+
+    // لازم يبقى بعد تعريف المتاجر والأقسام
+    init {
+        Disk.obj("appcfg")?.let { over = it; hide() }
+        val s = Saved.of(J("favs" to Disk.arr("favs"), "muted" to Disk.arr("muted"), "bases" to Disk.obj("bases"), "list" to Disk.arr("list")))
+        favs = s.favs; muted = s.muted; bases = s.bases; list = s.list; fam = famOf(Disk.obj("fam")); offers = famOf(Disk.obj("offers")); loadNotes()
+        Disk.raw("home")?.let { runCatching { readHome(it) } }; Disk.raw("sections")?.let { runCatching { sections(it) } }
+        main.launch { val m = bg { Disk.raw("cmp")?.let { cmpOf(it) } }; if (m != null && cmp.isEmpty()) cmp = m }
+    }
 
     // ── التحميل
     private fun readHome(s: String) { val h = JSONObject(s); home = h; h.obj("config")?.let { merge(it) } }
@@ -118,7 +124,6 @@ class AppState {
         fun fix(k: String, ok: (Product) -> Boolean) = cheapTop(v.optJSONArray(k).products(), ok = ok).map { if (it.listPrice == null) it.copy(listPrice = it.highPrice) else it }
         fix("best", okDisc).let { if (it.isNotEmpty()) best = it }; fix("lowest", okLow).let { if (it.isNotEmpty()) lowest = it }
     }
-    private fun readCmp(s: String) { val v = JSONArray(s).optJSONObject(0)?.obj("v") ?: return; cmp = v.keys().asSequence().mapNotNull { k -> v.optJSONArray(k)?.takeIf { it.length() >= 3 }?.let { k to Triple(it.optInt(0), it.optDouble(1), it.optString(2)) } }.toMap() }
     private var cmpAt = 0L
     private var freshAt = 0L
     /** force = المستخدم سحب للتحديث. غير كده مبنطلبش تاني قبل ٣ دقايق */
@@ -129,10 +134,10 @@ class AppState {
         h.await().onSuccess { t -> runCatching { readHome(t); Disk.put("home", t) }; failed = false; freshAt = System.currentTimeMillis() }.onFailure { if (home == null) failed = true }
         s.await().onSuccess { t -> runCatching { sections(t); Disk.put("sections", t) } }
         runCatching { API.feed("deals_feed?select=${API.COLS}&image=not.is.null&fake_discount=is.false&discount_pct=gte.10&order=discount_pct.desc&limit=20&store=in.(${liveStores.joinToString(",") { it.id }})") }.onSuccess { r -> if (r.isNotEmpty()) disc = cheapTop(r, ok = okDisc).sortedByDescending { it.discountPct ?: 0.0 } }
-        if (cmp.isEmpty() || System.currentTimeMillis() - cmpAt > 600_000) runCatching { val t = API.site("/api/cmp"); readCmp(t); cmpAt = System.currentTimeMillis(); Disk.put("cmp", t) }
+        if (cmp.isEmpty() || System.currentTimeMillis() - cmpAt > 600_000) runCatching { val t = API.site("/api/cmp"); bg { cmpOf(t).also { if (it != null) Disk.put("cmp", t) } }?.let { cmp = it; cmpAt = System.currentTimeMillis() } }
         Unit
     }
-    suspend fun loadMarket() { runCatching { market = JSONArray(API.site("/api/super")).optJSONObject(0)?.optJSONArray("v").products().filter(Hide::ok) } }
+    suspend fun loadMarket() { runCatching { val t = API.site("/api/super"); market = bg { JSONArray(t).optJSONObject(0)?.optJSONArray("v").products().filter(Hide::ok).distinctBy { it.id } } } }
     suspend fun loadChecked() { runCatching { checked = JSONArray(API.site("/api/live?checked=1")).objs().mapNotNull { j -> val s = j.str("store"); val t = parseDate(j.str("at")); if (s != null && t != null) s to t else null }.toMap() } }
     suspend fun loadPinned() { val ids = over.obj("products")?.optJSONArray("pinned").objs().mapNotNull { it.str("id") }; if (ids.isEmpty()) { pinned = emptyList(); return }; runCatching { val r = API.products(ids); pinned = ids.mapNotNull { i -> r.firstOrNull { it.id == i } }.filter(::stocked) } }
 

@@ -31,6 +31,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
@@ -42,10 +43,11 @@ import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -58,6 +60,9 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -162,11 +167,14 @@ object ImageStore {
         dead = true
     }
     Box(m, Alignment.Center) { val i = img
-        if (i != null) Image(i.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit) else if (dead) Text(hold, fontSize = size.sp, modifier = Modifier.alpha2(0.35f)) else Box(Modifier.fillMaxSize().padding((size * 0.4).dp).clip(RoundedCornerShape(12.dp)).background(Bg)) }
+        if (i != null) Image(remember(i) { i.asImageBitmap() }, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit) else if (dead) Text(hold, fontSize = size.sp, modifier = Modifier.alpha2(0.35f)) else Box(Modifier.fillMaxSize().padding((size * 0.4).dp).clip(RoundedCornerShape(12.dp)).background(Bg)) }
 }
 fun Modifier.alpha2(a: Float) = this.then(Modifier.graphicsLayer(alpha = a))
+/** اللوجوهات بتظهر عشرات المرات في الشاشة: بنقرا كل واحد مرة واحدة بس */
+private val bits = HashMap<Int, ImageBitmap>()
+@Composable fun Res(r: Int, m: Modifier) = Image(remember(r) { bits.getOrPut(r) { BitmapFactory.decodeResource(ctx.resources, r).asImageBitmap() } }, null, m)
 private val logos = mapOf("breadfast" to R.drawable.store_breadfast, "carrefour" to R.drawable.store_carrefour, "noon_minutes" to R.drawable.store_noon_minutes, "spinneys" to R.drawable.store_spinneys, "talabat" to R.drawable.store_talabat, "hyperone" to R.drawable.store_hyperone)
-@Composable fun StoreLogo(s: Store, size: Int) { val r = if (s.logo == null) logos[s.id] else null; val m = Modifier.size(size.dp).clip(RoundedCornerShape((size * 0.28).dp)); if (r != null) Image(painterResource(r), null, m) else Pic(s.logo ?: "https://www.google.com/s2/favicons?domain=${s.domain}&sz=128", m, 128, false, "🏪", size / 2) }
+@Composable fun StoreLogo(s: Store, size: Int) { val r = if (s.logo == null) logos[s.id] else null; val m = Modifier.size(size.dp).clip(RoundedCornerShape((size * 0.28).dp)); if (r != null) Res(r, m) else Pic(s.logo ?: "https://www.google.com/s2/favicons?domain=${s.domain}&sz=128", m, 128, false, "🏪", size / 2) }
 fun storeBg(k: String) = hex(AppState.colors[k]?.first ?: 0xf3f4f6); fun storeFg(k: String) = hex(AppState.colors[k]?.second ?: 0x4b5563)
 @Composable fun StoreTag(id: String, size: Double = 11.0) { val s = app.store(id); Row(Modifier.clip(CircleShape).background(storeBg(id)).padding(start = 3.dp, end = 9.dp, top = 2.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) { Box(Modifier.clip(CircleShape).background(Color.White)) { StoreLogo(s, size.toInt() + 6) }; Tx(s.name, size, X, storeFg(id), lines = 1) } }
 
@@ -193,12 +201,14 @@ val BAR = 104.dp     // مكان الشريط اللي تحت
 @OptIn(ExperimentalLayoutApi::class)
 @Composable fun Card(p: Product, m: Modifier = Modifier, fill: Boolean = false) {
     LaunchedEffect(p.id) { app.loadGroup(p.id) }
-    var menu by remember { mutableStateOf(false) }; val on = app.isFav(p.id); val hap = LocalHapticFeedback.current
+    // كل كارت بيتابع اللي يخصه هو بس: لما رد منتج يوصل، باقي الكروت مبتترسمش من جديد
+    val on by remember(p.id) { derivedStateOf { app.isFav(p.id) } }; val pic by remember(p) { derivedStateOf { app.picture(p) } }; val sure by remember(p.store) { derivedStateOf { app.checked[p.store] } }; val pack = remember(p.title) { sizeOf(p.title) }; val unit = remember(p.title, p.price) { unitPrice(p.title, p.price) }
+    var menu by remember { mutableStateOf(false) }; val hap = LocalHapticFeedback.current
     Column(m.then(if (fill) Modifier.fillMaxHeight() else Modifier).press(long = { hap.performHapticFeedback(HapticFeedbackType.LongPress); menu = true }) { app.go(Route.Item(p.id, p)) }.box(20).drawBehind { drawRect(storeFg(p.store), Offset(0f, size.height - 3.dp.toPx()), androidx.compose.ui.geometry.Size(size.width, 3.dp.toPx())) }) {
         Box(Modifier.padding(start = 6.dp, end = 6.dp, top = 6.dp).fillMaxWidth().aspectRatio(1f)) {
-            Pic(app.picture(p), Modifier.fillMaxSize().padding(8.dp))
+            Pic(pic, Modifier.fillMaxSize().padding(8.dp))
             if (p.pct > 0) Box(Modifier.align(Alignment.TopStart).padding(6.dp).clip(CircleShape).background(Dark).padding(horizontal = 9.dp, vertical = 1.dp)) { Tx("\u200E-${p.pct}%", 12.0, K, Color.White) }
-            sizeOf(p.title)?.let { z -> Box(Modifier.align(Alignment.BottomEnd).padding(4.dp).clip(RoundedCornerShape(8.dp)).background(Dark.copy(alpha = .82f)).padding(horizontal = 8.dp, vertical = 1.dp)) { Tx(z.label, 10.5, X, Color.White) } }
+            pack?.let { z -> Box(Modifier.align(Alignment.BottomEnd).padding(4.dp).clip(RoundedCornerShape(8.dp)).background(Dark.copy(alpha = .82f)).padding(horizontal = 8.dp, vertical = 1.dp)) { Tx(z.label, 10.5, X, Color.White) } }
             if (p.fake) Box(Modifier.align(Alignment.BottomStart).padding(4.dp).clip(RoundedCornerShape(8.dp)).background(hex(0xfde68a)).padding(horizontal = 6.dp)) { Tx("⚠️ خصم مشكوك", 10.5, X, hex(0x7c2d12)) }
             DropdownMenu(menu, { menu = false }, containerColor = Color.White) {
                 DropdownMenuItem({ Tx(if (on) "شيل من منتجاتي" else "ضيف لمنتجاتي") }, { menu = false; app.toggleFav(p) }); if (app.feature("list")) DropdownMenuItem({ Tx("ضيف لقايمة المشتريات") }, { menu = false; app.addToList(p) }); DropdownMenuItem({ Tx("مشاركة") }, { menu = false; share(p) }) }
@@ -206,32 +216,35 @@ val BAR = 104.dp     // مكان الشريط اللي تحت
         Column(Modifier.padding(start = 10.dp, end = 10.dp, top = 6.dp), Arrangement.spacedBy(4.dp)) {
             StoreTag(p.store); Tx(p.title, 13.0, lines = 2, min = 2)
             Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) { Row(verticalAlignment = Alignment.Bottom) { Tx(fmt(p.price), 17.0, K, lines = 1); Tx(" ج.م", 11.0, c = Mute, lines = 1, m = Modifier.padding(bottom = 3.dp)) }; if (p.was > 0) Tx(fmt(p.was), 12.0, c = hex(0x8a93a3), strike = true, lines = 1, m = Modifier.padding(bottom = 2.dp)) }
-            unitPrice(p.title, p.price)?.let { Tx(it, 12.0, c = Mute) }
+            unit?.let { Tx(it, 12.0, c = Mute) }
             if (p.was - p.price >= 1 && !p.fake) Box(Modifier.clip(CircleShape).background(hex(0xffe066)).padding(horizontal = 9.dp, vertical = 1.dp)) { Tx("وفّر ${fmt(p.was - p.price)} جنيه", 11.5, X, hex(0x3d2f00)) }
-            Compare(p); app.checked[p.store]?.let { Tx("✓ السعر متأكد منه ${ago(it)}", 11.0, c = hex(0x15803d), lines = 1) }
+            Compare(p); sure?.let { Tx("✓ السعر متأكد منه ${ago(it)}", 11.0, c = hex(0x15803d), lines = 1) }
         }
         if (fill) Spacer(Modifier.weight(1f))
         Row(Modifier.padding(start = 10.dp, end = 10.dp, top = 6.dp, bottom = 11.dp).fillMaxWidth().press(if (on) "شيل من منتجاتي" else "ضيف لمنتجاتي") { hap.performHapticFeedback(HapticFeedbackType.TextHandleMove); app.toggleFav(p) }.box(11, if (on) Mint else Peach, null).height(40.dp), Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) { Ic(if (on) Icons.Rounded.Check else Icons.Rounded.Add, 16, if (on) Green else Rust); Tx(if (on) "في منتجاتي" else "ضيف لمنتجاتي", 12.5, X, if (on) Green else Rust, lines = 1) }
     }
 }
 @OptIn(ExperimentalLayoutApi::class)
-@Composable fun Compare(p: Product) { val o = app.others(p)
+@Composable fun Compare(p: Product) { val o by remember(p) { derivedStateOf { app.others(p) } }
     if (o.isNotEmpty()) { Box(Modifier.fillMaxWidth().padding(top = 3.dp).height(1.dp).drawBehind { drawLine(hex(0xe3e5ea), Offset.Zero, Offset(size.width, 0f), 1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 8f))) })
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) { o.forEach { x -> val low = x.price < p.price - 0.009; Row(Modifier.semantics(true) { contentDescription = "${app.store(x.store).name} ${fmt(x.price)} جنيه" }, Arrangement.spacedBy(4.dp), Alignment.CenterVertically) { StoreLogo(app.store(x.store), 18); Tx("${fmt(x.price)} ج", 12.0, if (low) K else B, if (low) hex(0x0f7a3d) else hex(0x4b5563), lines = 1) } } } }
     else if (app.feature("compare")) app.cmp[p.id]?.let { c -> Tx(if (p.price <= c.second + 0.009 || c.third == p.store) "🏷️ أرخص سعر بين ${if (c.first == 2) "متجرين" else "${c.first} متاجر"}" else "💡 أرخص في ${app.store(c.third).name} بـ ${fmt(c.second)} ج", 12.0, c = hex(0x0f7a3d), lines = 2) }
 }
 fun LazyListScope.cards(rows: List<Product>, last: () -> Unit = {}) { val g = rows.chunked(2); items(g.size, { g[it][0].id }) { i -> if (i >= g.size - 3) LaunchedEffect(g.size) { last() }; Row(Modifier.padding(horizontal = 16.dp, vertical = 5.dp), Arrangement.spacedBy(10.dp)) { g[i].forEach { Card(it, Modifier.weight(1f)) }; if (g[i].size == 1) Spacer(Modifier.weight(1f)) } } }
 fun LazyListScope.skeletons() = items(4) { Row(Modifier.padding(horizontal = 16.dp, vertical = 5.dp), Arrangement.spacedBy(10.dp)) { Skeleton(m = Modifier.weight(1f)); Skeleton(m = Modifier.weight(1f)) } }
-@Composable fun Rail(rows: List<Product>) = Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp).height(IntrinsicSize.Max), Arrangement.spacedBy(10.dp)) { if (rows.isEmpty()) repeat(4) { Skeleton(m = Modifier.width(166.dp)) }; rows.take(16).forEach { key(it.id) { Card(it, Modifier.width(166.dp), true) } } }
+/** ١٦ كارت في الصف: اللي باين الأول، والباقي كارتين كل لحظة، عشان الشاشة متهنجش على الموبايلات الضعيفة. h = ارتفاع الصف كامل، عشان مينطش لما نرجعله */
+@Composable fun Rail(rows: List<Product>) { val st = rememberScrollState(); var n by remember { mutableIntStateOf(if (st.value > 0) 16 else 4) }; var h by rememberSaveable { mutableIntStateOf(0) }; val now = remember { intArrayOf(0) }; val was = remember { arrayOf(rows) }; val min = with(LocalDensity.current) { h.toDp() }
+    LaunchedEffect(rows) { if (was[0] !== rows) { was[0] = rows; h = 0 }; if (rows.isEmpty()) return@LaunchedEffect; while (n < 16) { withFrameNanos {}; n += 2 }; repeat(2) { withFrameNanos {} }; h = now[0] }
+    Row(Modifier.fillMaxWidth().horizontalScroll(st).padding(horizontal = 16.dp).heightIn(min).height(IntrinsicSize.Max).onSizeChanged { now[0] = it.height }, Arrangement.spacedBy(10.dp)) { if (rows.isEmpty()) repeat(4) { Skeleton(m = Modifier.width(166.dp)) }; rows.take(n).forEach { key(it.id) { Card(it, Modifier.width(166.dp), true) } } } }
 
 @Composable fun TopBar(bottom: Int = 14) {
-    var q by remember(app.filter.q) { mutableStateOf(app.filter.q) }; var now by remember { mutableLongStateOf(System.currentTimeMillis()) }; LaunchedEffect(Unit) { while (true) { delay(1000); now = System.currentTimeMillis() } }
+    var q by remember(app.filter.q) { mutableStateOf(app.filter.q) }; var now by remember { mutableLongStateOf(System.currentTimeMillis()) }; val lo = LocalLifecycleOwner.current; LaunchedEffect(lo) { lo.repeatOnLifecycle(Lifecycle.State.RESUMED) { while (true) { now = System.currentTimeMillis(); delay(1000) } } }
     val fm = LocalFocusManager.current; fun go() { val v = q.trim(); fm.clearFocus(); if (v.isNotEmpty()) app.openDeals { it.copy(q = v) } }
     Box { HeadBg(Modifier.matchParentSize())
         Column(Modifier.statusBarsPadding().padding(horizontal = 16.dp).padding(top = 8.dp, bottom = bottom.dp), Arrangement.spacedBy(12.dp)) {
             app.announcement?.let { Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Brand).padding(vertical = 7.dp, horizontal = 8.dp), Alignment.Center) { Tx(it, 13.0, c = Color.White, center = true) } }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Image(painterResource(R.drawable.logo), null, Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)))
+                Res(R.drawable.logo, Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)))
                 Column(Modifier.weight(1f), Arrangement.spacedBy(3.dp)) { Tx("عروض متتفوتش", 20.0, K); Row(Modifier.clip(CircleShape).background(Color.White.copy(alpha = .75f)).border(1.dp, hex(0xebe4da), CircleShape).padding(horizontal = 10.dp, vertical = 2.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) { Box(Modifier.size(8.dp).clip(CircleShape).background(hex(0x4ade80))); Tx("مباشر · ${clock(now)}", 13.0, X) } }
                 Box(Modifier.press("حسابي") { app.go(Route.Me) }.size(44.dp).clip(CircleShape).background(Color.White.copy(alpha = .75f)).border(1.dp, hex(0xebe4da), CircleShape), Alignment.Center) { Ic(Icons.Outlined.AccountCircle, 26) }
             }

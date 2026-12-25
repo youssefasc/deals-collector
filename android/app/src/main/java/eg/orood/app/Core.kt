@@ -50,6 +50,8 @@ data class Product(
     }
 }
 fun JSONArray?.products() = objs().mapNotNull { Product.of(it) }
+/** الشغل التقيل بعيد عن خيط الشاشة، عشان التقليب يفضل ناعم على الموبايلات الضعيفة */
+suspend fun <T> bg(f: () -> T): T = withContext(Dispatchers.Default) { f() }
 data class Store(val id: String, val name: String, val domain: String, val logo: String?, val on: Boolean)
 data class Cat(val id: String, val icon: String, val name: String)
 
@@ -81,7 +83,7 @@ val okDisc: (Product) -> Boolean = { (it.discountPct ?: 0.0) > 0 }
 val okDrop: (Product) -> Boolean = { (it.dropPct ?: 0.0) > 0 }
 val okLow: (Product) -> Boolean = { p -> p.lowPrice != null && p.highPrice != null && p.price <= p.lowPrice && p.highPrice > p.price }
 fun marketSort(r0: List<Product>, sort: String, store: String = ""): List<Product> {
-    val r = if (store.isEmpty()) cheapTop(r0) else r0.filter { it.store == store }
+    val r = if (store.isEmpty()) cheapTop(r0) else r0.filter { it.store == store }.distinctBy { it.id }
     fun low(x: Product) = if (x.lowPrice != null && x.price <= x.lowPrice) 1 else 0
     return when (sort) {
         "new" -> r.sortedByDescending { it.lastChange ?: "" }; "score" -> r.sortedByDescending { it.score ?: 0.0 }; "drop" -> r.sortedByDescending { it.dropPct ?: 0.0 }
@@ -140,10 +142,12 @@ object API {
     @Volatile var skew = 0L      // فرق ساعة السيرفر عن ساعة الموبايل
     suspend fun site(p: String) = get(BASE + p)
     suspend fun direct(p: String) = get(SB + p, true)
-    fun rows(s: String) = JSONArray(s).products().filter(Hide::ok)
-    suspend fun feed(p: String): List<Product> = rows(site(if (p.startsWith("search?")) "/api/$p" else "/api/feed?p=" + enc(p)))
+    fun rows(s: String) = JSONArray(s).products().filter(Hide::ok).distinctBy { it.id }
+    suspend fun feed(p: String): List<Product> = page(p).first
+    /** الرقم = عدد اللي السيرفر بعته قبل ما نشيل المنتجات المخفية، عشان القايمة متقفش بدري لو المدير خفى حاجة */
+    suspend fun page(p: String): Pair<List<Product>, Int> { val t = site(if (p.startsWith("search?")) "/api/$p" else "/api/feed?p=" + enc(p)); return bg { rows(t) to JSONArray(t).length() } }
     suspend fun product(id: String) = rows(direct("products?id=eq.${enc(id)}&select=*")).firstOrNull()
-    suspend fun products(ids: List<String>): List<Product> = if (ids.isEmpty()) emptyList() else rows(direct("products?id=in.(${ids.joinToString(",") { "%22" + enc(it) + "%22" }})&select=*"))
+    suspend fun products(ids: List<String>): List<Product> = if (ids.isEmpty()) emptyList() else direct("products?id=in.(${ids.joinToString(",") { "%22" + enc(it) + "%22" }})&select=*").let { t -> bg { rows(t) } }
     suspend fun history(id: String): List<Pair<Long, Double>> = JSONArray(direct("price_history?product_id=eq.${enc(id)}&select=price,at&order=at.asc&limit=500")).objs().mapNotNull { j -> val p = j.num("price"); val t = parseDate(j.str("at")); if (p != null && t != null) t to p else null }
     suspend fun compare(id: String) = rows(site("/api/cmp?id=" + enc(id)))
     suspend fun live(id: String): JSONObject? = runCatching { JSONObject(site("/api/live?id=" + enc(id))) }.getOrNull()

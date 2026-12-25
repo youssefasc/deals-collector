@@ -74,14 +74,14 @@ object Feed {
     private var shown = HashSet<String>(); private var offset = 0; private var token = 0
     private fun sorted(r: List<Product>, f: Filter) = if (f.sort == "cheap") r.sortedBy { it.price } else if (f.sort == "exp") r.sortedByDescending { it.price } else r
     suspend fun reset(f: Filter) { token++; last = f; offset = 0; shown = HashSet(); done = false; error = false; autoAll = false; rows = emptyList(); loading = false; next(f) }
-    suspend fun reload(f: Filter) { val t = ++token; val r = runCatching { API.feed(f.copy(all = autoAll).path(0, app.minDiscount, app.liveStores.map { it.id })) }.getOrNull(); if (t != token) return; loading = false; if (r == null) { app.say("حصلت مشكلة في الاتصال"); return }; shown = HashSet(); rows = sorted(cheapTop(r, shown, f::ok), f); offset = r.size; done = r.size < Filter.PAGE; error = false }
+    suspend fun reload(f: Filter) { val t = ++token; val pg = runCatching { API.page(f.copy(all = autoAll).path(0, app.minDiscount, app.liveStores.map { it.id })) }.getOrNull(); if (t != token) return; loading = false; if (pg == null) { app.say("حصلت مشكلة في الاتصال"); return }; val (r, n) = pg; shown = HashSet(); rows = sorted(cheapTop(r, shown, f::ok), f); offset = n; done = n < Filter.PAGE; error = false }
     suspend fun next(f: Filter) {
         if (loading || done) return; loading = true; error = false; val t = token; var got = 0
         while (!done && got < 6) {
-            val r = runCatching { API.feed(f.copy(all = autoAll).path(offset, app.minDiscount, app.liveStores.map { it.id })) }.getOrNull(); if (t != token) return
-            if (r == null) { error = true; loading = false; return }
-            if (offset == 0 && r.size < 6 && f.store.isNotEmpty() && !autoAll && f.q.isEmpty() && f.type.isEmpty()) { autoAll = true; continue }
-            val v = sorted(cheapTop(r, shown, f::ok), f); rows = rows + v; got += v.size; offset += r.size; done = r.size < Filter.PAGE
+            val pg = runCatching { API.page(f.copy(all = autoAll).path(offset, app.minDiscount, app.liveStores.map { it.id })) }.getOrNull(); if (t != token) return
+            if (pg == null) { error = true; loading = false; return }; val (r, n) = pg
+            if (offset == 0 && n < 6 && f.store.isNotEmpty() && !autoAll && f.q.isEmpty() && f.type.isEmpty()) { autoAll = true; continue }
+            val v = sorted(cheapTop(r, shown, f::ok), f); rows = rows + v; got += v.size; offset += n; done = n < Filter.PAGE
         }
         loading = false
     }

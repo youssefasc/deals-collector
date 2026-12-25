@@ -1,0 +1,2 @@
+HSPLeg/orood/app/**->**(**)**
+Leg/orood/app/**;

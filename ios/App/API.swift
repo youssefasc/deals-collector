@@ -27,9 +27,11 @@ enum API {
     static func rows(_ d: Data) throws -> [Product] { try JSONDecoder().decode([Lossy<Product>].self, from: d).compactMap(\.v).filter(Hide.ok) }
 
     /// path بصيغة الموقع: deals_feed?... أو products?... أو search?...
-    static func feed(_ path: String) async throws -> [Product] {
-        if path.hasPrefix("search?") { return try rows(await site("/api/" + path)) }
-        return try rows(await site("/api/feed?p=" + enc(path)))
+    static func feed(_ path: String) async throws -> [Product] { try await page(path).rows }
+    /// n = عدد اللي السيرفر بعته قبل ما نشيل المنتجات المخفية، عشان القايمة متقفش بدري لو المدير خفى حاجة
+    static func page(_ path: String) async throws -> (rows: [Product], n: Int) {
+        let all = try JSONDecoder().decode([Lossy<Product>].self, from: await site(path.hasPrefix("search?") ? "/api/" + path : "/api/feed?p=" + enc(path)))
+        return (all.compactMap(\.v).filter(Hide.ok), all.count)
     }
     static func direct(_ path: String) async throws -> Data { try await get(sb + path, headers: ["apikey": key, "Authorization": "Bearer " + key]) }
 

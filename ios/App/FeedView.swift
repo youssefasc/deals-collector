@@ -16,8 +16,8 @@ import SwiftUI
     func reload(_ f: Filter, _ app: AppState) async { // سحب لتحت: القديم يفضل ظاهر لحد ما الجديد ييجي
         token += 1; let t = token
         var g = f; g.all = autoAll
-        guard let r = try? await API.feed(g.path(offset: 0, minDiscount: app.minDiscount, live: app.liveStores.map(\.id))), t == token else { return }
-        shown = []; rows = sorted(cheapTop(r, ok: f.ok, shown: &shown), f); offset = r.count; done = r.count < Filter.page; error = false; loading = false
+        guard let (r, n) = try? await API.page(g.path(offset: 0, minDiscount: app.minDiscount, live: app.liveStores.map(\.id))), t == token else { return }
+        shown = []; rows = sorted(cheapTop(r, ok: f.ok, shown: &shown), f); offset = n; done = n < Filter.page; error = false; loading = false
     }
     private func sorted(_ r: [Product], _ f: Filter) -> [Product] { f.sort == "cheap" ? r.sorted { $0.price < $1.price } : f.sort == "exp" ? r.sorted { $0.price > $1.price } : r }
     func next(_ f: Filter, _ app: AppState) async {
@@ -26,11 +26,11 @@ import SwiftUI
         var g = f; g.all = autoAll; var got = 0
         while !done && got < 6 {
             do {
-                let r = try await API.feed(g.path(offset: offset, minDiscount: app.minDiscount, live: app.liveStores.map(\.id)))
+                let (r, n) = try await API.page(g.path(offset: offset, minDiscount: app.minDiscount, live: app.liveStores.map(\.id)))
                 guard t == token else { return }
-                if offset == 0 && r.count < 6 && !f.store.isEmpty && !g.all && f.q.isEmpty && f.type.isEmpty { autoAll = true; g.all = true; continue }
+                if offset == 0 && n < 6 && !f.store.isEmpty && !g.all && f.q.isEmpty && f.type.isEmpty { autoAll = true; g.all = true; continue }
                 let v = sorted(cheapTop(r, ok: f.ok, shown: &shown), f)
-                rows += v; got += v.count; offset += r.count; done = r.count < Filter.page
+                rows += v; got += v.count; offset += n; done = n < Filter.page
             } catch { if t == token { self.error = true; loading = false }; return }
         }
         loading = false
