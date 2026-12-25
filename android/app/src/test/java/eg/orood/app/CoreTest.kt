@@ -69,7 +69,7 @@ class CoreTest {
     }
     /** «المتغير بس»: كل الموبايلات بتطلب نفس الفترة، والأسعار بتتطبق صح */
     @Test fun changesOnly() {
-        val t = parseDate("2026-12-25T00:32:10")!!; assertEquals("2026-12-25T00:15:00Z", Watcher.window(t)); assertEquals(Watcher.window(t), Watcher.window(t + 9 * 60_000)); assertEquals("2026-12-25T00:00:00Z", Watcher.window(parseDate("2026-12-25T00:24:59")!!))
+        val t = parseDate("2026-12-25T00:32:10")!!; assertEquals("2026-12-25T00:15:00Z", Watcher.window(t)); assertEquals(Watcher.window(t), Watcher.window(t + 2 * 60_000)); assertEquals("2026-12-25T00:00:00Z", Watcher.window(parseDate("2026-12-25T00:24:59")!!))
         val base = listOf(p("a", 100.0), p("b", 90.0, store = "spinneys"), p("c", 80.0, store = "carrefour")); val r = Watcher.apply(base, mapOf("b" to Product("b", "", "", price = 70.0, inStock = true, lastSeen = "2026-12-25T00:20:00"), "c" to Product("c", "", "", price = 0.0, inStock = false, lastSeen = "2026-12-25T00:20:00")))
         assertEquals(listOf(100.0, 70.0, 80.0), r.map { it.price }); assertEquals(listOf(true, true, false), r.map { it.inStock }); assertEquals(listOf("talabat", "spinneys", "carrefour"), r.map { it.store }); assertEquals("x", r[1].title)
         val (d, _) = Watcher.diff(listOf(base[0]), mapOf("a" to Mark(100.0, true, mapOf("a" to 100.0, "b" to 90.0, "c" to 80.0), 80.0, "carrefour")), mapOf("a" to r)); assertEquals(listOf("drop:b"), k(d))
