@@ -2,7 +2,7 @@
 
 - ٣ من كل ٤ طلبات للعروض (فلتر الخصومات بتاع أمازون) والرابع لباقي المنتجات، وكل قسم بياخد ٣ صفحات وبعدين اللي بعده.
 
-- المتصفح بهويته الحقيقية، طلب واحد في المرة كل ~١٥ ثانية.
+- المتصفح بهويته الحقيقية، طلب واحد في المرة كل ~٢٥ ثانية.
 - بيقرا robots.txt الأول وبيلتزم بيه.
 - أول رفض (403/429/503/كابتشا) = وقوف فوراً وتسجيل. يوم راحة، ولو اترفض تاني بيقف لحد ما حد يراجعه.
 - الحفظ في جداول منفصلة (api_*) عن طريق السيرفر. ملوش علاقة بالموقع ولا بالبوت.
@@ -13,7 +13,7 @@ import httpx
 from playwright.async_api import async_playwright
 
 API = os.environ.get("API", "https://orood-eg.vercel.app/api/amazon-api")
-DELAY = float(os.environ.get("DELAY", "13"))
+DELAY = float(os.environ.get("DELAY", "23"))
 MINUTES = float(os.environ.get("MINUTES", "325"))
 SITE = "https://www.amazon.eg"
 TAG = "3rodmattfwt4-21"
