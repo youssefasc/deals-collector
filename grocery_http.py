@@ -363,7 +363,7 @@ def _tal_known():
         old = None
     out, off = [], 0
     while True:
-        req = urllib.request.Request(f"{SUPABASE_URL}/rest/v1/products?select=pid,url,list_price,price&store=eq.talabat&order=id&limit=1000&offset={off}",
+        req = urllib.request.Request(f"{SUPABASE_URL}/rest/v1/products?select=pid,url,list_price,price&store=eq.talabat&limit=1000&offset={off}",
                                      headers={"apikey": SUPABASE_KEY, "Authorization": "Bearer " + SUPABASE_KEY})
         try:
             rows = json.loads(gone.read(req))

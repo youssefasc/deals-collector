@@ -27,14 +27,20 @@ jobs:
           INGEST_TOKEN: ${{ secrets.INGEST_TOKEN }}
           BF_DELAY: '1.0'
         run: |
-          end=$((SECONDS+17400)); no=0
+          end=$((SECONDS+17400)); no=0; F=out/refused_at; mkdir -p out
+          # بعد رفضين ورا بعض: راحة ساعتين كاملين من غير أي طلب، حتى لو بدأت وردية جديدة
+          rest() { [ -f $F ] || return 0; w=$(( $(cat $F) + 7200 - $(date +%s) )); if [ $w -le 0 ]; then rm -f $F; return 0; fi
+                   if [ $((SECONDS+w+600)) -gt $end ]; then echo "== الوردية خلصت وقت الراحة، اللي بعدها هتكمّلها"; echo "refused=1" >> "$GITHUB_OUTPUT"; exit 0; fi
+                   echo "== راحة $((w/60)) دقيقة"; sleep $w; rm -f $F; no=0; }
+          lap() { c=0; timeout $1 python3 breadfast_collect.py $2 > log.txt 2>&1 || c=$?; grep -E "== |err" log.txt || true
+                  if [ $c -ne 3 ]; then no=0; return 0; fi
+                  no=$((no+1)); if [ $no -ge 2 ]; then echo "== رفض مرتين — راحة ساعتين"; date +%s > $F; rest; else echo "== بريد فاست طلب نهدى — مستنيين نص ساعة"; sleep 1800; fi; return 1; }
+          rest
           while [ $SECONDS -lt $end ]; do
             # لفة كاملة، وبعدها لفة سريعة على رفوف العروض بس (عشان العروض تتحدث أسرع)
-            c=0; timeout 900 python3 breadfast_collect.py full > log.txt 2>&1 || c=$?; grep -E "== |err" log.txt || true
-            if [ $c -eq 3 ]; then no=$((no+1)); if [ $no -ge 2 ]; then echo "== رفض مرتين — الوردية انتهت، والجدول العادي هيجرب بعدين"; echo "refused=1" >> "$GITHUB_OUTPUT"; exit 0; fi; echo "== بريد فاست طلب نهدى — مستنيين نص ساعة"; sleep 1800; continue; fi; no=0
+            lap 900 full || continue
             sleep 30
-            c=0; timeout 600 python3 breadfast_collect.py deals > log.txt 2>&1 || c=$?; grep -E "== |err" log.txt || true
-            if [ $c -eq 3 ]; then no=$((no+1)); if [ $no -ge 2 ]; then echo "== رفض مرتين — الوردية انتهت، والجدول العادي هيجرب بعدين"; echo "refused=1" >> "$GITHUB_OUTPUT"; exit 0; fi; echo "== بريد فاست طلب نهدى — مستنيين نص ساعة"; sleep 1800; continue; fi; no=0
+            lap 600 deals || continue
             sleep 30
           done
       - name: احفظ آخر أسعار
