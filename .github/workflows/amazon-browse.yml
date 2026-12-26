@@ -6,6 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       minutes: {default: '325'}
+      resume: {type: boolean, default: false}
 permissions: {contents: read, id-token: write}
 concurrency: {group: amazon-browse, cancel-in-progress: false}
 jobs:
@@ -13,7 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 345
     container: mcr.microsoft.com/playwright/python:v1.40.0-jammy
-    env: {PYTHONUNBUFFERED: '1', HOME: /root, MINUTES: "${{ inputs.minutes || '325' }}"}
+    env: {PYTHONUNBUFFERED: '1', HOME: /root, MINUTES: "${{ inputs.minutes || '325' }}", RESUME: "${{ inputs.resume }}"}
     steps:
       - uses: actions/checkout@v4
       - run: pip install -q --no-cache-dir playwright==1.40.0 httpx

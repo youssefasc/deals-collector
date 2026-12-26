@@ -159,7 +159,7 @@ class Lane:
 
 async def main():
     sv, end = Server(), time.time() + MINUTES * 60
-    st = await sv.post({"hello": 1, "v": 3})
+    st = await sv.post({"hello": 1, "v": 3, "resume": os.environ.get("RESUME") == "true"})
     if st.get("paused") or st.get("waiting_sec"):
         return log("واقف من غير أي طلب لأمازون:", {k: st.get(k) for k in ("paused", "waiting_sec", "refusals", "reason")})
     c = st["cur"] if st["cur"].get("v") == 3 else {}

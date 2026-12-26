@@ -61,6 +61,8 @@ const bsave = st => run([[`INSERT INTO meta(k,v) VALUES(?,?) ON CONFLICT(k) DO U
 async function browse(b) {
   const st = await bstate(), now = new Date().toISOString();
   if (b.hello) {
+    // تشغيل بطلب يوسف قبل ما مدة الراحة تخلص. مبيلغيش الوقوف الكامل (رفضين ورا بعض)، والعدّاد زي ما هو
+    if (b.resume === true && !st.paused && st.wait > Date.now()) { st.wait = 0; await bsave(st); }
     await run([...TABLES.filter(t => !t.includes('ao_checked')), ...EXTRA_TABLES]);
     // مرة واحدة: أقسام اتسجلت الصبح من أسماء غلط (kitchen = كل العروض) — نفضيها وتتملي صح مع القراية الجاية
     if (b.v === 3 && st.cur?.v !== 3) await run([[`UPDATE api_catalog SET category=NULL WHERE first_seen>'2026-12-24T07:13' AND category NOT IN ('electronics','health','beauty','grocery')`, []]]);
