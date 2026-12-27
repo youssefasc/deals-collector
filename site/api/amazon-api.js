@@ -58,18 +58,20 @@ export function statements(items, category, now) {
 const BK = 'browse_collector', B0 = { cur: { d: 0, b: 0, p: 1 }, laps: 0, pages: 0, reads: 0, refusals: 0, wait: 0, paused: false, reason: null, started: null, last: null };
 const bstate = async () => { const [r] = await one(`SELECT v FROM meta WHERE k=?`, [BK]); return { ...B0, ...(r ? JSON.parse(r.v) : {}) }; };
 const bsave = st => run([[`INSERT INTO meta(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v`, [BK, JSON.stringify(st)]]]);
+const REST = 6 * 36e5;            // راحة جامع أمازون بعد الرفض: ٦ ساعات (طلب يوسف، كانت ٢٤)
 async function browse(b) {
   const st = await bstate(), now = new Date().toISOString();
   if (b.hello) {
     // تشغيل بطلب يوسف قبل ما مدة الراحة تخلص. مبيلغيش الوقوف الكامل (رفضين ورا بعض)، والعدّاد زي ما هو
     if (b.resume === true && !st.paused && st.wait > Date.now()) { st.wait = 0; await bsave(st); }
+    if (st.refusals && st.wait > Date.parse(st.last) + REST) { st.wait = Date.parse(st.last) + REST; await bsave(st); }
     await run([...TABLES.filter(t => !t.includes('ao_checked')), ...EXTRA_TABLES]);
     // مرة واحدة: أقسام اتسجلت الصبح من أسماء غلط (kitchen = كل العروض) — نفضيها وتتملي صح مع القراية الجاية
     if (b.v === 3 && st.cur?.v !== 3) await run([[`UPDATE api_catalog SET category=NULL WHERE first_seen>'2026-12-24T07:13' AND category NOT IN ('electronics','health','beauty','grocery')`, []]]);
     return { ...st, depts: DEPTS.map(d => [d[0], d[2]]), waiting_sec: Math.max(0, Math.round((st.wait - Date.now()) / 1000)) };
   }
-  if (b.refused) {                // أول رفض: يوم راحة. تاني رفض ورا بعض: وقوف لحد المراجعة
-    st.refusals++; st.reason = String(b.refused).slice(0, 60); st.wait = Date.now() + 864e5; st.paused = st.refusals > 1 || b.refused === 'robots.txt';
+  if (b.refused) {                // أول رفض: ٦ ساعات راحة. تاني رفض ورا بعض: وقوف لحد المراجعة
+    st.refusals++; st.reason = String(b.refused).slice(0, 60); st.wait = Date.now() + REST; st.paused = st.refusals > 1 || b.refused === 'robots.txt';
     await bsave({ ...st, last: now }); return { refusals: st.refusals, paused: st.paused };
   }
   const items = (Array.isArray(b.items) ? b.items : []).slice(0, 80).filter(x => /^[A-Z0-9]{10}$/.test(x.asin || ''));
