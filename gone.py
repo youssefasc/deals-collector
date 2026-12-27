@@ -14,8 +14,9 @@ def read(req, timeout=60):
 def stocked(store):
     """المتوفر دلوقتي في قاعدة البيانات: {pid: صف}."""
     out, off, key = {}, 0, os.environ["SUPABASE_KEY"]
+    end = store[:-1] + chr(ord(store[-1]) + 1)   # كل id بيبدأ باسم المتجر: ندوّر في الجزء بتاعه بس (من غيره الطلب كان بيعدّي الحد)
     while True:
-        req = urllib.request.Request(f"{os.environ['SUPABASE_URL']}/rest/v1/products?select=pid,price,list_price,url&store=eq.{store}&in_stock=is.true&order=id&limit=1000&offset={off}",
+        req = urllib.request.Request(f"{os.environ['SUPABASE_URL']}/rest/v1/products?select=pid,price,list_price,url&store=eq.{store}&in_stock=is.true&id=gte.{store}:&id=lt.{end}&order=id&limit=1000&offset={off}",
                                      headers={"apikey": key, "Authorization": "Bearer " + key})
         rows = json.loads(read(req))
         out.update({str(r["pid"]): r for r in rows})
