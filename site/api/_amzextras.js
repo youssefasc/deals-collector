@@ -1,7 +1,8 @@
 // وظايف من الجامع القديم (561970e) محفوظة ومقفولة لحد ما أمازون توفّر بياناتها في وسيلة الوصول الرسمية:
 //   الكوبونات (coupon_loop / coupon_of / _promo_text) + صفحة White Friday (discover / sweep_loop).
 export const COUPONS_ON = true, WHITE_FRIDAY_ON = false;
-export const EXTRA_TABLES = [`CREATE TABLE IF NOT EXISTS api_coupons (asin TEXT PRIMARY KEY, discount TEXT, seen TEXT)`];
+export const EXTRA_TABLES = [`CREATE TABLE IF NOT EXISTS api_coupons (asin TEXT PRIMARY KEY, discount TEXT, seen TEXT)`,
+  `CREATE TABLE IF NOT EXISTS api_demand (asin TEXT PRIMARY KEY, bought INTEGER DEFAULT 0, promo TEXT, ctext TEXT, at TEXT)`];
 const COUPON = /(?:وفّ?ر|Save)\s*([\d.,]+\s*(?:%|٪|جنيه|EGP)?|EGP\s*[\d.,]+)\s*(?:مع|بال|ب)?\s*(?:كوبون|الكوبون|with coupon|coupon)/i;
 const AR = s => String(s || '').replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/٫/g, '.');
 export const couponOf = txt => { const m = AR(txt).match(COUPON); return m ? m[1].trim() : null; };

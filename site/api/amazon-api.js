@@ -52,6 +52,15 @@ export function statements(items, category, now) {
       availability=excluded.availability, deal_end=excluded.deal_end, deal_badge=excluded.deal_badge, prime_only=excluded.prime_only, checked=excluded.checked`,
       [x.asin, x.price, x.list_price, x.discount_pct, x.basis ?? null, x.in_stock, x.availability, x.deal_end ?? null, x.deal_badge ?? null, x.prime_only ?? null, now, now]]);
   }
+  // الطلب على المنتج (كام واحد اشتراه الشهر اللي فات) والعروض الإضافية: للبوت بس، ومن غير أي لمس لجدول products
+  for (const x of items) {
+    if (!x.asin || x.bought === undefined) continue;
+    const v = [x.bought || 0, x.promo || null, x.ctext || null];
+    st.push(v[0] || v[1] || v[2]
+      ? [`INSERT INTO api_demand(asin,bought,promo,ctext,at) VALUES(?,?,?,?,?) ON CONFLICT(asin) DO UPDATE SET bought=excluded.bought, promo=excluded.promo, ctext=excluded.ctext, at=excluded.at
+          WHERE bought IS NOT excluded.bought OR promo IS NOT excluded.promo OR (ctext IS NULL) <> (excluded.ctext IS NULL)`, [x.asin, ...v, now]]
+      : [`DELETE FROM api_demand WHERE asin=?`, [x.asin]]);
+  }
   return st.concat(couponRows(items, now));
 }
 // الجامع الهادي (amazon_browse/collect.py): بيبعت صفحة صفحة، وإحنا بنحفظ ونسجل وصل لفين. مفيش مفاتيح ومفيش كتابة في products

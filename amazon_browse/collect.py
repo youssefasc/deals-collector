@@ -21,6 +21,25 @@ MAX_PAGES = 20
 BANDS = [(1, 100), (100, 250), (250, 500), (500, 1000), (1000, 2500), (2500, 5000), (5000, 15000), (15000, 200000)]
 AR = str.maketrans("٠١٢٣٤٥٦٧٨٩٫٬", "0123456789.,")
 COUPON = re.compile(r"(?:وفّ?ر|Save)\s*([\d.,]+\s*(?:%|٪|جنيه|EGP)?|EGP\s*[\d.,]+)\s*(?:مع|بال|ب)?\s*(?:كوبون|الكوبون|with coupon|coupon)", re.I)
+# "تم شراء أكثر من X خلال الشهر الماضي": أصدق دليل إن الناس بتشتري المنتج فعلاً
+MONTH = re.compile(r"[^|]{0,70}(?:الشهر الماضي|past month)", re.I)
+PROMO = [re.compile(x, re.I) for x in (r"وف[ّ]?ر[يى]?.{0,50}?عند\s*شراء.{0,25}", r"احصل\s*(?:على|علي)\s*\d+.{0,20}?بسعر\s*(?:\d+|قطعة\s*واحدة|واحدة)",
+         r"عند\s*شراء.{0,4}\d+.{0,30}?احصل\s*(?:على|علي)\s*خصم.{0,10}", r"خصم\s*(?:إضافي|اضافي)\s*\d+%", r"اشتر[يى]?\s*\d+.{0,15}?احصل\s*(?:على|علي)\s*\d+.{0,20}",
+         r"buy\s*\d+[,\s]*get\s*\d+.{0,15}", r"buy\s*\d+\s*for\s*the\s*price\s*of\s*\d+", r"extra\s*\d+%\s*off", r"save\s*(?:egp\s*)?[\d,]+.{0,20}?(?:spend|on any|when you buy).{0,20}")]
+
+
+def bought(txt):
+    m = MONTH.search(txt)
+    if not m: return 0
+    xs = re.findall(r"(\d[\d,.]*)\s*(ألف|آلاف|الف|K\b)?", re.split(r"تم\s*شراء|تم\s*الشراء|اشتر", m.group(0))[-1] if re.search(r"تم\s*(?:ال)?شراء|اشتر", m.group(0)) else m.group(0), re.I)
+    if not xs: return 0
+    n, k = xs[-1]; n = num(n) or 0
+    return min(100000, int(n * (1000 if k else 1)))
+
+
+def around(txt, m, a=70, b=90): return txt[max(0, m.start() - a):m.end() + b].strip()
+
+
 BOOK = re.compile(r"غلاف ورقي|غلاف مقوى|غلاف عادي|غلاف لين|Paperback|Hardcover|Kindle|كيندل|ISBN", re.I)
 
 READ = """async (u) => {
@@ -38,7 +57,7 @@ READ = """async (u) => {
         stars: t(e, '.a-icon-star-small .a-icon-alt, .a-icon-star-mini .a-icon-alt, .a-icon-star .a-icon-alt'),
         reviews: t(e, 'a[href*="customerReviews"] .s-underline-text, a[href*="customerReviews"] span[aria-hidden="true"], a[href*="customerReviews"] .a-size-small, a[href*="customerReviews"] .a-size-mini'),
         img: e.querySelector('img.s-image')?.getAttribute('src') || null,
-        oos: /غير متوفر|Currently unavailable/i.test(e.textContent), txt: (e.textContent || '').replace(/\\s+/g, ' ').slice(0, 900)}));
+        oos: /غير متوفر|Currently unavailable/i.test(e.textContent), txt: (e.textContent || '').replace(/\\s+/g, ' ').slice(0, 1600)}));
     return {items, blocked: /captcha|عذر/i.test(d.title || '') || !!d.querySelector('form[action*="validateCaptcha"]'),
       next: !!d.querySelector('.s-pagination-next:not(.s-pagination-disabled)')};
   } catch (e) { return {err: String(e)}; }
@@ -66,11 +85,13 @@ def item(x):
     if not price and not x["oos"]: return None
     lst = lst if price and lst and lst > price else None
     star = re.search(r"\d(?:\.\d)?", (x["stars"] or "").translate(AR)); c = COUPON.search(txt)
+    word = re.search(r"كوبون|قسيمة|coupon", txt, re.I); pr = next((m for m in (x.search(txt) for x in PROMO) if m), None)
     return {"asin": a, "title": x["title"][:300], "brand": x.get("brand"), "url": f"{SITE}/dp/{a}?tag={TAG}",
             "image": re.sub(r"\._[^/]*_\.", "._AC_SL500_.", x["img"]) if x["img"] else None,
             "price": price, "list_price": lst, "discount_pct": round((1 - price / lst) * 100) if lst else None,
             "rating": float(star.group()) if star else None, "reviews": count(x["reviews"]),
-            "in_stock": 0 if x["oos"] else 1, "availability": "OUT_OF_STOCK" if x["oos"] else "IN_STOCK", "coupon": c.group(1).strip() if c else None}
+            "in_stock": 0 if x["oos"] else 1, "availability": "OUT_OF_STOCK" if x["oos"] else "IN_STOCK", "coupon": c.group(1).strip() if c else None,
+            "bought": bought(txt), "promo": re.sub(r"\s+", " ", pr.group(0)).strip()[:90] if pr else None, "ctext": around(txt, word) if word else None}
 
 
 def allowed(robots, path):
@@ -219,6 +240,11 @@ async def main():
                 items = [i for i in map(item, res["items"]) if i]; got += len(items); d = sum(1 for i in items if i["discount_pct"]); disc += d
                 lane.step(res["next"]); turn += 1
                 o = await sv.post({"items": items, "cat": cat, "cur": {"v": 3, "n": turn % 4, "deals": deals.dump(), "rest": rest.dump()}})
+                if n < 6 or n % 20 == 0:
+                    raw = [x["txt"] for x in res["items"] if x["txt"]]
+                    for w, rx in (("شراء", MONTH), ("كوبون", re.compile("كوبون|قسيمة|coupon", re.I)), ("عرض", re.compile("عند شراء|احصل على|اشتر[يى]? \\d", re.I))):
+                        h = [around(t, m, 40, 60) for t in raw for m in [rx.search(t.translate(AR))] if m]
+                        if h: log(f"عينة {w} ({len(h)} من {len(raw)}):", h[0][:170])
                 if n < 6 or n % 20 == 0: log(f"{n} طلب، {got} قراية، {disc} بخصم | {at} | {len(items)} منتج {d} خصم | {o}")
         except Refused as e:
             log("أمازون رفضت:", e, "— وقفت فوراً"); log(await sv.post({"refused": str(e)}))
