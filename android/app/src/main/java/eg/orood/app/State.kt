@@ -296,7 +296,7 @@ class Account {
 
 /** سيرفر وهمي لاختبار الشاشات في نسخة الاختبار بس */
 object AccMock {
-    var on = false; var mode = ""; var msg = false; private var polls = 0; private var tries = 0; private var off = false; private var sent = false; private val cfg = JSONObject()
+    var on = false; var mode = ""; var msg = false; private var polls = 0; private var tries = 0; private var off = false; private var fast = false; private var sent = false; private val cfg = JSONObject()
     val start: AccUser? get() = if (mode == "out") null else AccUser(1, "يوسف", "01000000000", if (mode == "admin") "admin" else "user")
     private fun u() = J("id" to 7, "name" to "مستخدم تجريبي", "phone" to "01000004521", "role" to "user")
     fun reply(fn: String, b: JSONObject): JSONObject {
@@ -309,8 +309,8 @@ object AccMock {
             "admin" -> when (b.str("act")) {
                 "stats" -> J("ok" to true, "users" to 3, "today" to 1, "active" to 2, "tracked" to 14, "notes" to 5)
                 "users" -> J("ok" to true, "rows" to arr(listOf(J("id" to 7, "name" to "مستخدم تجريبي", "phone" to "010••••4521", "role" to "user", "suspended" to off, "created_at" to now), J("id" to 1, "name" to "يوسف", "phone" to "010••••0000", "role" to "admin", "suspended" to false, "created_at" to "2026-12-19T10:00:00+00:00"))))
-                "user" -> J("ok" to true, "user" to u().put("suspended", off).put("created_at", now).put("seen_at", now).put("tracked", 12).put("devices", 1))
-                "suspend" -> { off = true; J("ok" to true) }; "resume" -> { off = false; J("ok" to true) }; "set" -> { cfg.put(a.getString("k"), a.opt("v")); J("ok" to true) }; "send" -> { sent = true; J("ok" to true, "queued" to 3) }
+                "user" -> J("ok" to true, "user" to u().put("suspended", off).put("fast", fast).put("created_at", now).put("seen_at", now).put("tracked", 12).put("devices", 1))
+                "fast_on" -> { fast = true; J("ok" to true) }; "fast_off" -> { fast = false; J("ok" to true) }; "suspend" -> { off = true; J("ok" to true) }; "resume" -> { off = false; J("ok" to true) }; "set" -> { cfg.put(a.getString("k"), a.opt("v")); J("ok" to true) }; "send" -> { sent = true; J("ok" to true, "queued" to 3) }
                 "sent" -> J("ok" to true, "rows" to arr(if (sent) listOf(J("id" to 1, "body" to "رسالة", "at" to now, "tg" to true, "total" to 3, "sent" to 3, "failed" to 0)) else emptyList()))
                 "log" -> J("ok" to true, "rows" to arr(listOf(J("by_name" to "يوسف", "what" to "suspend", "info" to "مستخدم تجريبي · 010••••4521", "at" to now), J("by_name" to "يوسف", "what" to "set", "info" to "stores · إخفاء كارفور", "at" to now)))); else -> J("ok" to true)
             }

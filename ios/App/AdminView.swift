@@ -99,6 +99,8 @@ struct AdminUser: View {
                     Text("الإجراءات").font(.cairo(17, .black))
                     VStack(spacing: 0) {
                         NavigationLink(value: Route.adminSend(id, u.name)) { Row(icon: "paperplane", title: "إرسال رسالة") }.buttonStyle(.plain); Divider()
+                        let fast = j["fast"] as? Bool == true
+                        act(fast ? "fast_off" : "fast_on", fast ? "bolt.slash" : "bolt", fast ? "إيقاف التتبع السريع لبريد فاست" : "تشغيل التتبع السريع لبريد فاست", fast ? "ستعود منتجات بريد فاست لديه إلى التتبع العادي." : "ستتم مراجعة أسعار منتجات بريد فاست في «منتجاتي» لديه بشكل متواصل، ويصله أي تغيير على تليجرام فوراً."); Divider()
                         act("logout", "iphone.slash", "تسجيل الخروج من كل الأجهزة", "سيحتاج المستخدم إلى تسجيل الدخول مرة أخرى.")
                         if !u.admin { Divider(); if u.off { act("resume", "checkmark.circle", "إلغاء إيقاف الحساب", "سيتمكن المستخدم من تسجيل الدخول مرة أخرى.") } else { act("suspend", "nosign", "إيقاف الحساب", "سيتم إخراج المستخدم ومنعه من الدخول، ويمكن إلغاء الإيقاف لاحقاً.") } }
                     }.group()
@@ -106,7 +108,7 @@ struct AdminUser: View {
                 } else if error == nil { ProgressView().frame(maxWidth: .infinity).padding(60) }
             }.foregroundStyle(Color.ink).padding(16)
         }.background(Color.bg).navigationTitle("بيانات المستخدم").navigationBarTitleDisplayMode(.inline).task { await load() }
-        .alert(ask?.1 ?? "", isPresented: Binding { ask != nil } set: { if !$0 { ask = nil } }, presenting: ask) { a in Button("تأكيد", role: a.0 == "resume" ? nil : .destructive) { Task { await run(a.0) } }; Button("إلغاء", role: .cancel) {} } message: { Text($0.2) }
+        .alert(ask?.1 ?? "", isPresented: Binding { ask != nil } set: { if !$0 { ask = nil } }, presenting: ask) { a in Button("تأكيد", role: ["resume", "fast_on"].contains(a.0) ? nil : .destructive) { Task { await run(a.0) } }; Button("إلغاء", role: .cancel) {} } message: { Text($0.2) }
     }
     private func load() async { let r = await acc.admin("user", ["id": id]); if let u = r["user"] as? J { j = u; error = nil } else { error = r["e"] as? String == "net" ? Acc.offline : Acc.text(r) } }
     private func run(_ a: String) async { let r = await acc.admin(a, ["id": id]); guard r["ok"] as? Bool == true else { error = r["e"] as? String == "net" ? Acc.offline : Acc.text(r); return }; app.say("تم التنفيذ"); if a == "delete" { dismiss() } else { await load() } }
@@ -328,7 +330,7 @@ struct AdminLog: View {
     @State private var rows: [J] = []
     @State private var error: String?
     @State private var done = false
-    private let names = ["suspend": "إيقاف حساب", "resume": "إلغاء إيقاف حساب", "logout": "تسجيل خروج من كل الأجهزة", "delete": "حذف حساب", "send": "إرسال رسالة", "set": "تعديل إعدادات"]
+    private let names = ["suspend": "إيقاف حساب", "resume": "إلغاء إيقاف حساب", "logout": "تسجيل خروج من كل الأجهزة", "fast_on": "تشغيل التتبع السريع", "fast_off": "إيقاف التتبع السريع", "delete": "حذف حساب", "send": "إرسال رسالة", "set": "تعديل إعدادات"]
     private let keys = ["stores": "المتاجر", "cats": "الأقسام", "products": "المنتجات", "announcement": "الإعلان", "maintenance": "الصيانة", "min_version": "إلزام التحديث", "min_discount": "أقل نسبة خصم", "default_sort": "الترتيب", "features": "المميزات"]
     var body: some View {
         ScrollView { LazyVStack(alignment: .leading, spacing: 12) {

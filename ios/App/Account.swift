@@ -176,7 +176,7 @@ actor AccMock {
     static let args = ProcessInfo.processInfo.arguments
     static let on = args.contains("-mockuser") || args.contains("-mockadmin") || args.contains("-mockout")
     static let startUser: AccUser? = args.contains("-mockout") ? nil : AccUser(id: 1, name: "يوسف", phone: "01000000000", role: args.contains("-mockadmin") ? "admin" : "user")
-    var polls = 0, tries = 0, cfg: J = [:], off = false, sent = false, asked = false
+    var polls = 0, tries = 0, cfg: J = [:], off = false, fast = false, sent = false, asked = false
     private let u: J = ["id": 7, "name": "مستخدم تجريبي", "phone": "01000004521", "role": "user"]
     func reply(_ fn: String, _ b: J) -> J {
         let a = b["a"] as? J ?? [:], now = ISO8601DateFormatter().string(from: .now)
@@ -191,8 +191,9 @@ actor AccMock {
             switch b["act"] as? String {
             case "stats": return ["ok": true, "users": 3, "today": 1, "active": 2, "tracked": 14, "notes": 5]
             case "users": let r: [J] = [["id": 7, "name": "مستخدم تجريبي", "phone": "010••••4521", "role": "user", "suspended": off, "created_at": now], ["id": 8, "name": "مستخدم ثانٍ", "phone": "011••••8830", "role": "user", "suspended": false, "created_at": "2026-12-20T10:00:00+00:00"], ["id": 1, "name": "يوسف", "phone": "010••••0000", "role": "admin", "suspended": false, "created_at": "2026-12-19T10:00:00+00:00"]]; let q = a["q"] as? String ?? ""; return ["ok": true, "rows": q.isEmpty ? r : r.filter { ($0["name"] as! String).contains(q) }]
-            case "user": return ["ok": true, "user": u.merging(["suspended": off, "created_at": now, "seen_at": now, "tracked": 12, "devices": 1]) { $1 }]
+            case "user": return ["ok": true, "user": u.merging(["suspended": off, "fast": fast, "created_at": now, "seen_at": now, "tracked": 12, "devices": 1]) { $1 }]
             case "suspend": off = true; case "resume": off = false
+            case "fast_on": fast = true; case "fast_off": fast = false
             case "set": if let k = a["k"] as? String { cfg[k] = a["v"] }
             case "send": sent = true; return ["ok": true, "id": 1, "queued": 3]
             case "sent": return ["ok": true, "rows": sent ? [["id": 1, "body": "رسالة", "at": now, "tg": true, "in_app": true, "total": 3, "sent": 3, "failed": 0]] : []]
