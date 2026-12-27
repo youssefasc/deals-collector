@@ -3,7 +3,7 @@
 بيعتمد على طريقة vendor/angry-shopper/breadfast.py زي ما هي: نفس الـendpoints ونفس التأخير (1.5 ث) ونفس طريقة القراءة.
 الإضافات: الاسم والماركة بالعربي من نفس الرد (من غير ترجمة)، وبيكتب في جدول داخلي breadfast_catalog (RLS مقفول).
 """
-import zlib, sys, types, json, os, time, urllib.request, urllib.parse, urllib.error
+import fcntl, zlib, sys, types, json, os, time, urllib.request, urllib.parse, urllib.error
 sys.modules["dotenv"] = types.SimpleNamespace(load_dotenv=lambda: None)
 sys.modules["supabase"] = types.SimpleNamespace(create_client=None)
 sys.modules["store_db"] = types.SimpleNamespace(finish_run=None, save_products=None, start_run=None)
@@ -72,16 +72,46 @@ def mark_checked(store="breadfast"):
 FAILS = 0
 
 
+# اللفة العادية ومراقبة منتجات يوسف (breadfast_watch.py) بيقفوا في طابور واحد: طلب واحد في المرة، وبين كل طلب والتاني نفس التأخير
+PACE, BLOCK, SHELF_CACHE = "/tmp/bf_pace", "out/block_until", "/tmp/bf_shelf_%s.json"
+
+
+def blocked_until():
+    try:
+        return float(open(BLOCK).read())
+    except Exception:
+        return 0
+
+
+def _paced(u):
+    with open(PACE, "a+") as f:
+        fcntl.flock(f, fcntl.LOCK_EX)
+        if time.time() < blocked_until():          # حد فيهم اترفض: التاني كمان بيقف من غير ما يبعت أي طلب
+            raise RuntimeError("breadfast refused (shared)")
+        f.seek(0)
+        try:
+            wait = float(f.read() or 0) + bf.REQUEST_DELAY - time.time()
+        except ValueError:
+            wait = bf.REQUEST_DELAY
+        time.sleep(min(max(wait, 0), bf.REQUEST_DELAY))
+        try:
+            return urllib.request.urlopen(urllib.request.Request(u, headers=bf.HEADERS), timeout=30).read()
+        finally:
+            f.seek(0); f.truncate(); f.write(str(time.time())); f.flush()
+
+
 def _get(url, params):
     """طلب واحد لبريد فاست بنفس هوية البوت ونفس التأخير."""
-    time.sleep(bf.REQUEST_DELAY)
     u = url + "?" + urllib.parse.urlencode(params)
     for t in range(3):
         try:
-            r = urllib.request.urlopen(urllib.request.Request(u, headers=bf.HEADERS), timeout=30)
-            return json.loads(r.read())
+            return json.loads(_paced(u))
+        except RuntimeError:
+            raise
         except urllib.error.HTTPError as e:
             if e.code in (401, 403, 429):
+                os.makedirs("out", exist_ok=True)
+                open(BLOCK, "w").write(str(time.time() + 1790))
                 try:   # مين اللي رفض وليه (للتشخيص بس)
                     print("== refusal", e.code, {k: e.headers.get(k) for k in ("server", "cf-mitigated", "x-cache", "retry-after", "content-type")}, " ".join(e.read()[:160].decode("utf8", "ignore").split()), flush=True)
                 except Exception:
@@ -105,7 +135,15 @@ def fetch(only_shelves=None):
         shelves = [x for x in shelves if str(x[1]["id"]) in only_shelves]
     products, deal_shelves = {}, set()
     for c, sc in shelves:
-        items = _get(f"{bf.BASE}/subcategories/{sc['id']}", base)
+        items = None
+        try:      # الرف ده المراقبة لسه جايباه من أقل من دقيقتين؟ ناخده منها بدل ما نطلبه تاني
+            c_ = SHELF_CACHE % sc["id"]
+            if time.time() - os.path.getmtime(c_) < 120:
+                items = json.load(open(c_))
+        except Exception:
+            pass
+        if items is None:
+            items = _get(f"{bf.BASE}/subcategories/{sc['id']}", base)
         for item in items if isinstance(items, list) else []:
             p = parse_item(item, c["name"], sc["name"])
             if p:
