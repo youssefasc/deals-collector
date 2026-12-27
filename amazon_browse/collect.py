@@ -160,6 +160,10 @@ class Lane:
 async def main():
     sv, end = Server(), time.time() + MINUTES * 60
     st = await sv.post({"hello": 1, "v": 3, "resume": os.environ.get("RESUME") == "true"})
+    w = st.get("waiting_sec") or 0
+    if w and not st.get("paused") and w < MINUTES * 60 - 1800:      # الراحة هتخلص جوه الوردية: نستنى من غير أي طلب لأمازون، وبعدها نبدأ (جدول جيت هاب بيتأخر ساعات)
+        log("راحة", w // 60, "دقيقة من غير أي طلب لأمازون"); await asyncio.sleep(w + 5)
+        st = await sv.post({"hello": 1, "v": 3})
     if st.get("paused") or st.get("waiting_sec"):
         return log("واقف من غير أي طلب لأمازون:", {k: st.get(k) for k in ("paused", "waiting_sec", "refusals", "reason")})
     c = st["cur"] if st["cur"].get("v") == 3 else {}
