@@ -35,7 +35,7 @@ import UserNotifications
 if let i = a.firstIndex(of: "-sec"), i + 1 < a.count { if a[i + 1] == "list" { app.showList = true } else { app.mine = MyTab(rawValue: a[i + 1]) ?? .items } }
         if a.contains("-seed") { Task { await app.seed() } }
         if r.hasPrefix("product:") { app.paths[.home] = [.productID(String(r.dropFirst(8)))] } else if r.hasPrefix("search:") { let q = String(r.dropFirst(7)); app.openDeals { $0.q = q } }
-        else if r == "account" { app.paths[.home] = [.account] } else if r == "admin" { app.paths[.home] = [.account, .admin] } else if r.hasPrefix("admin:") { app.paths[.home] = [.account, .admin, r == "admin:user" ? .adminUser(7) : .adminPage(AdminPage(rawValue: String(r.dropFirst(6))) ?? .users)] }
+        else if r == "account" { app.paths[.home] = [.account] } else if r == "sub" { app.paths[.home] = [.account, .sub] } else if r == "admin" { app.paths[.home] = [.account, .admin] } else if r.hasPrefix("admin:") { app.paths[.home] = [.account, .admin, r == "admin:user" ? .adminUser(7) : .adminPage(AdminPage(rawValue: String(r.dropFirst(6))) ?? .users)] }
         else if r == "market" { app.paths[.home] = [.superMarket] } else if let t = TabID(rawValue: r) { if t == .deals { app.openDeals { _ in } } else { app.tab = t } }
     }
 }
@@ -85,6 +85,7 @@ struct Root: View {
                 case .product(let p): ProductView(id: p.id, p: p)
                 case .productID(let i): ProductView(id: i, p: nil)
                 case .account: AccountView()
+                case .sub: SubView()
                 case .admin: AdminHome()
                 case .adminPage(let p): AdminPageView(page: p)
                 case .adminUser(let i): AdminUser(id: i)

@@ -78,14 +78,24 @@ final class DropTests: XCTestCase {
         XCTAssertTrue(sheet.waitForExistence(timeout: 30), "message sheet"); sleep(1); shot("msg_from_notif")
         app.buttons["حسناً"].firstMatch.tap(); sleep(2); XCTAssertFalse(el(app, "رسالة من الإدارة").exists, "closed")
     }
+    func testSubscribe() {
+        let a = XCUIApplication(); a.launchArguments = ["-mockuser", "-route", "account"]; a.launch()
+        let row = a.buttons.matching(NSPredicate(format: "label CONTAINS 'التتبع السريع لأسعار'")).firstMatch; XCTAssertTrue(row.waitForExistence(timeout: 30)); row.tap()
+        XCTAssertTrue(el(a, "غير مشترك").waitForExistence(timeout: 10)); sleep(1); shot("sub")
+        let send = a.buttons["إرسال طلب الاشتراك"].firstMatch; if !send.isHittable { a.swipeUp() }; send.tap(); XCTAssertTrue(el(a, "يُرجى كتابة رقم العملية").waitForExistence(timeout: 5), "needs ref")
+        let f = a.textFields["رقم العملية أو الرقم المحوَّل منه"].firstMatch; if !f.isHittable { a.swipeDown() }; f.tap(); f.typeText("01000004521"); shot("sub_type"); a.swipeUp(); if send.exists, send.isHittable { send.tap() } else { a.swipeUp(); send.tap() }
+        XCTAssertTrue(el(a, "طلبك قيد المراجعة").waitForExistence(timeout: 8), "pending"); sleep(2); shot("sub_wait")
+        a.buttons["إلغاء الطلب"].firstMatch.tap(); XCTAssertTrue(send.waitForExistence(timeout: 8), "cancelled")
+    }
     func testAdminPanel() {
         let a = XCUIApplication(); a.launchArguments = ["-mockadmin", "-route", "admin"]; a.launch()
         XCTAssertTrue(el(a, "سجل العمليات").waitForExistence(timeout: 30)); sleep(1); shot("ad_home")
         func page(_ t: String) { a.swipeDown(); let b = a.buttons.matching(NSPredicate(format: "label CONTAINS %@", t)).firstMatch; if !b.isHittable { a.swipeUp() }; b.tap(); XCTAssertTrue(a.navigationBars[t].waitForExistence(timeout: 8), t); sleep(2) }
         func back() { a.navigationBars.buttons.firstMatch.tap(); XCTAssertTrue(a.navigationBars["لوحة التحكم"].waitForExistence(timeout: 8)) }
         page("المستخدمون"); shot("ad_users"); a.buttons.matching(NSPredicate(format: "label CONTAINS 'مستخدم تجريبي'")).firstMatch.tap(); XCTAssertTrue(el(a, "01000004521").waitForExistence(timeout: 8)); shot("ad_user")
-        a.buttons.matching(NSPredicate(format: "label CONTAINS 'تشغيل التتبع السريع'")).firstMatch.tap(); a.alerts.buttons["تأكيد"].tap(); XCTAssertTrue(el(a, "إيقاف التتبع السريع لبريد فاست").waitForExistence(timeout: 8), "fast"); sleep(3); shot("ad_user_fast")
+        a.buttons.matching(NSPredicate(format: "label CONTAINS 'الاشتراك في التتبع السريع'")).firstMatch.tap(); XCTAssertTrue(a.buttons["تفعيل الاشتراك"].waitForExistence(timeout: 8)); sleep(1); shot("ad_sub_edit"); a.buttons["تفعيل الاشتراك"].tap(); XCTAssertTrue(el(a, "مشترك حتى").waitForExistence(timeout: 8), "sub on"); sleep(3); shot("ad_user_sub")
         a.buttons.matching(NSPredicate(format: "label CONTAINS 'إيقاف الحساب'")).firstMatch.tap(); a.alerts.buttons["تأكيد"].tap(); XCTAssertTrue(el(a, "إلغاء إيقاف الحساب").waitForExistence(timeout: 8), "suspended"); a.navigationBars.buttons.firstMatch.tap(); sleep(1); back()
+        page("الاشتراكات"); shot("ad_subs"); a.swipeUp(); sleep(1); shot("ad_subs2"); back()
         page("المتاجر والأقسام"); shot("ad_stores"); a.switches.element(boundBy: 0).switches.firstMatch.tap(); a.buttons["حفظ التغييرات"].tap(); XCTAssertTrue(el(a, "تم الحفظ").waitForExistence(timeout: 8), "stores saved"); back()
         page("المميزات والإعدادات"); shot("ad_features"); back(); page("حالة الجوامع"); shot("ad_collectors"); back(); page("سجل العمليات"); shot("ad_log"); back()
         page("إرسال رسالة"); a.textViews.firstMatch.exists ? a.textViews.firstMatch.tap() : a.textFields["نص الرسالة"].tap(); (a.textViews.firstMatch.exists ? a.textViews.firstMatch : a.textFields["نص الرسالة"]).typeText("رسالة"); shot("ad_send"); a.buttons["معاينة وإرسال"].tap(); XCTAssertTrue(a.alerts.buttons["إرسال"].waitForExistence(timeout: 5)); shot("ad_confirm"); a.alerts.buttons["إرسال"].tap(); XCTAssertTrue(el(a, "تم إرسال الرسالة").waitForExistence(timeout: 8), "sent")

@@ -188,6 +188,7 @@ struct AccountView: View {
                 VStack(spacing: 14) {
                     HStack(spacing: 14) { Avatar(name: u.name, size: 62); VStack(alignment: .leading, spacing: 2) { Text(u.name).font(.cairo(20, .black)); Text(u.phone).font(.cairo(14, .medium)).foregroundStyle(Color.mute).environment(\.layoutDirection, .leftToRight) }; Spacer(minLength: 0) }.padding(16).background(.white, in: .rect(cornerRadius: 18))
                     if u.admin { NavigationLink(value: Route.admin) { Row(icon: "slider.horizontal.3", title: "لوحة التحكم", sub: "إدارة المستخدمين والتطبيق").group() }.buttonStyle(Press()) }
+                    NavigationLink(value: Route.sub) { Row(icon: "bolt", title: "الاشتراك", sub: "التتبع السريع لأسعار منتجاتك").group() }.buttonStyle(Press())
                     Group {
                         Button { edit = .name } label: { Row(icon: "person", title: "تعديل الاسم") }; Divider(); Button { edit = .pin } label: { Row(icon: "lock", title: "تغيير رمز PIN") }
                     }.buttonStyle(.plain).grouped()

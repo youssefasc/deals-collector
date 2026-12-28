@@ -7,7 +7,7 @@ struct Home: Decodable {
     var lastseen: [String: String]?
 }
 enum TabID: String, Hashable { case home, deals, cats, stores, favs }
-enum Route: Hashable { case superMarket, product(Product), productID(String), account, admin, adminPage(AdminPage), adminUser(Int), adminSend(Int, String) }
+enum Route: Hashable { case superMarket, product(Product), productID(String), account, admin, adminPage(AdminPage), adminUser(Int), adminSend(Int, String), sub }
 
 @MainActor @Observable final class AppState {
     var tab: TabID = .home

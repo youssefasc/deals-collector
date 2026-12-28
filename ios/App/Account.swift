@@ -38,6 +38,13 @@ enum Acc {
         case "dup": return "تم إرسال هذه الرسالة بالفعل منذ لحظات."
         case "body": return "يُرجى كتابة نص الرسالة."
         case "way": return "يُرجى اختيار طريقة الإرسال."
+        case "sub_closed": return "الاشتراك غير متاح حالياً. يُرجى المحاولة لاحقاً."
+        case "sub_ref": return "يُرجى كتابة رقم العملية أو الرقم المحوَّل منه."
+        case "sub_wait": return "لديك طلب قيد المراجعة بالفعل."
+        case "sub_days": return "يُرجى كتابة عدد أيام من 1 إلى 3650."
+        case "sub_limit": return "يُرجى كتابة عدد من 1 إلى 1000، أو تركه فارغاً."
+        case "sub_done": return "تمت مراجعة هذا الطلب بالفعل."
+        case "sub_cfg": return "يُرجى كتابة السعر وبيانات التحويل أولاً."
         case "gone": return "هذا الحساب لم يعد موجوداً."
         default: return "حدث خطأ مؤقت. يُرجى المحاولة مرة أخرى."
         }
@@ -176,8 +183,10 @@ actor AccMock {
     static let args = ProcessInfo.processInfo.arguments
     static let on = args.contains("-mockuser") || args.contains("-mockadmin") || args.contains("-mockout")
     static let startUser: AccUser? = args.contains("-mockout") ? nil : AccUser(id: 1, name: "يوسف", phone: "01000000000", role: args.contains("-mockadmin") ? "admin" : "user")
-    var polls = 0, tries = 0, cfg: J = [:], off = false, fast = false, sent = false, asked = false
+    var polls = 0, tries = 0, cfg: J = [:], off = false, fast = false, subReq = false, subCfg: J = ["on": true, "price": 50, "pay": "فودافون كاش 01000000000"], sent = false, asked = false
     private let u: J = ["id": 7, "name": "مستخدم تجريبي", "phone": "01000004521", "role": "user"]
+    private var subNow: J { ["active": fast, "until": fast ? "2027-01-27T10:00:00+00:00" as Any : NSNull(), "limit": NSNull(), "used": fast ? 12 : 0] }
+    private let speeds: [J] = [["store": "hyperone", "secs": 11, "on": true], ["store": "breadfast", "secs": 55, "on": true], ["store": "noon_minutes", "secs": 217, "on": true], ["store": "talabat", "secs": 375, "on": true], ["store": "spinneys", "secs": 840, "on": false]]
     func reply(_ fn: String, _ b: J) -> J {
         let a = b["a"] as? J ?? [:], now = ISO8601DateFormatter().string(from: .now)
         switch fn {
@@ -186,14 +195,19 @@ actor AccMock {
         case "poll": polls += 1; return polls < 4 ? ["ok": true, "status": "wait"] : ["ok": true, "status": "ok", "token": "mock", "user": u]
         case "boot": return b["token"] == nil ? ["ok": true, "config": cfg] : ["ok": true, "config": cfg, "user": Self.startUser.flatMap { try? JSONSerialization.jsonObject(with: JSONEncoder().encode($0)) } ?? u, "messages": Self.args.contains("-mockmsg") || asked ? [["id": asked ? 3 : 4, "body": "خصومات نهاية الأسبوع بدأت الآن في كل المتاجر.", "at": now]] : []]
         case "load": return ["ok": true, "data": NSNull()]
+        case "sub":
+            if b["act"] as? String == "request" { subReq = true } else if b["act"] as? String == "cancel" { subReq = false }
+            return ["ok": true, "sub": subNow.merging(["open": true, "price": 50, "pay": "فودافون كاش 01000000000 باسم الإدارة", "speed": speeds, "req": subReq ? ["state": "new", "ref": "01000004521", "at": now] as J : NSNull()] as J) { $1 }]
         case "inbox": asked = true; return ["ok": true, "messages": [["id": 3, "body": "خصومات نهاية الأسبوع بدأت الآن في كل المتاجر.", "at": now]]]
         case "admin":
             switch b["act"] as? String {
-            case "stats": return ["ok": true, "users": 3, "today": 1, "active": 2, "tracked": 14, "notes": 5]
+            case "stats": return ["ok": true, "subs": 1, "users": 3, "today": 1, "active": 2, "tracked": 14, "notes": 5]
             case "users": let r: [J] = [["id": 7, "name": "مستخدم تجريبي", "phone": "010••••4521", "role": "user", "suspended": off, "created_at": now], ["id": 8, "name": "مستخدم ثانٍ", "phone": "011••••8830", "role": "user", "suspended": false, "created_at": "2026-12-20T10:00:00+00:00"], ["id": 1, "name": "يوسف", "phone": "010••••0000", "role": "admin", "suspended": false, "created_at": "2026-12-19T10:00:00+00:00"]]; let q = a["q"] as? String ?? ""; return ["ok": true, "rows": q.isEmpty ? r : r.filter { ($0["name"] as! String).contains(q) }]
-            case "user": return ["ok": true, "user": u.merging(["suspended": off, "fast": fast, "created_at": now, "seen_at": now, "tracked": 12, "devices": 1]) { $1 }]
+            case "user": return ["ok": true, "user": u.merging(["suspended": off, "fast": fast, "sub": subNow, "created_at": now, "seen_at": now, "tracked": 12, "devices": 1]) { $1 }]
             case "suspend": off = true; case "resume": off = false
-            case "fast_on": fast = true; case "fast_off": fast = false
+            case "sub_set": fast = true; case "fast_off": fast = false; case "sub_ok", "sub_no": subReq = false; fast = b["act"] as? String == "sub_ok"
+            case "sub_cfg": subCfg = a
+            case "subs": return ["ok": true, "cfg": subCfg, "speed": speeds, "members": [["id": 1, "name": "يوسف", "until": NSNull(), "used": 42]] as [J], "rows": fast ? [["id": 2, "user_id": 7, "name": "مستخدم تجريبي", "phone": "01000004521", "ref": "01000004521", "price": 50, "state": "ok", "at": now]] as [J] : [["id": 2, "user_id": 7, "name": "مستخدم تجريبي", "phone": "01000004521", "ref": "01000004521", "price": 50, "state": "new", "at": now]] as [J]]
             case "set": if let k = a["k"] as? String { cfg[k] = a["v"] }
             case "send": sent = true; return ["ok": true, "id": 1, "queued": 3]
             case "sent": return ["ok": true, "rows": sent ? [["id": 1, "body": "رسالة", "at": now, "tg": true, "in_app": true, "total": 3, "sent": 3, "failed": 0]] : []]

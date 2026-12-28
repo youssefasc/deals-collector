@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// لوحة التحكم. الإعدادات هنا بتخص التطبيق بس، والموقع ملوش علاقة بيها. السيرفر بيرفض أي طلب من حساب مش مدير
-enum AdminPage: String, Hashable { case users, send, stores, products, announce, features, collectors, log }
+enum AdminPage: String, Hashable { case users, send, stores, products, announce, features, collectors, log, subs }
 
 struct AdminHome: View {
     @Environment(Account.self) private var acc
@@ -16,12 +16,13 @@ struct AdminHome: View {
                 }
                 Text("الإدارة").font(.cairo(17, .black))
                 VStack(spacing: 0) {
-                    go(.users, "person.2", "المستخدمون", "بحث وإيقاف وحذف"); go(.send, "paperplane", "إرسال رسالة", "إلى الجميع أو مستخدم محدد"); go(.stores, "storefront", "المتاجر والأقسام", "إظهار وإخفاء وترتيب"); go(.products, "shippingbox", "المنتجات", "إخفاء أو تمييز منتج")
+                    go(.users, "person.2", "المستخدمون", "بحث وإيقاف وحذف"); go(.subs, "bolt", "الاشتراكات", newSubs); go(.send, "paperplane", "إرسال رسالة", "إلى الجميع أو مستخدم محدد"); go(.stores, "storefront", "المتاجر والأقسام", "إظهار وإخفاء وترتيب"); go(.products, "shippingbox", "المنتجات", "إخفاء أو تمييز منتج")
                     go(.announce, "megaphone", "الإعلانات", "شريط أعلى الصفحة الرئيسية"); go(.features, "switch.2", "المميزات والإعدادات", "تشغيل وإيقاف والصيانة"); go(.collectors, "chart.bar", "حالة الجوامع", "آخر تحديث لكل متجر"); go(.log, "list.bullet.rectangle", "سجل العمليات", "كل تعديل تم من اللوحة", last: true)
                 }.group()
             }.foregroundStyle(Color.ink).padding(16)
         }.background(Color.bg).navigationTitle("لوحة التحكم").navigationBarTitleDisplayMode(.inline).task { await load() }.refreshable { await load() }
     }
+    private var newSubs: String { let n = (s["subs"] as? NSNumber)?.intValue ?? 0; return n > 0 ? "طلبات جديدة: \(n)" : "الطلبات والمشتركون والسعر" }
     private func load() async { let r = await acc.admin("stats"); if r["ok"] as? Bool == true { s = r; error = nil } else { error = r["e"] as? String == "net" ? Acc.offline : Acc.text(r) } }
     private func n(_ k: String) -> String { s.isEmpty ? "—" : fmt((s[k] as? NSNumber)?.doubleValue ?? 0) }
     private func tile(_ t: String, _ k: String, _ sub: String = "") -> some View { VStack(alignment: .leading, spacing: 0) { Text(t).font(.cairo(12.5)).foregroundStyle(Color.mute).lineLimit(1).minimumScaleFactor(0.8); Text(n(k)).font(.cairo(24, .black)); Text(sub.isEmpty ? " " : sub).font(.cairo(12, .extra)).foregroundStyle(Color(hex: 0x0b7a43)) }.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 14).padding(.vertical, 10).group().accessibilityElement(children: .combine) }
@@ -34,7 +35,7 @@ struct AdminPageView: View {
         Group {
             switch page {
             case .users: AdminUsers(); case .send: AdminSend(to: nil); case .stores: AdminStores(); case .products: AdminProducts()
-            case .announce: AdminAnnounce(); case .features: AdminFeatures(); case .collectors: AdminCollectors(); case .log: AdminLog()
+            case .announce: AdminAnnounce(); case .features: AdminFeatures(); case .collectors: AdminCollectors(); case .log: AdminLog(); case .subs: AdminSubs()
             }
         }.foregroundStyle(Color.ink).background(Color.bg).navigationBarTitleDisplayMode(.inline)
     }
@@ -87,6 +88,7 @@ struct AdminUser: View {
     @State private var j: J?
     @State private var error: String?
     @State private var ask: (String, String, String)?
+    @State private var subs = false
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
@@ -99,8 +101,7 @@ struct AdminUser: View {
                     Text("الإجراءات").font(.cairo(17, .black))
                     VStack(spacing: 0) {
                         NavigationLink(value: Route.adminSend(id, u.name)) { Row(icon: "paperplane", title: "إرسال رسالة") }.buttonStyle(.plain); Divider()
-                        let fast = j["fast"] as? Bool == true
-                        act(fast ? "fast_off" : "fast_on", fast ? "bolt.slash" : "bolt", fast ? "إيقاف التتبع السريع لبريد فاست" : "تشغيل التتبع السريع لبريد فاست", fast ? "ستعود منتجات بريد فاست لديه إلى التتبع العادي." : "ستتم مراجعة أسعار منتجات بريد فاست في «منتجاتي» لديه بشكل متواصل، ويصله أي تغيير على تليجرام فوراً."); Divider()
+                        Button { subs = true } label: { Row(icon: "bolt", title: "الاشتراك في التتبع السريع", sub: SubInfo(j["sub"] as? J).state) }.buttonStyle(.plain); Divider()
                         act("logout", "iphone.slash", "تسجيل الخروج من كل الأجهزة", "سيحتاج المستخدم إلى تسجيل الدخول مرة أخرى.")
                         if !u.admin { Divider(); if u.off { act("resume", "checkmark.circle", "إلغاء إيقاف الحساب", "سيتمكن المستخدم من تسجيل الدخول مرة أخرى.") } else { act("suspend", "nosign", "إيقاف الحساب", "سيتم إخراج المستخدم ومنعه من الدخول، ويمكن إلغاء الإيقاف لاحقاً.") } }
                     }.group()
@@ -108,7 +109,8 @@ struct AdminUser: View {
                 } else if error == nil { ProgressView().frame(maxWidth: .infinity).padding(60) }
             }.foregroundStyle(Color.ink).padding(16)
         }.background(Color.bg).navigationTitle("بيانات المستخدم").navigationBarTitleDisplayMode(.inline).task { await load() }
-        .alert(ask?.1 ?? "", isPresented: Binding { ask != nil } set: { if !$0 { ask = nil } }, presenting: ask) { a in Button("تأكيد", role: ["resume", "fast_on"].contains(a.0) ? nil : .destructive) { Task { await run(a.0) } }; Button("إلغاء", role: .cancel) {} } message: { Text($0.2) }
+        .sheet(isPresented: $subs) { SubEditSheet(id: id, name: j?["name"] as? String ?? "", now: SubInfo(j?["sub"] as? J), done: load).environment(acc).environment(app).environment(\.layoutDirection, .rightToLeft).presentationDetents([.large]).presentationDragIndicator(.visible) }
+        .alert(ask?.1 ?? "", isPresented: Binding { ask != nil } set: { if !$0 { ask = nil } }, presenting: ask) { a in Button("تأكيد", role: a.0 == "resume" ? nil : .destructive) { Task { await run(a.0) } }; Button("إلغاء", role: .cancel) {} } message: { Text($0.2) }
     }
     private func load() async { let r = await acc.admin("user", ["id": id]); if let u = r["user"] as? J { j = u; error = nil } else { error = r["e"] as? String == "net" ? Acc.offline : Acc.text(r) } }
     private func run(_ a: String) async { let r = await acc.admin(a, ["id": id]); guard r["ok"] as? Bool == true else { error = r["e"] as? String == "net" ? Acc.offline : Acc.text(r); return }; app.say("تم التنفيذ"); if a == "delete" { dismiss() } else { await load() } }
@@ -330,8 +332,8 @@ struct AdminLog: View {
     @State private var rows: [J] = []
     @State private var error: String?
     @State private var done = false
-    private let names = ["suspend": "إيقاف حساب", "resume": "إلغاء إيقاف حساب", "logout": "تسجيل خروج من كل الأجهزة", "fast_on": "تشغيل التتبع السريع", "fast_off": "إيقاف التتبع السريع", "delete": "حذف حساب", "send": "إرسال رسالة", "set": "تعديل إعدادات"]
-    private let keys = ["stores": "المتاجر", "cats": "الأقسام", "products": "المنتجات", "announcement": "الإعلان", "maintenance": "الصيانة", "min_version": "إلزام التحديث", "min_discount": "أقل نسبة خصم", "default_sort": "الترتيب", "features": "المميزات"]
+    private let names = ["suspend": "إيقاف حساب", "resume": "إلغاء إيقاف حساب", "logout": "تسجيل خروج من كل الأجهزة", "fast_on": "تفعيل اشتراك", "fast_off": "إلغاء اشتراك", "sub_set": "تفعيل اشتراك", "sub_ok": "الموافقة على اشتراك", "sub_no": "رفض طلب اشتراك", "delete": "حذف حساب", "send": "إرسال رسالة", "set": "تعديل إعدادات"]
+    private let keys = ["stores": "المتاجر", "cats": "الأقسام", "products": "المنتجات", "announcement": "الإعلان", "maintenance": "الصيانة", "min_version": "إلزام التحديث", "min_discount": "أقل نسبة خصم", "default_sort": "الترتيب", "features": "المميزات", "sub": "الاشتراك"]
     var body: some View {
         ScrollView { LazyVStack(alignment: .leading, spacing: 12) {
             ErrorLine(text: error); if rows.isEmpty, done, error == nil { EmptyBox(icon: "🗒️", text: "لا توجد عمليات مسجلة") }
