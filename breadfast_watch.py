@@ -109,7 +109,7 @@ def main(seconds):
         except Exception as e:
             print("check", type(e).__name__, flush=True)
         i += 1
-        time.sleep(1.1)      # نسيب الدور للفة العادية
+        time.sleep(4)      # ربع الوقت للمراقبة، والباقي للفة العادية
 
 
 if __name__ == "__main__":

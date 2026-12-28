@@ -6,7 +6,7 @@ import json
 - طلب واحد كل GAP ثانية، وبيوقف لو الموقع رفض (403/429) بدل ما يضغط.
 - سبينيس: بيلف على المنتجات من خريطة الموقع على دفعات، وبيكمّل من مكان ما وقف المرة اللي فاتت.
 """
-import json, os, re, sys, time, urllib.request, urllib.error, urllib.parse
+import fcntl, json, os, re, sys, time, urllib.request, urllib.error, urllib.parse
 import gone
 
 SUPABASE_URL = os.environ["SUPABASE_URL"]
@@ -35,16 +35,48 @@ class Blocked(Exception):
 CODE = 0   # آخر رد من الموقع (404 = الصفحة اتشالت)
 
 
+# اللفة العادية والمراقبة السريعة (grocery_watch.py) بيقفوا في طابور واحد لكل متجر: طلب واحد في المرة، وبعده نفس الاستنى
+_TMP = "/tmp/gr_%s_" % ("-".join(sorted(ONLY)) or "all")
+PACE, BLOCK = _TMP + "pace", _TMP + "block"
+
+
+def blocked_until():
+    try:
+        return float(open(BLOCK).read())
+    except Exception:
+        return 0
+
+
+def _paced(req):
+    with open(PACE, "a+") as f:
+        fcntl.flock(f, fcntl.LOCK_EX)
+        if time.time() < blocked_until():      # حد فيهم اترفض: التاني كمان بيقف من غير ما يبعت أي طلب
+            raise Blocked("الموقع طلب نهدى")
+        f.seek(0)
+        try:
+            wait = float(f.read() or 0) + GAP - time.time()
+        except ValueError:
+            wait = GAP
+        time.sleep(min(max(wait, 0), GAP))
+        try:
+            return urllib.request.urlopen(req, timeout=40).read()
+        finally:
+            f.seek(0); f.truncate(); f.write(str(time.time())); f.flush()
+
+
 def get(u, headers=None):
     global CODE
-    time.sleep(GAP); CODE = 0
+    CODE = 0
     try:
         u = urllib.parse.quote(u, safe=":/?&=%#+,;@~")   # روابط فيها عربي (زي طلبات) لازم تتشفّر
         req = urllib.request.Request(u, headers=headers or {"User-Agent": UA, "Accept-Language": "ar,en;q=0.8"})
-        return urllib.request.urlopen(req, timeout=40).read().decode("utf-8", "ignore")
+        return _paced(req).decode("utf-8", "ignore")
+    except Blocked:
+        raise
     except urllib.error.HTTPError as e:
         CODE = e.code
         if e.code in (403, 429):
+            open(BLOCK, "w").write(str(time.time() + 1200))
             raise Blocked(f"{e.code} {u}")
         log("http", e.code, u)
     except Exception as e:
