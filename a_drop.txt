@@ -1,0 +1,30 @@
+
+eg.orood.app.UiTest:
+OROOD PRODUCT hyperone:2020700003390 59.95
+Error in a_drop(eg.orood.app.UiTest):
+java.lang.AssertionError: notification: السعر نزل
+	at eg.orood.app.UiTest.shade(UiTest.kt:59)
+	at eg.orood.app.UiTest.press$lambda$0$0(UiTest.kt:62)
+	at eg.orood.app.UiTest.$r8$lambda$IYN9fq5JGw51ePJynf9FLAzGaOk(Unknown Source:0)
+	at eg.orood.app.UiTest$$ExternalSyntheticLambda0.invoke(D8$$SyntheticClass:0)
+	at eg.orood.app.UiTest.tap2(UiTest.kt:45)
+	at eg.orood.app.UiTest.press(UiTest.kt:62)
+	at eg.orood.app.UiTest.a_drop(UiTest.kt:70)
+
+
+Time: 32.64
+There was 1 failure:
+1) a_drop(eg.orood.app.UiTest)
+java.lang.AssertionError: notification: السعر نزل
+	at eg.orood.app.UiTest.shade(UiTest.kt:59)
+	at eg.orood.app.UiTest.press$lambda$0$0(UiTest.kt:62)
+	at eg.orood.app.UiTest.$r8$lambda$IYN9fq5JGw51ePJynf9FLAzGaOk(Unknown Source:0)
+	at eg.orood.app.UiTest$$ExternalSyntheticLambda0.invoke(D8$$SyntheticClass:0)
+	at eg.orood.app.UiTest.tap2(UiTest.kt:45)
+	at eg.orood.app.UiTest.press(UiTest.kt:62)
+	at eg.orood.app.UiTest.a_drop(UiTest.kt:70)
+
+FAILURES!!!
+Tests run: 1,  Failures: 1
+
+

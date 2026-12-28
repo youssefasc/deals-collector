@@ -1,0 +1,9 @@
+
+eg.orood.app.UiTest:
+OROOD FEED 30 -> 60.
+
+Time: 89.512
+
+OK (1 test)
+
+
