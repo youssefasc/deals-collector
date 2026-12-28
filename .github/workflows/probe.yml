@@ -1,0 +1,6 @@
+on: {push: {branches: [fast-probe]}}
+jobs:
+  http:
+    runs-on: ubuntu-latest
+    env: {SUPABASE_URL: x, SUPABASE_KEY: x, INGEST_TOKEN: x, ONLY: talabat}
+    steps: [{uses: actions/checkout@v4}, {run: python3 probe.py}]
