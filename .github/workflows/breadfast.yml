@@ -37,7 +37,7 @@ jobs:
                   no=$((no+1)); if [ $no -ge 2 ]; then echo "== رفض مرتين — راحة ساعتين"; date +%s > $F; rest; else echo "== بريد فاست طلب نهدى — مستنيين نص ساعة"; sleep 1800; fi; return 1; }
           # مراقبة منتجات يوسف: شغالة جنب اللفة العادية وفي نفس الطابور (من غير زيادة في سرعة الطلبات)
           python3 breadfast_watch.py $((end-SECONDS)) > watch.txt 2>&1 &
-          W=$!; trap 'kill $W 2>/dev/null; grep "==" watch.txt | tail -40' EXIT
+          W=$!; trap 'kill $W 2>/dev/null; grep "==" watch.txt | tail -40 || true' EXIT
           rest
           while [ $SECONDS -lt $end ]; do
             # لفة كاملة، وبعدها لفة سريعة على رفوف العروض بس (عشان العروض تتحدث أسرع)

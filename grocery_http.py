@@ -220,14 +220,14 @@ def spinneys():
     """خريطة سبينيس فيها لينكات منتجات اتشالت (404) — بنفتكرها ومنضيعش وقت فيها. وأول صفحة من كل قسم/ماركة
     فيها لحد ٢٤ منتج بأسعارهم بطلب واحد. (باقي صفحات القسم من /graphql وده ممنوع في robots.txt فمش بنستخدمه)"""
     f, now = "out/spin.json", time.time()
-    locs = []
+    locs, why = [], []
     for n in ("ar-sitemap.xml", "ar-sitemap-1.xml"):
-        locs += re.findall(r"<loc>([^<]+)</loc>", get("https://mcprod.spinneys-egypt.com/media/" + n) or "")
+        x = get("https://mcprod.spinneys-egypt.com/media/" + n); why.append((CODE, len(x or "")))
+        locs += re.findall(r"<loc>([^<]+)</loc>", x or "")
     ar = [u.split("/ar/", 1)[1].strip("/") for u in locs if "/ar/" in u]
     urls = {x for x in ar if x and "/" not in x and not _SKIP.search("/ar/" + x)}
     lists = ["deals"] + sorted({x for x in ar if "/" in x and not x.startswith(("product/", "pages/", "blog/", "cms/", "stores/"))})
-    if len(urls) < 1000:
-        log("spinneys sitemap missing"); return 0
+    backup = len(urls) < 1000      # الخريطة اختفت من موقعهم: بنكمل باللينكات اللي فاكرينها من آخر خريطة سليمة
     try:
         st = json.load(open(f))
     except Exception:
@@ -242,9 +242,19 @@ def spinneys():
             log("spinneys known err", repr(e)[:120])
     if not st["known"]:
         return 0
+    if backup:
+        urls, lists = set(st["known"]) | set(st["dead"]), ["deals"] + sorted(k for k in st["lists"] if k != "deals")
+        log("spinneys الخريطة مش موجودة", why, "بنكمل باللي فاكرينه:", len(urls))
     plan = spin_plan(st, urls, lists, now)
     log("spinneys urls", len(urls), "lists", len(lists), "known", len(st["known"]), "404", len(st["dead"]))
-    c = {"req": 0, "list": 0, "404": 0, "out": 0}; got = set()
+    c = {"req": 0, "list": 0, "404": 0, "out": 0}; got = set(); bad, held = 0, []
+
+    def missing(k):
+        n = st["dead"].get(k, [0, 0])[1] + 1
+        st["dead"][k] = [int(time.time()), n]; c["404"] += 1
+        if n >= 2 and k in st["known"]:   # منتج كان عندنا وصفحته اتشالت مرتين = غير متوفر
+            pid, price, lst = st["known"].pop(k)
+            push(gone.item("spinneys", {"pid": pid, "price": price, "list_price": lst})); c["out"] += 1
 
     def take(it):
         x = _spin_item(it)
@@ -261,6 +271,10 @@ def spinneys():
             if kind == "p" and k in got:
                 continue
             h = get("https://spinneys-egypt.com/ar/" + k); c["req"] += 1
+            if backup:
+                bad = 0 if h else bad + (k not in st["dead"])      # اللي كانت صفحته مشالة قبل كده متوقع يرجع 404
+                if bad >= 8:                # مش الخريطة بس، الموقع نفسه واقع: نقف ومنسجلش أي منتج «غير متوفر»
+                    log("spinneys الموقع مش بيرد", CODE, "— وقفنا اللفة"); break
             if kind == "l":
                 if h or CODE == 404:
                     st["lists"][k] = int(time.time())
@@ -276,11 +290,10 @@ def spinneys():
                 if k not in got:            # صفحة من غير سعر: منرجعلهاش كل لفة
                     st["dead"][k] = [int(time.time()), 9]
             elif CODE in (404, 410):
-                n = st["dead"].get(k, [0, 0])[1] + 1
-                st["dead"][k] = [int(time.time()), n]; c["404"] += 1
-                if n >= 2 and k in st["known"]:   # منتج كان عندنا وصفحته اتشالت مرتين = غير متوفر
-                    pid, price, lst = st["known"].pop(k)
-                    push(gone.item("spinneys", {"pid": pid, "price": price, "list_price": lst})); c["out"] += 1
+                held.append(k) if backup else missing(k)
+        if bad < 8 and len(got) >= 50:      # من غير الخريطة: منصدقش الـ404 غير لو الموقع شغال فعلاً
+            for k in held:
+                missing(k)
     finally:
         push(None, force=True)
         os.makedirs("out", exist_ok=True); json.dump(st, open(f, "w"))
