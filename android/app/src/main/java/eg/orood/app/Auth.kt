@@ -95,6 +95,7 @@ import kotlinx.coroutines.launch
     Column(Modifier.fillMaxSize().background(Bg)) { NavHead("حسابي"); Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = bar()), Arrangement.spacedBy(14.dp)) {
         Row(Modifier.fillMaxWidth().box(line = null).padding(16.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) { Avatar(u.name, 62); Column(verticalArrangement = Arrangement.spacedBy(2.dp)) { Tx(u.name, 20.0, K); Tx("\u2066${u.phone}\u2069", 14.0, M, Mute) } }
         if (u.admin) Column(Modifier.box()) { RowItem(Icons.Rounded.Tune, "لوحة التحكم", "إدارة المستخدمين والتطبيق") { app.go(Route.Admin) } }
+        Column(Modifier.box()) { RowItem(Icons.Outlined.Bolt, "الاشتراك", "التتبع السريع لأسعار منتجاتك") { app.go(Route.Sub) } }
         Column(Modifier.box()) { RowItem(Icons.Outlined.Person, "تعديل الاسم") { edit = "name" }; Rule(); RowItem(Icons.Outlined.Lock, "تغيير رمز PIN") { edit = "pin" } }
         Column(Modifier.box()) { RowItem(Icons.AutoMirrored.Rounded.Logout, "تسجيل الخروج") { out = true } }
         Tx("يتم حفظ منتجاتك وقائمة المشتريات على حسابك، وتعود عند تسجيل الدخول من أي جهاز.", 12.5, M, Mute); Tx("النسخة ${BuildConfig.VERSION_NAME}", 12.0, M, Mute) } }

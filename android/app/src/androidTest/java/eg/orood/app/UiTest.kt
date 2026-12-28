@@ -108,12 +108,17 @@ class UiTest {
     /** الزرار ممكن يبقى له نفس اسم العنوان: بندوس اللي تحت */
     private fun tapLow(t: String) { is_(t); if (d.findObjects(By.text(t)).none { it.visibleBounds.bottom < d.displayHeight * 95 / 100 }) up(); d.findObjects(By.text(t)).maxByOrNull { it.visibleBounds.top }!!.click() }
     @Test fun i_forgot() { start("out"); tapHas("نسيت رمز PIN"); has("إعادة تعيين رمز PIN"); put(0, "01000004521"); put(1, "739154"); put(2, "739154"); hide(); tapLow("متابعة"); has("الرقم المطلوب في تليجرام"); has("47"); shot("auth_pick") }
+    @Test fun i_sub() {
+        start("user", "route" to "me"); tapIs("الاشتراك"); has("غير مشترك"); shot("sub"); if (d.findObject(By.text("إرسال طلب الاشتراك")) == null) up(); tapIs("إرسال طلب الاشتراك"); has("يُرجى كتابة رقم العملية")
+        put(0, "01000004521"); hide(); if (d.findObject(By.text("إرسال طلب الاشتراك")) == null) up(); tapIs("إرسال طلب الاشتراك"); has("طلبك قيد المراجعة"); shot("sub_wait"); tapIs("إلغاء الطلب"); up(); has("إرسال طلب الاشتراك")
+    }
     @Test fun j_admin() {
         start("admin", "route" to "admin"); has("إدارة", 30000); has("المستخدمون"); shot("ad_home")
         fun back() { tapLab("رجوع"); has("سجل العمليات"); down(); Thread.sleep(500) }
         fun low(t: String) = runCatching { d.findObject(By.text(t))!!.visibleBounds.bottom > d.displayHeight * 85 / 100 }.getOrDefault(true)
         fun sub(t: String) { has("الإدارة"); if (low(t)) up(); tapHas(t); Thread.sleep(2500) }
-        sub("بحث وإيقاف وحذف"); shot("ad_users"); tapHas("مستخدم تجريبي"); has("01000004521"); shot("ad_user"); tapIs("تشغيل التتبع السريع لبريد فاست"); tapIs("تأكيد"); has("إيقاف التتبع السريع لبريد فاست"); shot("ad_user_fast"); tapIs("إيقاف الحساب"); tapIs("تأكيد"); has("إلغاء إيقاف الحساب"); up(); has("حذف الحساب نهائياً"); tapLab("رجوع"); has("بحث بالاسم"); back()
+        sub("بحث وإيقاف وحذف"); shot("ad_users"); tapHas("مستخدم تجريبي"); has("01000004521"); shot("ad_user"); tapIs("الاشتراك في التتبع السريع"); has("المدة من اليوم"); shot("ad_sub_edit"); if (d.findObject(By.text("تفعيل الاشتراك")) == null) up(); tapIs("تفعيل الاشتراك"); has("مشترك حتى"); Thread.sleep(1500); shot("ad_user_sub"); tapIs("إيقاف الحساب"); tapIs("تأكيد"); has("إلغاء إيقاف الحساب"); up(); has("حذف الحساب نهائياً"); tapLab("رجوع"); has("بحث بالاسم"); back()
+        sub("طلبات جديدة: 1"); has("المشتركون"); shot("ad_subs"); up(); shot("ad_subs2"); up(); has("إعدادات الاشتراك"); shot("ad_subs3"); back()
         sub("إظهار وإخفاء وترتيب"); shot("ad_stores"); tapLab("كارفور"); val h = lab("ترتيب نون مينتس").visibleBounds; d.drag(h.centerX(), h.centerY(), h.centerX(), h.centerY() - h.height() * 2, 60); Thread.sleep(1200); shot("ad_drag"); tapIs("حفظ التغييرات"); has("تم الحفظ"); say("STORES " + app.stores.joinToString { it.id }); assertFalse(app.stores.any { it.id == "carrefour" }); back()
         sub("إخفاء أو تمييز منتج"); find(By.clazz("android.widget.EditText"), 8000, "search").let { it.click(); it.text = "شاي ليبتون" }; tapLab("تمييز", 30000); has("تم الحفظ"); tapLab("امسح البحث"); has("المنتجات المميزة (1)"); shot("ad_products"); back()
         sub("شريط أعلى الصفحة"); shot("ad_announce"); back(); sub("تشغيل وإيقاف والصيانة"); shot("ad_features"); back(); sub("آخر تحديث لكل متجر"); shot("ad_collectors"); back(); sub("كل تعديل تم من اللوحة"); shot("ad_log"); back()

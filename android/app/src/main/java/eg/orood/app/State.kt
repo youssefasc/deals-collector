@@ -40,7 +40,7 @@ class App : Application() { override fun onCreate() { super.onCreate(); ctx = th
     getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() { override fun onAvailable(n: Network) { main.launch { app.tick++; if (app.failed) app.refresh() } } }) } }
 
 enum class Tab { HOME, DEALS, CATS, STORES, MINE }
-sealed interface Route { data object Market : Route; data class Item(val id: String, val p: Product?) : Route; data object Me : Route; data object Admin : Route; data class Page(val p: String) : Route; data class User(val id: Int) : Route; data class Send(val id: Int, val name: String) : Route }
+sealed interface Route { data object Market : Route; data class Item(val id: String, val p: Product?) : Route; data object Me : Route; data object Admin : Route; data class Page(val p: String) : Route; data class User(val id: Int) : Route; data class Send(val id: Int, val name: String) : Route; data object Sub : Route }
 
 data class ListItem(val p: Product, val qty: Int = 1, val done: Boolean = false) { val id get() = p.id; fun json() = J("p" to p.json(), "qty" to qty, "done" to done)
     companion object { fun of(j: JSONObject) = Product.of(j.obj("p"))?.let { ListItem(it, j.optInt("qty", 1), j.optBoolean("done")) } } }
@@ -224,7 +224,8 @@ object Acc {
         "locked" -> "تم إيقاف المحاولات مؤقتاً لحماية الحساب. يُرجى المحاولة بعد ${(r.num("mins") ?: 15.0).toInt()} دقيقة."
         "suspended" -> "هذا الحساب موقوف. يُرجى التواصل مع الإدارة."; "slow" -> "عدد المحاولات كبير. يُرجى المحاولة لاحقاً."; "phone" -> "يُرجى كتابة رقم موبايل مصري صحيح من 11 رقماً."; "name" -> "يُرجى كتابة الاسم بشكل صحيح."
         "weak_pin" -> "رمز PIN سهل التخمين. يُرجى اختيار رمز آخر، وتجنب الأرقام المتكررة أو المتسلسلة."; "closed" -> "التسجيل مغلق حالياً. يُرجى المحاولة لاحقاً."; "expired" -> "انتهت صلاحية الطلب. يُرجى المحاولة مرة أخرى."; "auth" -> "انتهت الجلسة. يُرجى تسجيل الدخول مرة أخرى."
-        "admin" -> "لا يمكن تنفيذ هذا الإجراء على حساب المدير."; "dup" -> "تم إرسال هذه الرسالة بالفعل منذ لحظات."; "body" -> "يُرجى كتابة نص الرسالة."; "way" -> "يُرجى اختيار طريقة الإرسال."; "gone" -> "هذا الحساب لم يعد موجوداً."; "net" -> OFFLINE
+        "admin" -> "لا يمكن تنفيذ هذا الإجراء على حساب المدير."; "dup" -> "تم إرسال هذه الرسالة بالفعل منذ لحظات."; "body" -> "يُرجى كتابة نص الرسالة."; "way" -> "يُرجى اختيار طريقة الإرسال."; "gone" -> "هذا الحساب لم يعد موجوداً."; "sub_closed" -> "الاشتراك غير متاح حالياً. يُرجى المحاولة لاحقاً."; "sub_ref" -> "يُرجى كتابة رقم العملية أو الرقم المحوَّل منه."; "sub_wait" -> "لديك طلب قيد المراجعة بالفعل."
+        "sub_days" -> "يُرجى كتابة عدد أيام من 1 إلى 3650."; "sub_limit" -> "يُرجى كتابة عدد من 1 إلى 1000، أو تركه فارغاً."; "sub_done" -> "تمت مراجعة هذا الطلب بالفعل."; "sub_cfg" -> "يُرجى كتابة السعر وبيانات التحويل أولاً."; "net" -> OFFLINE
         else -> "حدث خطأ مؤقت. يُرجى المحاولة مرة أخرى."
     }
     fun digits(s: String) = s.mapNotNull { c -> Character.digit(c, 10).takeIf { it >= 0 } }.joinToString("")
@@ -296,9 +297,11 @@ class Account {
 
 /** سيرفر وهمي لاختبار الشاشات في نسخة الاختبار بس */
 object AccMock {
-    var on = false; var mode = ""; var msg = false; private var polls = 0; private var tries = 0; private var off = false; private var fast = false; private var sent = false; private val cfg = JSONObject()
+    var on = false; var mode = ""; var msg = false; private var polls = 0; private var tries = 0; private var off = false; private var fast = false; private var subReq = false; private var subCfg = J("on" to true, "price" to 50, "pay" to "فودافون كاش 01000000000"); private var sent = false; private val cfg = JSONObject()
     val start: AccUser? get() = if (mode == "out") null else AccUser(1, "يوسف", "01000000000", if (mode == "admin") "admin" else "user")
     private fun u() = J("id" to 7, "name" to "مستخدم تجريبي", "phone" to "01000004521", "role" to "user")
+    private fun subNow() = J("active" to fast, "until" to if (fast) "2027-01-27T10:00:00+00:00" else null, "limit" to null, "used" to if (fast) 12 else 0)
+    private fun speeds() = arr(listOf(Triple("hyperone", 11, true), Triple("breadfast", 55, true), Triple("noon_minutes", 217, true), Triple("talabat", 375, true), Triple("spinneys", 840, false)).map { J("store" to it.first, "secs" to it.second, "on" to it.third) })
     fun reply(fn: String, b: JSONObject): JSONObject {
         val a = b.obj("a") ?: JSONObject(); val now = java.time.Instant.now().toString()
         return when (fn) {
@@ -306,11 +309,13 @@ object AccMock {
             "start" -> { polls = 0; J("ok" to true, "code" to "a".repeat(32), "poll" to "p", "pick" to 47, "ttl" to 600) }
             "poll" -> if (++polls < 3) J("ok" to true, "status" to "wait") else J("ok" to true, "status" to "ok", "token" to "mock", "user" to u())
             "boot", "inbox" -> J("ok" to true, "config" to JSONObject(cfg.toString()), "messages" to arr(if (msg) listOf(J("id" to 3, "body" to "خصومات نهاية الأسبوع بدأت الآن في كل المتاجر.", "at" to now)) else emptyList())).apply { if (!b.isNull("token")) put("user", start?.json() ?: u()) }
+            "sub" -> { if (b.str("act") == "request") subReq = true else if (b.str("act") == "cancel") subReq = false; J("ok" to true, "sub" to subNow().put("open", true).put("price", 50).put("pay", "فودافون كاش 01000000000 باسم الإدارة").put("speed", speeds()).apply { if (subReq) put("req", J("state" to "new", "ref" to "01000004521", "at" to now)) }) }
             "admin" -> when (b.str("act")) {
-                "stats" -> J("ok" to true, "users" to 3, "today" to 1, "active" to 2, "tracked" to 14, "notes" to 5)
+                "stats" -> J("ok" to true, "subs" to 1, "users" to 3, "today" to 1, "active" to 2, "tracked" to 14, "notes" to 5)
                 "users" -> J("ok" to true, "rows" to arr(listOf(J("id" to 7, "name" to "مستخدم تجريبي", "phone" to "010••••4521", "role" to "user", "suspended" to off, "created_at" to now), J("id" to 1, "name" to "يوسف", "phone" to "010••••0000", "role" to "admin", "suspended" to false, "created_at" to "2026-12-19T10:00:00+00:00"))))
-                "user" -> J("ok" to true, "user" to u().put("suspended", off).put("fast", fast).put("created_at", now).put("seen_at", now).put("tracked", 12).put("devices", 1))
-                "fast_on" -> { fast = true; J("ok" to true) }; "fast_off" -> { fast = false; J("ok" to true) }; "suspend" -> { off = true; J("ok" to true) }; "resume" -> { off = false; J("ok" to true) }; "set" -> { cfg.put(a.getString("k"), a.opt("v")); J("ok" to true) }; "send" -> { sent = true; J("ok" to true, "queued" to 3) }
+                "user" -> J("ok" to true, "user" to u().put("suspended", off).put("sub", subNow()).put("created_at", now).put("seen_at", now).put("tracked", 12).put("devices", 1))
+                "sub_set" -> { fast = true; J("ok" to true) }; "fast_off" -> { fast = false; J("ok" to true) }; "sub_ok" -> { fast = true; J("ok" to true) }; "sub_no" -> J("ok" to true); "sub_cfg" -> { subCfg = a; J("ok" to true) }
+                "subs" -> J("ok" to true, "cfg" to subCfg, "speed" to speeds(), "members" to arr(listOf(J("id" to 1, "name" to "يوسف", "until" to null, "used" to 42))), "rows" to arr(listOf(J("id" to 2, "user_id" to 7, "name" to "مستخدم تجريبي", "phone" to "01000004521", "ref" to "01000004521", "price" to 50, "state" to if (fast) "ok" else "new", "at" to now)))); "suspend" -> { off = true; J("ok" to true) }; "resume" -> { off = false; J("ok" to true) }; "set" -> { cfg.put(a.getString("k"), a.opt("v")); J("ok" to true) }; "send" -> { sent = true; J("ok" to true, "queued" to 3) }
                 "sent" -> J("ok" to true, "rows" to arr(if (sent) listOf(J("id" to 1, "body" to "رسالة", "at" to now, "tg" to true, "total" to 3, "sent" to 3, "failed" to 0)) else emptyList()))
                 "log" -> J("ok" to true, "rows" to arr(listOf(J("by_name" to "يوسف", "what" to "suspend", "info" to "مستخدم تجريبي · 010••••4521", "at" to now), J("by_name" to "يوسف", "what" to "set", "info" to "stores · إخفاء كارفور", "at" to now)))); else -> J("ok" to true)
             }

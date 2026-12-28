@@ -57,7 +57,7 @@ class MainActivity : ComponentActivity() {
 }
 /** فتح شاشة معينة لصور المراجعة — نسخة الاختبار بس */
 object Debug { fun setup(i: Intent?) { val m = i?.getStringExtra("mock") ?: return; API.proxy = i.getStringExtra("proxy"); AccMock.on = true; AccMock.mode = m; AccMock.msg = i.hasExtra("msg"); acc.mock()
-    when (val r = i.getStringExtra("route") ?: "home") { "home" -> {}; "deals" -> app.openDeals(); "cats" -> app.tab = Tab.CATS; "stores" -> app.tab = Tab.STORES; "mine" -> { app.tab = Tab.MINE; i.getStringExtra("sec")?.let { if (it == "list") app.showList = true else app.mine = it } }; "me" -> app.go(Route.Me); "admin" -> { app.go(Route.Me); app.go(Route.Admin) }
+    when (val r = i.getStringExtra("route") ?: "home") { "home" -> {}; "deals" -> app.openDeals(); "cats" -> app.tab = Tab.CATS; "stores" -> app.tab = Tab.STORES; "mine" -> { app.tab = Tab.MINE; i.getStringExtra("sec")?.let { if (it == "list") app.showList = true else app.mine = it } }; "me" -> app.go(Route.Me); "sub" -> { app.go(Route.Me); app.go(Route.Sub) }; "admin" -> { app.go(Route.Me); app.go(Route.Admin) }
         else -> if (r.startsWith("p/")) app.go(Route.Item(r.drop(2), null)) else if (r.startsWith("a/")) { app.go(Route.Me); app.go(Route.Admin); app.go(if (r == "a/user") Route.User(7) else Route.Page(r.drop(2))) } }
     if (i.hasExtra("seed")) main.launch { seed() } }
     suspend fun seed() {
@@ -93,7 +93,7 @@ const val APK = "https://raw.githubusercontent.com/youssefasc/deals-collector/an
 @Composable fun Block(i: ImageVector, t: String, s: String, b: String? = null, f: () -> Unit = {}) = Column(Modifier.fillMaxSize().padding(30.dp), Arrangement.spacedBy(14.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) { Ic(i, 52, Deep); Tx(t, 22.0, K); Tx(s, 15.0, M, Mute, center = true); if (b != null) BigButton(b, m = Modifier.widthIn(max = 260.dp), f = f) }
 @Composable fun Screen(t: Tab, r: Route?) = when (r) {
     null -> when (t) { Tab.HOME -> HomeScreen(); Tab.DEALS -> FeedScreen(); Tab.CATS -> CatsScreen(); Tab.STORES -> StoresScreen(); Tab.MINE -> MineScreen() }
-    is Route.Market -> MarketScreen(); is Route.Item -> ItemScreen(r.id, r.p); is Route.Me -> MeScreen(); is Route.Admin -> AdminHome(); is Route.Page -> AdminPage(r.p); is Route.User -> AdminUser(r.id); is Route.Send -> AdminSend(r.id to r.name)
+    is Route.Market -> MarketScreen(); is Route.Item -> ItemScreen(r.id, r.p); is Route.Me -> MeScreen(); is Route.Sub -> SubScreen(); is Route.Admin -> AdminHome(); is Route.Page -> AdminPage(r.p); is Route.User -> AdminUser(r.id); is Route.Send -> AdminSend(r.id to r.name)
 }
 @Composable private fun Bar(m: Modifier) = Row(m.navigationBarsPadding().padding(horizontal = 14.dp, vertical = 8.dp).fillMaxWidth().shadow(14.dp, RoundedCornerShape(34.dp), spotColor = Color(0x33000000)).clip(RoundedCornerShape(34.dp)).background(Color.White.copy(alpha = .97f)).border(1.dp, Hair, RoundedCornerShape(34.dp)).padding(5.dp)) {
     listOf(Triple(Tab.HOME, "الرئيسية", Icons.Rounded.Home), Triple(Tab.DEALS, "العروض", Icons.Rounded.Bolt), Triple(Tab.CATS, "الأقسام", Icons.Rounded.GridView), Triple(Tab.STORES, "المتاجر", Icons.Rounded.Storefront), Triple(Tab.MINE, "منتجاتي", Icons.Rounded.Notifications)).forEach { (t, n, i) -> val on = app.tab == t
