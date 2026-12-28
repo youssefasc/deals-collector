@@ -53,7 +53,7 @@ struct SubView: View {
                     if wait { pending(req ?? [:]) }
                     else if open, !s.active || s.until != nil { pay(j, s.active) }
                     else if !s.active { Text("الاشتراك غير متاح حالياً. يُرجى المحاولة لاحقاً.").font(.cairo(14.5)).foregroundStyle(Color.mute).frame(maxWidth: .infinity).padding(16).group() }
-                    ErrorLine(text: error)
+                    if wait || !open { ErrorLine(text: error) }
                     if let sp = j["speed"] as? [J], !sp.isEmpty { Text("سرعة المراجعة الحالية").font(.cairo(17, .black)); SpeedList(rows: sp); Text("السرعة تقريبية، وتتغير حسب عدد المنتجات المتابَعة واستجابة كل متجر.").font(.cairo(12.5, .medium)).foregroundStyle(Color.mute) }
                 } else if let error { ErrorLine(text: error) } else { ProgressView().frame(maxWidth: .infinity).padding(60) }
             }.foregroundStyle(Color.ink).padding(16)
@@ -66,6 +66,7 @@ struct SubView: View {
             HStack(alignment: .top) { VStack(alignment: .leading, spacing: 2) { Text("بيانات التحويل").font(.cairo(12.5)).foregroundStyle(Color.mute); Text(j["pay"] as? String ?? "").font(.cairo(15, .extra)).textSelection(.enabled) }; Spacer(); Button { UIPasteboard.general.string = j["pay"] as? String; app.say("تم النسخ") } label: { Image(systemName: "doc.on.doc").foregroundStyle(Color(hex: 0xc2410c)).frame(width: 44, height: 44).contentShape(.rect) }.buttonStyle(.plain).accessibilityLabel("نسخ بيانات التحويل") }.padding(.leading, 14).padding(.vertical, 10)
         }.group()
         Field(label: "رقم العملية أو الرقم المحوَّل منه", hint: "بعد إتمام التحويل", text: $ref)
+        ErrorLine(text: error)
         BigButton(text: "إرسال طلب الاشتراك", busy: busy) { if ref.trimmingCharacters(in: .whitespaces).count < 4 { error = Acc.text(["e": "sub_ref"]) } else { Task { await go("request", ["ref": ref]) } } }
         Text("تُراجع الإدارة الطلب، ويصلك إشعار عند تفعيله.").font(.cairo(12.5, .medium)).foregroundStyle(Color.mute)
     }

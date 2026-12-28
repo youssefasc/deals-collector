@@ -83,7 +83,7 @@ final class DropTests: XCTestCase {
         let row = a.buttons.matching(NSPredicate(format: "label CONTAINS 'التتبع السريع لأسعار'")).firstMatch; XCTAssertTrue(row.waitForExistence(timeout: 30)); row.tap()
         XCTAssertTrue(el(a, "غير مشترك").waitForExistence(timeout: 10)); sleep(1); shot("sub")
         let send = a.buttons["إرسال طلب الاشتراك"].firstMatch; if !send.isHittable { a.swipeUp() }; send.tap(); XCTAssertTrue(el(a, "يُرجى كتابة رقم العملية").waitForExistence(timeout: 5), "needs ref")
-        let f = a.textFields["رقم العملية أو الرقم المحوَّل منه"].firstMatch; if !f.isHittable { a.swipeDown() }; f.tap(); f.typeText("01000004521"); shot("sub_type"); a.swipeUp(); if send.exists, send.isHittable { send.tap() } else { a.swipeUp(); send.tap() }
+        let f = a.textFields["رقم العملية أو الرقم المحوَّل منه"].firstMatch; if !f.isHittable { a.swipeDown() }; f.tap(); f.typeText("01000004521"); shot("sub_type"); f.typeText("\n"); sleep(2); for _ in 0..<3 where !send.isHittable { a.swipeUp(velocity: .slow); sleep(1) }; shot("sub_ready"); send.tap()
         XCTAssertTrue(el(a, "طلبك قيد المراجعة").waitForExistence(timeout: 8), "pending"); sleep(2); shot("sub_wait")
         a.buttons["إلغاء الطلب"].firstMatch.tap(); XCTAssertTrue(send.waitForExistence(timeout: 8), "cancelled")
     }
