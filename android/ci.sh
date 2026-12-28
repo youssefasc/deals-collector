@@ -8,7 +8,7 @@ adb shell settings put global sysui_demo_allowed 1; adb shell am broadcast -a co
 echo "Android $(adb shell getprop ro.build.version.release) $(adb shell wm size)"
 sleep 25; adb shell am force-stop com.google.android.apps.nexuslauncher; adb shell input keyevent HOME; sleep 5
 adb install -r -t apks/debug.apk; adb install -r -t apks/test.apk
-for t in ${2:-a_drop b_drop_again c_message d_card e_search f_list g_list_again h_signup i_forgot j_admin k_images}; do
+for t in ${2:-a_drop b_drop_again c_message d_card e_search f_list g_list_again h_signup i_forgot i_sub j_admin k_images}; do
   case $t in b_*|g_*) ;; *) adb shell pm clear $P >/dev/null;; esac
   adb logcat -c; adb shell rm -f /data/local/tmp/shot_FAIL.png
   timeout 420 adb shell am instrument -w -e class $P.UiTest#$t $P.test/androidx.test.runner.AndroidJUnitRunner > out/$t.txt 2>&1
