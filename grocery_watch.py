@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 import grocery_http as g
 
 STORE = sorted(g.ONLY)[0]
-SHARE = 3        # طلب للمراقبة مقابل ~٣ للفة العادية
+SHARE = {"spinneys": 6}.get(STORE, 3)      # طلب للمراقبة مقابل ~٣ للفة العادية (سبينيس بطيء: مقابل ~٦)
 SYNC = 45
 
 

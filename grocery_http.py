@@ -459,7 +459,16 @@ def _tal_items(h):
     return list(found.values())
 
 
+TAL_MISS_F = os.path.join("out", "talabat_miss.json")
+TAL_GONE = "items-not-available-in-vendor"      # صفحة طلبات نفسها: «المنتج مش متوفر في المتجر»
+
+
 def talabat():
+    try:
+        miss = json.load(open(TAL_MISS_F))
+    except Exception:
+        miss = {}
+    sku_of = lambda u: u.rstrip("/").rsplit("/s/", 1)[-1]
     cache = _tal_known()
     known = cache["rows"]; byid = {str(r["pid"]): dict(r) for r in known}
     st = rpc("collector_get_state", {"token": TOKEN, "k": "talabat_cursor"}) or {}
@@ -477,20 +486,26 @@ def talabat():
     if dpos >= len(deals):
         dpos = 0
     dslice = (deals[dpos:] + deals[:dpos])[:150]
+    # اللي طلع «غير متوفر» مرة واحدة نتأكد منه في أول اللفة اللي بعدها (مكان طلبات تانية، من غير زيادة)
+    again = [byid[k]["url"] for k, n in miss.items() if n == 1 and (byid.get(k) or {}).get("url")][:40]
+    dslice = again + [u for u in dslice if u not in set(again)]
     queue = dslice + allu[pos:]
     if len(queue) < 50:   # بداية نظيفة: نبدأ من صفحات منتجات عامة، و«منتجات مشابهة» في كل صفحة بتوصلنا لباقي المحل
         queue += [TAL + x for x in ("dolphin-tuna-one-piece-spicy-easy-open-200g/s/926967", "rehana-clove-40-gm/s/912635", "x/s/942088")]
     have = {str(r["pid"]) for r in known}
     log("talabat known", len(queue))
-    n, done = 0, 0
+    n, done, off, fresh = 0, 0, [], 0
     while queue and done < TAL_BATCH and left() > 90:
         u = queue.pop(0)
         done += 1
         h = get(u)
+        if (h and TAL_GONE in h and '"displayErrorPage":true' in h) or CODE in (404, 410):
+            off.append(sku_of(u)); fresh += done > len(again); continue
         if not h:
             continue
         for it in _tal_items(h):
             sku = str(it["sku"])
+            miss.pop(sku, None)
             try:
                 price = float(it.get("price") or 0)
             except Exception:
@@ -511,13 +526,24 @@ def talabat():
                 have.add(sku)
                 queue.append(f"{TAL}{slug}/s/{sku}")
     log("talabat pages", done, "items", n, "new total", len(have))
+    out = 0
+    if fresh > 0.4 * max(20, done - len(again)):      # نص المحل «غير متوفر» مرة واحدة = فرع قافل أو عطل، منحكمش على حد
+        log("talabat غير المتوفر كتير", fresh, "من", done, "— مش هغيّر حاجة")
+    else:
+        for k in dict.fromkeys(off):
+            miss[k] = min(miss.get(k, 0) + 1, 2)
+            r_ = byid.get(k) or {}
+            if miss[k] >= 2 and r_.get("price"):
+                push(gone.item("talabat", {"pid": k, "price": r_["price"], "list_price": r_.get("list_price")})); out += 1
+    os.makedirs("out", exist_ok=True); json.dump(miss, open(TAL_MISS_F, "w"))
+    log("talabat غير متوفر", len(off), "اتأكد منهم", out)
     _tal_keep(cache, byid)
     if allu:
         pos += max(0, min(done - len(dslice), len(allu) - pos))
         if pos >= len(allu):
             push(None, force=True); mark("talabat", start)
         rpc("collector_set_state", {"token": TOKEN, "k": "talabat_cursor",
-                                    "v": {"pos": pos, "total": len(allu), "start": start, "dpos": dpos + len(dslice)}})
+                                    "v": {"pos": pos, "total": len(allu), "start": start, "dpos": dpos + len(dslice) - len(again)}})
     return n
 
 
