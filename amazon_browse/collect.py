@@ -240,6 +240,7 @@ async def main():
                 items = [i for i in map(item, res["items"]) if i]; got += len(items); d = sum(1 for i in items if i["discount_pct"]); disc += d
                 lane.step(res["next"]); turn += 1
                 o = await sv.post({"items": items, "cat": cat, "cur": {"v": 3, "n": turn % 4, "deals": deals.dump(), "rest": rest.dump()}})
+                if o.get("stop"): log("وقفت لحد أول الشهر: حد الكتابة في القاعدة قرّب", o); break
                 if n < 6 or n % 20 == 0:
                     raw = [x["txt"] for x in res["items"] if x["txt"]]
                     for w, rx in (("شراء", MONTH), ("كوبون", re.compile("كوبون|قسيمة|coupon", re.I)), ("عرض", re.compile("عند شراء|احصل على|اشتر[يى]? \\d", re.I))):

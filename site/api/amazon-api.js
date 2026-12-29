@@ -1,7 +1,7 @@
 // جامع أمازون الجديد عن طريق Creators API الرسمي. منفصل تماماً عن الجامع القديم وعن جدول products:
 //   api_catalog = بيانات المنتج (اسم/صورة/قسم)   —   api_offer = السعر والتوفر (بيتحدث لوحده)
 // ?status=1 حالة عامة من غير أسرار | ?mode=test عينة ومقارنة | ?mode=run لفة جمع (للتشغيلات الحقيقية من GitHub بس)
-import { tursoReady, run, write, one } from './_turso.js';
+import { tursoReady, run, write, one, used } from './_turso.js';
 import { creatorsReady, search, getItems, reach, doors } from './_creators.js';
 import { PLAN, DEPTS, first, next, request, classify, isBook } from './_amzplan.js';
 import { EXTRA_TABLES, couponRows } from './_amzextras.js';
@@ -68,6 +68,16 @@ const BK = 'browse_collector', B0 = { cur: { d: 0, b: 0, p: 1 }, laps: 0, pages:
 const bstate = async () => { const [r] = await one(`SELECT v FROM meta WHERE k=?`, [BK]); return { ...B0, ...(r ? JSON.parse(r.v) : {}) }; };
 const bsave = st => run([[`INSERT INTO meta(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v`, [BK, JSON.stringify(st)]]]);
 const REST = 6 * 36e5;            // راحة جامع أمازون بعد الرفض: ٦ ساعات (طلب يوسف، كانت ٢٤)
+// حد Turso المجاني: ١٠ مليون كتابة في الشهر. بنعد الفعلي، ولو قربنا الجامع يقف لوحده لحد أول الشهر (طلب يوسف ٢٩ ديسمبر) عشان القاعدة متتقفلش
+const LIMIT = 10e6, STOP = 9.4e6, BEFORE = { '2026-12': 8e6 };   // BEFORE: تقدير اللي اتكتب قبل ما العدّاد يشتغل
+const month = () => new Date().toISOString().slice(0, 7);
+const wrOf = st => st.wr && st.wr.m === month() ? st.wr : { m: month(), w: 0, days: {} };
+const total = wr => wr.w + (BEFORE[wr.m] || 0);
+const untilNext = () => { const d = new Date(); return Math.ceil((Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1, 0, 10) - d) / 1000); };
+function meter(st) {
+  const wr = wrOf(st), w = used.w + 1, d = new Date().toISOString().slice(8, 10); used.w = 0;   // +١ = حفظ الحالة نفسها
+  wr.w += w; wr.days[d] = (wr.days[d] || 0) + w; st.wr = wr;
+}
 async function browse(b) {
   const st = await bstate(), now = new Date().toISOString();
   if (b.hello) {
@@ -77,20 +87,22 @@ async function browse(b) {
     await run([...TABLES.filter(t => !t.includes('ao_checked')), ...EXTRA_TABLES]);
     // مرة واحدة: أقسام اتسجلت الصبح من أسماء غلط (kitchen = كل العروض) — نفضيها وتتملي صح مع القراية الجاية
     if (b.v === 3 && st.cur?.v !== 3) await run([[`UPDATE api_catalog SET category=NULL WHERE first_seen>'2026-12-24T07:13' AND category NOT IN ('electronics','health','beauty','grocery')`, []]]);
-    return { ...st, depts: DEPTS.map(d => [d[0], d[2]]), waiting_sec: Math.max(0, Math.round((st.wait - Date.now()) / 1000)) };
+    const full = total(wrOf(st)) >= STOP;
+    return { ...st, depts: DEPTS.map(d => [d[0], d[2]]), reason: full ? 'turso_limit' : st.reason, waiting_sec: Math.max(0, Math.round((st.wait - Date.now()) / 1000), full ? untilNext() : 0) };
   }
   if (b.refused) {                // أول رفض: ٦ ساعات راحة. تاني رفض ورا بعض: وقوف لحد المراجعة
     st.refusals++; st.reason = String(b.refused).slice(0, 60); st.wait = Date.now() + REST; st.paused = st.refusals > 1 || b.refused === 'robots.txt';
     await bsave({ ...st, last: now }); return { refusals: st.refusals, paused: st.paused };
   }
+  if (total(wrOf(st)) >= STOP) return { stop: 'turso_limit', pages: st.pages, reads: st.reads };
   const items = (Array.isArray(b.items) ? b.items : []).slice(0, 80).filter(x => /^[A-Z0-9]{10}$/.test(x.asin || ''));
   if (items.length) await write(statements(items, b.cat, now));
   try { await link(items, b.cat, st); st.link_err = null; } catch (e) { st.link_err = now + ' ' + String(e.message).slice(0, 120); }   // الربط لو وقع ميوقفش الجمع
   const { lap, ...cur } = b.cur;
   Object.assign(st, { cur, laps: st.laps + (lap ? 1 : 0), pages: st.pages + 1, reads: st.reads + items.length, started: st.started || now, last: now });
   if (items.length) { st.refusals = 0; st.reason = null; }
-  await bsave(st);
-  return { pages: st.pages, reads: st.reads };
+  meter(st); await bsave(st);
+  return { pages: st.pages, reads: st.reads, writes: st.wr.w };
 }
 const err = e => ({ reason: e.reason || String(e.message || e).slice(0, 80), status: e.status ?? null, message: e.detail || null });
 
@@ -100,7 +112,7 @@ export default async function (req) {
     const o = { keys: creatorsReady(), db: tursoReady() };
     if (o.db) { const st = await state(); Object.assign(o, { last: st.last, used_today: st.used, cursor: st.cur, laps: st.laps, plan: PLAN.length, fails: st.fails, waiting_sec: Math.max(0, Math.round((st.wait - Date.now()) / 1000)) }); }
     if (o.db && q.get('browse')) {
-      o.browse = await bstate(); o.linked = await linkStatus().catch(e => String(e.message).slice(0, 120));
+      o.browse = await bstate(); { const wr = wrOf(o.browse); o.writes = { month: wr.m, counted: wr.w, total: total(wr), limit: LIMIT, stop_at: STOP, days: wr.days }; } o.linked = await linkStatus().catch(e => String(e.message).slice(0, 120));
       const [c] = await one(`SELECT count(*) products, sum(o.discount_pct>0) discounted, sum(o.discount_pct IS NULL) no_discount, sum(o.in_stock=0) out_of_stock, sum(c.rating IS NOT NULL) rated, sum(c.reviews IS NOT NULL) reviewed,
         sum(o.prev_price IS NOT NULL) price_changed, sum(c.image IS NULL) no_image, min(o.checked) oldest, max(o.checked) newest FROM api_offer o JOIN api_catalog c USING(asin)`).catch(() => [null]);
       o.saved = c; if (c) { o.by_cat = await one(`SELECT category, count(*) n FROM api_catalog GROUP BY 1 ORDER BY 2 DESC`); o.coupons = (await one(`SELECT count(*) n FROM api_coupons`))[0].n;

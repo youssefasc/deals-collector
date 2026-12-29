@@ -2,6 +2,7 @@
 const U = (process.env.TURSO_DATABASE_URL || '').replace(/^libsql:\/\//, 'https://').replace(/\/$/, '');
 const T = process.env.TURSO_AUTH_TOKEN || '';
 export const tursoReady = () => !!(U && T);
+export const used = { w: 0, r: 0 };   // عدّاد الكتابة والقراية الفعلي زي ما Turso نفسها بترجعه مع كل أمر
 
 const arg = v => v === null || v === undefined ? { type: 'null' }
   : typeof v === 'boolean' ? { type: 'integer', value: v ? '1' : '0' }
@@ -24,7 +25,8 @@ export async function run(stmts, { allowErrors = false } = {}) {
   const j = await r.json();
   return j.results.slice(0, stmts.length).map(x => {
     if (x.type !== 'ok') { if (allowErrors) return { error: (x.error && x.error.message) || 'error' }; throw new Error('turso: ' + ((x.error && x.error.message) || 'error')); }
-    const res = x.response.result; const cols = res.cols.map(c => c.name);
+    const res = x.response.result; used.w += Number(res.rows_written) || 0; used.r += Number(res.rows_read) || 0;
+    const cols = res.cols.map(c => c.name);
     return res.rows.map(row => Object.fromEntries(row.map((v, i) => [cols[i], val(v)])));
   });
 }
