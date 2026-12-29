@@ -21,7 +21,7 @@ export async function ingest(items, fts, { touch: every = TOUCH } = {}) {
   const old = new Map();
   for (let i = 0; i < ids.length; i += 400) {
     const part = ids.slice(i, i + 400);
-    const rows = await one(`SELECT id,price,list_price,low_price,high_price,in_stock,discount_pct,title,image,last_seen,hidden
+    const rows = await one(`SELECT id,price,list_price,low_price,high_price,in_stock,discount_pct,title,image,last_seen,hidden,url,drop_pct,deal
       FROM products WHERE id IN (${part.map(() => '?').join(',')})`, part);
     for (const r of rows) old.set(r.id, r);
   }
@@ -59,11 +59,12 @@ export async function ingest(items, fts, { touch: every = TOUCH } = {}) {
     } else if (Date.now() - Date.parse(o.last_seen || 0) > every || o.in_stock !== inStock
                || (disc !== null && o.discount_pct !== disc) || (lp !== null && o.list_price !== lp)
                || (it.image && o.image !== it.image) || (it.title && o.title !== it.title)) {
-      // بنكتب بس لو حاجة اتغيرت (أو مرة كل يوم) عشان نفضل جوه الحد المجاني
-      st.push([`UPDATE products SET last_seen=?, image=coalesce(?,image), title=coalesce(?,title), url=coalesce(?,url),
-        discount_pct=coalesce(?,discount_pct), list_price=coalesce(?,list_price), in_stock=?,
-        deal=CASE WHEN (coalesce(coalesce(?,discount_pct),0) > 0 OR coalesce(drop_pct,0) > 0) AND ? = 1 AND hidden = 0 THEN 1 ELSE 0 END
-        WHERE id=?`, [now, it.image, it.title, it.url, disc, lp, inStock, disc, inStock, id]]);
+      // بنكتب بس لو حاجة اتغيرت (أو مرة كل فترة)، وبنكتب الخانات اللي اتغيرت بس: كل خانة ليها فهرس بتتحسب كتابة زيادة على الحد المجاني
+      const d2 = disc ?? o.discount_pct, l2 = lp ?? o.list_price;
+      const want = { image: it.image ?? o.image, title: it.title ?? o.title, url: it.url ?? o.url, discount_pct: d2, list_price: l2, in_stock: inStock,
+        deal: ((d2 || 0) > 0 || (o.drop_pct || 0) > 0) && inStock && o.hidden === 0 ? 1 : 0 };
+      const diff = Object.keys(want).filter(k => want[k] !== o[k]);
+      st.push([`UPDATE products SET ${['last_seen', ...diff].map(k => k + '=?').join(', ')} WHERE id=?`, [now, ...diff.map(k => want[k]), id]]);
       touch++;
     }
   }
