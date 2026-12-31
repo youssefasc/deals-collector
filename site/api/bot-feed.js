@@ -14,7 +14,8 @@ export default async function(req){
   }
   if(!(/^deals_feed\?select=/.test(p)||(/^products\?select=/.test(p)&&(/&store=eq\.[a-z_0-9]+&/.test(p)||/&(title=ilike|and=\((or\()?title\.ilike)/.test(p)||/&order=first_seen\.desc&/.test(p)))))return new Response('bad',{status:400});
   if(w==='none')return pass(p,15);
-  if(w==='only'){try{return out(await query(p),15)}catch(e){return new Response('[]',{status:200,headers:{'content-type':'application/json'}})}}
+  // قوايم عروض أمازون: نفس النتيجة بتتقرا من القاعدة مرة كل ١٠ دقايق بالكتير (الميني آب بيسأل كل دقيقة ونص، وحد القراية في Turso ٥٠٠ مليون صف في الشهر)
+  if(w==='only'){try{return out(await query(p),600)}catch(e){return new Response('[]',{status:200,headers:{'content-type':'application/json'}})}}
   // كل المتاجر: بنجيب من الاتنين ونرتّب مع بعض
   const q=parse(p),need=q.limit+q.offset;
   const p2=p.replace(/([?&])limit=\d+/,`$1limit=${need}`).replace(/([?&])offset=\d+/,'$1offset=0');

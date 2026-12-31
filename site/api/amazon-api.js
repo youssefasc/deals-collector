@@ -76,6 +76,7 @@ const total = wr => wr.w + (BEFORE[wr.m] || 0);
 const untilNext = () => { const d = new Date(); return Math.ceil((Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1, 0, 10) - d) / 1000); };
 function meter(st) {
   const wr = wrOf(st), w = used.w + 1, d = new Date().toISOString().slice(8, 10); used.w = 0;   // +١ = حفظ الحالة نفسها
+  wr.r = (wr.r || 0) + used.r; used.r = 0;   // القراية بتاعة الجامع نفسه (قراية البوت بتتعد في bot-picks?info=1)
   wr.w += w; wr.days[d] = (wr.days[d] || 0) + w; st.wr = wr;
 }
 async function browse(b) {
@@ -112,7 +113,8 @@ export default async function (req) {
     const o = { keys: creatorsReady(), db: tursoReady() };
     if (o.db) { const st = await state(); Object.assign(o, { last: st.last, used_today: st.used, cursor: st.cur, laps: st.laps, plan: PLAN.length, fails: st.fails, waiting_sec: Math.max(0, Math.round((st.wait - Date.now()) / 1000)) }); }
     if (o.db && q.get('browse')) {
-      o.browse = await bstate(); { const wr = wrOf(o.browse); o.writes = { month: wr.m, counted: wr.w, total: total(wr), limit: LIMIT, stop_at: STOP, days: wr.days }; } o.linked = await linkStatus().catch(e => String(e.message).slice(0, 120));
+      o.browse = await bstate(); { const wr = wrOf(o.browse); o.writes = { month: wr.m, counted: wr.w, read_by_collector: wr.r || 0, total: total(wr), limit: LIMIT, stop_at: STOP, days: wr.days }; } o.linked = await linkStatus().catch(e => String(e.message).slice(0, 120));
+      if (!q.get('full')) return J(o);      // اللي تحت بيقرا القاعدة كلها (~نص مليون صف)، فبطلب صريح بس
       const [c] = await one(`SELECT count(*) products, sum(o.discount_pct>0) discounted, sum(o.discount_pct IS NULL) no_discount, sum(o.in_stock=0) out_of_stock, sum(c.rating IS NOT NULL) rated, sum(c.reviews IS NOT NULL) reviewed,
         sum(o.prev_price IS NOT NULL) price_changed, sum(c.image IS NULL) no_image, min(o.checked) oldest, max(o.checked) newest FROM api_offer o JOIN api_catalog c USING(asin)`).catch(() => [null]);
       o.saved = c; if (c) { o.by_cat = await one(`SELECT category, count(*) n FROM api_catalog GROUP BY 1 ORDER BY 2 DESC`); o.coupons = (await one(`SELECT count(*) n FROM api_coupons`))[0].n;

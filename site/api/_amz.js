@@ -79,7 +79,7 @@ function sql(node, ctx) {
   else if (['discount_pct', 'drop_pct', 'price', 'score', 'prev_price'].includes(f)) val = Number(v);
   else if (['last_change', 'low_at', 'first_seen'].includes(f)) val = new Date(v).toISOString();
   ctx.args.push(val);
-  return `${col} ${ops[op]} ?`;
+  return `${ctx.byCat && f !== 'category' ? '+' : ''}${col} ${ops[op]} ?`;
 }
 
 // تحويل شجرة البحث لصيغة بحث النصوص: كل كلمة (أو بدايلها) لازم تكون موجودة
@@ -104,9 +104,10 @@ export async function query(p, { limit, offset } = {}) {
   const textNodes = [], other = [];
   const hasText = n => n.g ? n.items.some(hasText) : n.op === 'ilike';
   for (const c of q.conds) (hasText(c) ? textNodes : other).push(c);
+  ctx.byCat = other.some(c => c.f === 'category' && (c.op === 'eq' || c.op === 'in'));   // لو في قسم: نقرا القسم بس من فهرسه، مش كل العروض (حد القراية المجاني)
   const where = other.map(c => sql(c, ctx)).filter(Boolean);
   // أمازون على الموقع = منتجات العروض بس (إلا لو حد فاتح صفحة منتج معين)
-  if (q.table === 'deals_feed' || !q.conds.some(c => c.f === 'id')) { where.push('deal = 1', 'last_seen > ?'); ctx.args.push(new Date(Date.now() - 864e5).toISOString()); }   // سعر ما اتأكدش ٢٤ ساعة ميظهرش
+  if (q.table === 'deals_feed' || !q.conds.some(c => c.f === 'id')) { where.push('deal = 1', (ctx.byCat ? '+' : '') + 'last_seen > ?'); ctx.args.push(new Date(Date.now() - 864e5).toISOString()); }   // سعر ما اتأكدش ٢٤ ساعة ميظهرش
   let ftsMatch = null;
   if (textNodes.length) {
     if (fts) {
