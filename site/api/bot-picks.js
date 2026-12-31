@@ -31,7 +31,7 @@ async function build(prev) {
 
 export default async function (req) {
   const q = new URL(req.url).searchParams, n = (k, d) => { const v = Number(q.get(k)); return q.has(k) && Number.isFinite(v) ? v : d; };
-  const cats = (q.get('cats') || '').split(',').filter(x => /^[a-z_]{2,20}$/.test(x)).slice(0, 12), disc = n('disc', 15), min = n('price', 50), max = n('max', 1e7), offers = q.get('offers') === '1';
+  const cats = (q.get('cats') || '').split(',').filter(x => /^[a-z_]{2,20}$/.test(x)).slice(0, 12), disc = n('disc', 15), min = n('price', 50), max = n('max', 1e7), offers = q.get('offers') === '1', many = Math.min(5000, Math.max(250, n('n', 250)));   // n: الدور المفتوح في القناة بياخد كل العروض الجاهزة مش أول ٢٥٠
   if (!tursoReady()) return J([], 200);
   try {
     const [m] = await one(`SELECT v FROM meta WHERE k=?`, [INFO]); let info = m ? JSON.parse(m.v) : {};
@@ -40,9 +40,9 @@ export default async function (req) {
     const want = cats.length ? cats : info.cats || [];
     if (!want.length) return J([], 200);
     const parts = (await one(`SELECT v FROM meta WHERE k IN (${want.map(() => '?').join(',')})`, want.map(c => PRE + c))).map(x => JSON.parse(x.v));
-    const map = new Map(), add = (t, ok) => { for (const r of parts.flatMap(p => p[t]).filter(r => r.price >= min && r.price <= max && ok(r)).sort(top).slice(0, 250)) if (!map.has(r.asin)) map.set(r.asin, r); };
+    const map = new Map(), add = (t, ok) => { for (const r of parts.flatMap(p => p[t]).filter(r => r.price >= min && r.price <= max && ok(r)).sort(top).slice(0, many)) if (!map.has(r.asin)) map.set(r.asin, r); };
     add('o', () => true);
     if (!offers) add('d', r => r.discount_pct >= disc);
-    return J([...map.values()].sort(top).slice(0, 250), 200, 120);
+    return J([...map.values()].sort(top).slice(0, many), 200, 120);
   } catch (e) { return J({ error: String(e.message).slice(0, 160) }, 500); }
 }
