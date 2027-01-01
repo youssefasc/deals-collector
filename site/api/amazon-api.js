@@ -82,8 +82,9 @@ function meter(st) {
 async function browse(b) {
   const st = await bstate(), now = new Date().toISOString();
   if (b.hello) {
-    // تشغيل بطلب يوسف قبل ما مدة الراحة تخلص. مبيلغيش الوقوف الكامل (رفضين ورا بعض)، والعدّاد زي ما هو
-    if (b.resume === true && !st.paused && st.wait > Date.now()) { st.wait = 0; await bsave(st); }
+    // تشغيل بطلب يوسف: لو واقف بعد رفضين نفك الوقوف بس، والراحة بتكمل لآخرها (ولو اترفض تاني يقف تاني). لو مش واقف نلغي باقي الراحة
+    if (b.resume === true && st.paused && st.reason !== 'robots.txt') { st.paused = false; await bsave(st); }
+    else if (b.resume === true && !st.paused && st.wait > Date.now()) { st.wait = 0; await bsave(st); }
     if (st.refusals && st.wait > Date.parse(st.last) + REST) { st.wait = Date.parse(st.last) + REST; await bsave(st); }
     await run([...TABLES.filter(t => !t.includes('ao_checked')), ...EXTRA_TABLES]);
     // مرة واحدة: أقسام اتسجلت الصبح من أسماء غلط (kitchen = كل العروض) — نفضيها وتتملي صح مع القراية الجاية
