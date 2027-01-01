@@ -594,6 +594,7 @@ async def carrefour_loop(ctx, db, log, stats, gate, cfg):
                     stats["errors"] += 1
                     bad += 1
                     log("carrefour error", code, pg, res.get("err"))
+                    await asyncio.sleep(cfg("carrefour_delay", 5.0))   # نستنى بعد الرفض كمان، منجريش على القسم اللي بعده
                     break
                 if pg == 0:
                     for c in res.get("cats") or []:
@@ -619,7 +620,7 @@ async def carrefour_loop(ctx, db, log, stats, gate, cfg):
                 stats["items"] += len(items)
                 await db.ingest(items)
                 pg += 1
-                await asyncio.sleep(cfg("carrefour_delay", 2.0) + random.uniform(0, 1.0))
+                await asyncio.sleep(cfg("carrefour_delay", 5.0) + random.uniform(0, 1.0))
         log(f"carrefour done: {total} products from {len(done)} categories in {int(time.time() - t0)}s")
         try:
             import gone
