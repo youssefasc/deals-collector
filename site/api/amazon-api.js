@@ -67,8 +67,7 @@ export function statements(items, category, now) {
 const BK = 'browse_collector', B0 = { cur: { d: 0, b: 0, p: 1 }, laps: 0, pages: 0, reads: 0, refusals: 0, wait: 0, paused: false, reason: null, started: null, last: null };
 const bstate = async () => { const [r] = await one(`SELECT v FROM meta WHERE k=?`, [BK]); return { ...B0, ...(r ? JSON.parse(r.v) : {}) }; };
 const bsave = st => run([[`INSERT INTO meta(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v`, [BK, JSON.stringify(st)]]]);
-const REST2 = 3 * 36e5;           // رفضين ورا بعض أو أكتر: كان بيقف خالص، دلوقتي ٣ ساعات راحة ويجرب لوحده (طلب يوسف ٢ يناير). منع robots.txt لسه وقوف كامل
-const REST = 6 * 36e5;            // راحة جامع أمازون بعد الرفض: ٦ ساعات (طلب يوسف، كانت ٢٤)
+const REST = 3 * 36e5;            // راحة جامع أمازون بعد أي رفض: ٣ ساعات ويجرب لوحده (طلب يوسف ٢ يناير، كانت ٦ وبعد رفضين يقف). منع robots.txt بس وقوف كامل
 // حد Turso المجاني: ١٠ مليون كتابة في الشهر. بنعد الفعلي، ولو قربنا الجامع يقف لوحده لحد أول الشهر (طلب يوسف ٢٩ ديسمبر) عشان القاعدة متتقفلش
 const LIMIT = 10e6, STOP = 9.4e6, BEFORE = { '2026-12': 8e6 };   // BEFORE: تقدير اللي اتكتب قبل ما العدّاد يشتغل
 const month = () => new Date().toISOString().slice(0, 7);
@@ -93,8 +92,8 @@ async function browse(b) {
     const full = total(wrOf(st)) >= STOP;
     return { ...st, depts: DEPTS.map(d => [d[0], d[2]]), reason: full ? 'turso_limit' : st.reason, waiting_sec: Math.max(0, Math.round((st.wait - Date.now()) / 1000), full ? untilNext() : 0) };
   }
-  if (b.refused) {                // أول رفض: ٦ ساعات راحة. رفض تاني ورا بعض: ٣ ساعات ويجرب لوحده
-    st.refusals++; st.reason = String(b.refused).slice(0, 60); st.wait = Date.now() + (st.refusals > 1 ? REST2 : REST); st.paused = b.refused === 'robots.txt';
+  if (b.refused) {                // أي رفض: ٣ ساعات راحة ويجرب لوحده
+    st.refusals++; st.reason = String(b.refused).slice(0, 60); st.wait = Date.now() + REST; st.paused = b.refused === 'robots.txt';
     await bsave({ ...st, last: now }); return { refusals: st.refusals, paused: st.paused };
   }
   if (total(wrOf(st)) >= STOP) return { stop: 'turso_limit', pages: st.pages, reads: st.reads };
