@@ -31,11 +31,14 @@ jobs:
         uses: actions/cache/restore@v4
         with: {path: out, key: 'gr2-${{ matrix.only }}-${{ github.run_id }}', restore-keys: 'gr2-${{ matrix.only }}-'}
       - name: لفة مستمرة كل ~٢٠ د (آخر لفة بتبدأ بعد ٥ ساعات و٥ دقايق عشان تلحق تخلص قبل حد GitHub)
+        env: {GH_TOKEN: '${{ github.token }}'}
         run: |
           end=$((SECONDS+18300))
+          # منبّه جامع أمازون (من وظيفة واحدة بس): يبدأ ورديته لما راحته تخلص، من غير ما نستنى مواعيد GitHub
+          if [ "$ONLY" = hyperone ]; then python3 amazon_browse/wake.py 19200 > wake.txt 2>&1 & fi
           # المراقبة السريعة لمنتجات المشتركين: شغالة جنب اللفة وفي نفس الطابور (من غير زيادة في سرعة الطلبات)
           python3 grocery_watch.py 19500 > watch.txt 2>&1 &
-          W=$!; trap 'kill $W 2>/dev/null; grep "==" watch.txt | tail -40 || true' EXIT
+          W=$!; trap 'kill $W 2>/dev/null; grep "==" watch.txt | tail -40 || true; [ ! -f wake.txt ] || { pkill -f amazon_browse/wake.py; cat wake.txt | tail -30; } || true' EXIT
           while [ $SECONDS -lt $end ]; do
             t=$SECONDS
             timeout 1500 python3 grocery_http.py | grep -vE "http 404|ingest [0-9]" | tail -5 || true
